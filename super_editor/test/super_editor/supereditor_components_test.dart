@@ -1,13 +1,12 @@
-import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
+import "package:flutter/gestures.dart";
+import "package:flutter/rendering.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
 
-import 'supereditor_test_tools.dart';
-import 'test_documents.dart';
+import "test_documents.dart";
 
 void main() {
   group("SuperEditor component", () {
@@ -16,7 +15,7 @@ void main() {
       await tester //
           .createDocument()
           .withSingleEmptyParagraph()
-          .withAddedComponents([HintComponentBuilder("Hello", (_) => const TextStyle())])
+          .withAddedComponents([const HintComponentBuilder.plainText("Hello", hintTextStyle: TextStyle())])
           .autoFocus(false)
           .pump();
 
@@ -35,8 +34,8 @@ void main() {
       );
     });
 
-    group('ImageComponent', () {
-      testWidgetsOnArbitraryDesktop('scrolls on mouse wheel', (tester) async {
+    group("ImageComponent", () {
+      testWidgetsOnArbitraryDesktop("scrolls on mouse wheel", (tester) async {
         final controller = ScrollController();
 
         await _pumpImageTestApp(tester, scrollController: controller);
@@ -44,10 +43,9 @@ void main() {
         // Ensure the document started without any scrolling.
         expect(controller.offset, 0.0);
 
-        final pointer = TestPointer(1, PointerDeviceKind.mouse);
-
-        // Hover the image.
-        pointer.hover(SuperEditorInspector.findComponentOffset('img-node', Alignment.center));
+        final pointer = TestPointer(1, PointerDeviceKind.mouse)
+          // Hover the image.
+          ..hover(SuperEditorInspector.findComponentOffset("img-node", Alignment.center));
         await tester.pump();
 
         // Simulate scrolling with mouse wheel.
@@ -58,7 +56,7 @@ void main() {
         expect(controller.offset, greaterThan(0.0));
       });
 
-      testWidgetsOnArbitraryDesktop('has basic mouse cursor', (tester) async {
+      testWidgetsOnArbitraryDesktop("has basic mouse cursor", (tester) async {
         await _pumpImageTestApp(tester);
 
         // Start a gesture outside the image bounds. (The image is 100x100)
@@ -71,7 +69,7 @@ void main() {
         expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.text);
 
         // Hover the image.
-        await gesture.moveTo(SuperEditorInspector.findComponentOffset('img-node', Alignment.center));
+        await gesture.moveTo(SuperEditorInspector.findComponentOffset("img-node", Alignment.center));
         await tester.pump();
 
         // Ensure the cursor type is 'basic' when hovering the image.
@@ -79,13 +77,13 @@ void main() {
       });
     });
 
-    testWidgetsOnArbitraryDesktop('does not crash when if finds an unkown node type', (tester) async {
+    testWidgetsOnArbitraryDesktop("does not crash when if finds an unkown node type", (tester) async {
       // Pump an editor with a node that has no corresponding component builder.
       await tester //
           .createDocument()
           .withCustomContent(
             MutableDocument(
-              nodes: [_UnknownNode(id: '1')],
+              nodes: [_UnknownNode(id: "1")],
             ),
           )
           .pump();
@@ -109,7 +107,7 @@ Future<void> _pumpImageTestApp(
           nodes: [
             ImageNode(
               id: "img-node",
-              imageUrl: 'https://this.is.a.fake.image',
+              imageUrl: "https://this.is.a.fake.image",
               metadata: const SingleColumnLayoutComponentStyles(
                 width: double.infinity,
               ).toMetadata(),
@@ -163,7 +161,7 @@ class _UnknownNode extends BlockNode {
   final String id;
 
   @override
-  String? copyContent(NodeSelection selection) => '';
+  String? copyContent(NodeSelection selection) => "";
 
   @override
   _UnknownNode copyWithAddedMetadata(Map<String, dynamic> newProperties) {

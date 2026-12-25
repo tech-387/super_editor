@@ -1,22 +1,21 @@
-import 'dart:async';
+import "dart:async";
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:follow_the_leader/follow_the_leader.dart';
-import 'package:super_editor/src/core/document.dart';
-import 'package:super_editor/src/core/document_composer.dart';
-import 'package:super_editor/src/core/document_layout.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/default_editor/document_gestures_touch_android.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/content_layers.dart';
-import 'package:super_editor/src/infrastructure/documents/document_layers.dart';
-import 'package:super_editor/src/infrastructure/documents/selection_leader_document_layer.dart';
-import 'package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart';
-import 'package:super_editor/src/infrastructure/platforms/mobile_documents.dart';
-import 'package:super_editor/src/infrastructure/render_sliver_ext.dart';
-import 'package:super_text_layout/super_text_layout.dart';
+import "package:flutter/foundation.dart";
+import "package:flutter/rendering.dart";
+import "package:follow_the_leader/follow_the_leader.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/document_composer.dart";
+import "package:super_editor/src/core/document_layout.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/default_editor/document_gestures_touch_android.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/documents/document_layers.dart";
+import "package:super_editor/src/infrastructure/documents/selection_leader_document_layer.dart";
+import "package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart";
+import "package:super_editor/src/infrastructure/platforms/mobile_documents.dart";
+import "package:super_editor/src/infrastructure/render_sliver_ext.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
 /// A document layer that positions a leader widget around the user's selection,
 /// as a focal point for an Android-style toolbar display.
@@ -25,12 +24,12 @@ import 'package:super_text_layout/super_text_layout.dart';
 /// [SuperEditorAndroidControlsScope].
 class AndroidToolbarFocalPointDocumentLayer extends DocumentLayoutLayerStatefulWidget {
   const AndroidToolbarFocalPointDocumentLayer({
-    Key? key,
+    super.key,
     required this.document,
     required this.selection,
     required this.toolbarFocalPointLink,
     this.showDebugLeaderBounds = false,
-  }) : super(key: key);
+  });
 
   /// The editor's [Document], which is used to find the start and end of
   /// the user's expanded selection.
@@ -49,7 +48,7 @@ class AndroidToolbarFocalPointDocumentLayer extends DocumentLayoutLayerStatefulW
   final bool showDebugLeaderBounds;
 
   @override
-  DocumentLayoutLayerState<ContentLayerStatefulWidget, Rect> createState() =>
+  DocumentLayoutLayerState<AndroidToolbarFocalPointDocumentLayer, Rect> createState() =>
       _AndroidToolbarFocalPointDocumentLayerState();
 }
 
@@ -259,6 +258,9 @@ class AndroidControlsDocumentLayerState
   bool get isCaretVisible => _caretBlinkController.opacity == 1.0 && isCaretDisplayed;
 
   @visibleForTesting
+  double get caretOpacity => isCaretDisplayed ? _caretBlinkController.opacity : 0.0;
+
+  @visibleForTesting
   Duration get caretFlashPeriod => _caretBlinkController.flashPeriod;
 
   @visibleForTesting
@@ -329,6 +331,14 @@ class AndroidControlsDocumentLayerState
       return null;
     }
 
+    if (documentLayout.getComponentByNodeId(selection.base.nodeId) == null ||
+        documentLayout.getComponentByNodeId(selection.extent.nodeId) == null) {
+      // The layout doesn't currently display the selected content, e.g., a style phase
+      // removed those components, or the layout hasn't been rebuilt since the selection
+      // changed. There's nothing to position the controls around.
+      return null;
+    }
+
     if (!_controlsController!.areSelectionHandlesAllowed.value) {
       // We don't want to show any selection handles.
       return null;
@@ -352,17 +362,31 @@ class AndroidControlsDocumentLayerState
       // The computeLayoutData method is called during the layer's build, which means that the
       // layer's RenderBox is outdated, because it wasn't laid out yet for the current frame.
       // Use the content's RenderBox, which was already laid out for the current frame.
-      final contentBox = documentContext.findRenderObject() as RenderSliver?;
-      if (contentBox != null && contentBox.hasSize && caretRect.left + caretWidth >= contentBox.size.width) {
-        // Ajust the caret position to make it entirely visible because it's currently placed
-        // partially or entirely outside of the layers' bounds. This can happen for downstream selections
-        // of block components that take all the available width.
-        caretRect = Rect.fromLTWH(
-          contentBox.size.width - caretWidth,
-          caretRect.top,
-          caretRect.width,
-          caretRect.height,
-        );
+      final contentBox = documentContext.findRenderObject();
+      if (contentBox != null) {
+        if (contentBox is RenderSliver && contentBox.hasSize && caretRect.left + caretWidth >= contentBox.size.width) {
+          // Adjust the caret position to make it entirely visible because it's currently placed
+          // partially or entirely outside of the layers' bounds. This can happen for downstream selections
+          // of block components that take all the available width.
+          caretRect = Rect.fromLTWH(
+            contentBox.size.width - caretWidth,
+            caretRect.top,
+            caretRect.width,
+            caretRect.height,
+          );
+        } else if (contentBox is RenderBox &&
+            contentBox.hasSize &&
+            caretRect.left + caretWidth >= contentBox.size.width) {
+          // Adjust the caret position to make it entirely visible because it's currently placed
+          // partially or entirely outside of the layers' bounds. This can happen for downstream selections
+          // of block components that take all the available width.
+          caretRect = Rect.fromLTWH(
+            contentBox.size.width - caretWidth,
+            caretRect.top,
+            caretRect.width,
+            caretRect.height,
+          );
+        }
       }
 
       return DocumentSelectionLayout(
@@ -372,10 +396,10 @@ class AndroidControlsDocumentLayerState
       return DocumentSelectionLayout(
         upstream: documentLayout.getRectForPosition(
           widget.document.selectUpstreamPosition(selection.base, selection.extent),
-        )!,
+        ),
         downstream: documentLayout.getRectForPosition(
           widget.document.selectDownstreamPosition(selection.base, selection.extent),
-        )!,
+        ),
         expandedSelectionBounds: documentLayout.getRectForSelection(
           selection.base,
           selection.extent,
@@ -494,7 +518,7 @@ class AndroidDocumentGestureEditingController extends GestureEditingController {
     Offset? top,
     double? height,
   }) {
-    bool changed = false;
+    var changed = false;
     if (top != null) {
       _caretTop = top;
       changed = true;
@@ -531,7 +555,7 @@ class AndroidDocumentGestureEditingController extends GestureEditingController {
   ///
   /// When this is `true`, the handles MAY be shown, assuming all other necessary
   /// conditions are met, e.g., there's a selection.
-  bool _allowedToShowHandles = true;
+  var _allowedToShowHandles = true;
 
   /// Whether a collapsed handle should be displayed.
   bool get shouldDisplayCollapsedHandle => _allowedToShowHandles && _collapsedHandleOffset != null;
@@ -573,13 +597,13 @@ class AndroidDocumentGestureEditingController extends GestureEditingController {
     }
   }
 
-  final Duration _collapsedHandleAutoHideDuration = const Duration(seconds: 4);
+  final _collapsedHandleAutoHideDuration = const Duration(seconds: 4);
   Timer? _collapsedHandleAutoHideTimer;
 
   /// Whether the collapsed handle should be faded out for the purpose of
   /// auto-hiding while the user is inactive.
   bool get isCollapsedHandleAutoHidden => _isCollapsedHandleAutoHidden;
-  bool _isCollapsedHandleAutoHidden = false;
+  var _isCollapsedHandleAutoHidden = false;
 
   /// Starts a countdown that, if reached, fades out the collapsed drag handle.
   void startCollapsedHandleAutoHideCountdown() {

@@ -1,10 +1,10 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
-import 'package:flutter/widgets.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:super_editor/src/infrastructure/platforms/android/selection_handles.dart';
-import 'package:super_editor/src/infrastructure/platforms/ios/selection_handles.dart';
-import 'package:super_editor/super_editor.dart';
+import "package:flutter/foundation.dart";
+import "package:flutter/gestures.dart";
+import "package:flutter/widgets.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:super_editor/src/infrastructure/platforms/android/selection_handles.dart";
+import "package:super_editor/src/infrastructure/platforms/ios/selection_handles.dart";
+import "package:super_editor/super_editor.dart";
 
 /// Extensions on [WidgetTester] for interacting with a [SuperReader] the way
 /// a user would.
@@ -21,7 +21,38 @@ extension SuperReaderRobot on WidgetTester {
     await _tapInParagraph(nodeId, offset, 3, superReaderFinder);
   }
 
+  /// Simulates a double tap at the given [offset] within the paragraph with the
+  /// given [nodeId], leaving the pointer down after the second tap, and returns
+  /// the [TestGesture] so that a test can drag it, or release it.
+  Future<TestGesture> doubleTapDownInParagraph(String nodeId, int offset, [Finder? superReaderFinder]) async {
+    final globalTapOffset = _findGlobalOffsetForTextPosition(nodeId, offset, superReaderFinder);
+
+    final gesture = await startGesture(globalTapOffset);
+    await gesture.up();
+    await pump(kTapMinTime + const Duration(milliseconds: 1));
+
+    await gesture.down(globalTapOffset);
+    await pump(kTapMinTime + const Duration(milliseconds: 1));
+    await pump();
+
+    return gesture;
+  }
+
   Future<void> _tapInParagraph(String nodeId, int offset, int tapCount, [Finder? superReaderFinder]) async {
+    final globalTapOffset = _findGlobalOffsetForTextPosition(nodeId, offset, superReaderFinder);
+
+    // Tap the desired number of times in SuperReader at the given position.
+    for (var i = 0; i < tapCount; i += 1) {
+      await tapAt(globalTapOffset);
+      await pump(kTapMinTime + const Duration(milliseconds: 1));
+    }
+
+    await pumpAndSettle();
+  }
+
+  /// Returns the global offset of the text [offset] within the paragraph with
+  /// the given [nodeId].
+  Offset _findGlobalOffsetForTextPosition(String nodeId, int offset, [Finder? superReaderFinder]) {
     late final Finder layoutFinder;
     if (superReaderFinder != null) {
       layoutFinder = find.descendant(of: superReaderFinder, matching: find.byType(SingleColumnDocumentLayout));
@@ -33,16 +64,11 @@ extension SuperReaderRobot on WidgetTester {
 
     // Collect the various text UI artifacts needed to find the
     // desired caret offset.
-    final componentState = documentLayout.getComponentByNodeId(nodeId) as State;
-    late final GlobalKey textComponentKey;
-    if (componentState is ProxyDocumentComponent) {
-      textComponentKey = componentState.childDocumentComponentKey;
-    } else {
-      textComponentKey = componentState.widget.key as GlobalKey;
-    }
-
-    final textLayout = (textComponentKey.currentState as TextComponentState).textLayout;
-    final textRenderBox = textComponentKey.currentContext!.findRenderObject() as RenderBox;
+    final component = documentLayout.getComponentByNodeId(nodeId);
+    final textComponent =
+        (component is ProxyDocumentComponent ? component.childDocumentComponent : component)! as TextComponentState;
+    final textLayout = textComponent.textLayout;
+    final textRenderBox = textComponent.context.findRenderObject()! as RenderBox;
 
     // Calculate the global tap position based on the TextLayout and desired
     // TextPosition.
@@ -53,18 +79,11 @@ extension SuperReaderRobot on WidgetTester {
     // offset, but the caret height is null when the text is empty. So we use a
     // hard-coded value, instead.
     final localTapOffset = textLayout.getOffsetForCaret(position) + const Offset(0, 5);
-    final globalTapOffset = localTapOffset + textRenderBox.localToGlobal(Offset.zero);
 
     // TODO: check that the tap offset is visible within the viewport. Add option to
     // auto-scroll, or throw exception when it's not tappable.
 
-    // Tap the desired number of times in SuperReader at the given position.
-    for (int i = 0; i < tapCount; i += 1) {
-      await tapAt(globalTapOffset);
-      await pump(kTapMinTime + const Duration(milliseconds: 1));
-    }
-
-    await pumpAndSettle();
+    return localTapOffset + textRenderBox.localToGlobal(Offset.zero);
   }
 
   /// Taps at the center of the content at the given [position] within a [SuperReader].
@@ -202,7 +221,7 @@ extension SuperReaderRobot on WidgetTester {
         .evaluate()
         .firstOrNull;
     assert(handleElement != null, "Tried to press down on downstream handle but no handle was found.");
-    final renderHandle = handleElement!.renderObject as RenderBox;
+    final renderHandle = handleElement!.renderObject! as RenderBox;
     final handleCenter = renderHandle.localToGlobal(renderHandle.size.center(Offset.zero));
 
     final gesture = await startGesture(handleCenter);
@@ -217,7 +236,7 @@ extension SuperReaderRobot on WidgetTester {
         .evaluate()
         .firstOrNull;
     assert(handleElement != null, "Tried to press down on upstream handle but no handle was found.");
-    final renderHandle = handleElement!.renderObject as RenderBox;
+    final renderHandle = handleElement!.renderObject! as RenderBox;
     final handleCenter = renderHandle.localToGlobal(renderHandle.size.center(Offset.zero));
 
     final gesture = await startGesture(handleCenter);

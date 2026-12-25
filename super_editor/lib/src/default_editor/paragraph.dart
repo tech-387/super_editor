@@ -1,28 +1,27 @@
-import 'package:attributed_text/attributed_text.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:super_editor/src/core/document.dart';
-import 'package:super_editor/src/core/document_composer.dart';
-import 'package:super_editor/src/core/document_layout.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/core/edit_context.dart';
-import 'package:super_editor/src/core/editor.dart';
-import 'package:super_editor/src/default_editor/attributions.dart';
-import 'package:super_editor/src/default_editor/blocks/indentation.dart';
-import 'package:super_editor/src/default_editor/box_component.dart';
-import 'package:super_editor/src/default_editor/multi_node_editing.dart';
-import 'package:super_editor/src/default_editor/text.dart';
-import 'package:super_editor/src/default_editor/text/custom_underlines.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/attributed_text_styles.dart';
-import 'package:super_editor/src/infrastructure/composable_text.dart';
-import 'package:super_editor/src/infrastructure/key_event_extensions.dart';
-import 'package:super_editor/src/infrastructure/keyboard.dart';
-import 'package:super_editor/src/infrastructure/platforms/platform.dart';
-import 'package:super_text_layout/super_text_layout.dart';
-
-import 'layout_single_column/layout_single_column.dart';
-import 'text_tools.dart';
+import "package:attributed_text/attributed_text.dart";
+import "package:flutter/services.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/document_composer.dart";
+import "package:super_editor/src/core/document_layout.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/core/edit_context.dart";
+import "package:super_editor/src/core/editor.dart";
+import "package:super_editor/src/default_editor/attributions.dart";
+import "package:super_editor/src/default_editor/blocks/indentation.dart";
+import "package:super_editor/src/default_editor/box_component.dart";
+import "package:super_editor/src/default_editor/layout_single_column/layout_single_column.dart";
+import "package:super_editor/src/default_editor/multi_node_editing.dart";
+import "package:super_editor/src/default_editor/text.dart";
+import "package:super_editor/src/default_editor/text/custom_underlines.dart";
+import "package:super_editor/src/default_editor/text_tools.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/attributed_text_styles.dart";
+import "package:super_editor/src/infrastructure/composable_text.dart";
+import "package:super_editor/src/infrastructure/key_event_extensions.dart";
+import "package:super_editor/src/infrastructure/keyboard.dart";
+import "package:super_editor/src/infrastructure/platforms/platform.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
 @immutable
 class ParagraphNode extends TextNode {
@@ -41,6 +40,26 @@ class ParagraphNode extends TextNode {
 
   /// The indent level of this paragraph - `0` is no indent.
   final int indent;
+
+  bool canSplitAt(NodePosition position) {
+    return position is TextNodePosition && position.offset > 0 && position.offset <= text.length;
+  }
+
+  (DocumentNode firstPart, DocumentNode secondPart) splitAt(NodePosition nodePosition, {required String newId}) {
+    if (!canSplitAt(nodePosition)) {
+      throw Exception("Can't split paragraph ($id) at $nodePosition");
+    }
+
+    return (
+      copyParagraphWith(
+        text: text.copyText(0, (nodePosition as TextNodePosition).offset),
+      ),
+      copyParagraphWith(
+        id: newId,
+        text: text.copyText(nodePosition.offset),
+      ),
+    );
+  }
 
   ParagraphNode copyParagraphWith({
     String? id,
@@ -112,26 +131,22 @@ class ParagraphComponentBuilder implements ComponentBuilder {
     final textDirection = getParagraphDirection(node.text.toPlainText());
 
     TextAlign textAlign = (textDirection == TextDirection.ltr) ? TextAlign.left : TextAlign.right;
-    final textAlignName = node.getMetadataValue('textAlign');
+    final textAlignName = node.getMetadataValue("textAlign");
     switch (textAlignName) {
-      case 'left':
+      case "left":
         textAlign = TextAlign.left;
-        break;
-      case 'center':
+      case "center":
         textAlign = TextAlign.center;
-        break;
-      case 'right':
+      case "right":
         textAlign = TextAlign.right;
-        break;
-      case 'justify':
+      case "justify":
         textAlign = TextAlign.justify;
-        break;
     }
 
     return ParagraphComponentViewModel(
       nodeId: node.id,
-      createdAt: node.metadata[NodeMetadata.createdAt],
-      blockType: node.getMetadataValue(NodeMetadata.blockType),
+      createdAt: node.metadata[NodeMetadata.createdAt] as DateTime?,
+      blockType: node.getMetadataValue(NodeMetadata.blockType) as Attribution?,
       indent: node.indent,
       indentCalculator: defaultParagraphIndentCalculator,
       text: node.text,
@@ -152,11 +167,12 @@ class ParagraphComponentBuilder implements ComponentBuilder {
     editorLayoutLog.fine("Building paragraph component for node: ${componentViewModel.nodeId}");
 
     if (componentViewModel.selection != null) {
-      editorLayoutLog.finer(' - painting a text selection:');
-      editorLayoutLog.finer('   base: ${componentViewModel.selection!.base}');
-      editorLayoutLog.finer('   extent: ${componentViewModel.selection!.extent}');
+      editorLayoutLog
+        ..finer(" - painting a text selection:")
+        ..finer("   base: ${componentViewModel.selection!.base}")
+        ..finer("   extent: ${componentViewModel.selection!.extent}");
     } else {
-      editorLayoutLog.finer(' - not painting any text selection');
+      editorLayoutLog.finer(" - not painting any text selection");
     }
 
     return ParagraphComponent(
@@ -182,6 +198,8 @@ class ParagraphComponentViewModel extends SingleColumnLayoutComponentViewModel w
     this.textDirection = TextDirection.ltr,
     this.textAlignment = TextAlign.left,
     this.textScaler,
+    this.maxLines,
+    this.overflow = TextOverflow.clip,
     this.selection,
     required this.selectionColor,
     this.highlightWhenEmpty = false,
@@ -220,6 +238,10 @@ class ParagraphComponentViewModel extends SingleColumnLayoutComponentViewModel w
   TextDirection textDirection;
   @override
   TextAlign textAlignment;
+  @override
+  int? maxLines;
+  @override
+  TextOverflow overflow;
 
   /// The text scaling policy.
   ///
@@ -239,6 +261,7 @@ class ParagraphComponentViewModel extends SingleColumnLayoutComponentViewModel w
       ParagraphComponentViewModel(
         nodeId: nodeId,
         createdAt: createdAt,
+        // FIXME: Do we need to send in the `text`? Isn't the superclass already doing it?
         text: text.copy(),
         textStyleBuilder: textStyleBuilder,
         opacity: opacity,
@@ -250,19 +273,18 @@ class ParagraphComponentViewModel extends SingleColumnLayoutComponentViewModel w
   }
 
   @override
-  ParagraphComponentViewModel internalCopy(ParagraphComponentViewModel viewModel) {
-    final copy = super.internalCopy(viewModel) as ParagraphComponentViewModel;
-
-    copy
+  ParagraphComponentViewModel internalCopy(ParagraphComponentViewModel subclassInstance) {
+    final copy = super.internalCopy(subclassInstance) as ParagraphComponentViewModel
       ..blockType = blockType
-      ..indent = indent
-      ..indentCalculator = indentCalculator
-      ..textScaler = textScaler;
+        ..indent = indent
+        ..indentCalculator = indentCalculator
+        ..textScaler = textScaler;
 
     return copy;
   }
 
   @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
   bool operator ==(Object other) =>
       identical(this, other) ||
       super == other &&
@@ -274,20 +296,113 @@ class ParagraphComponentViewModel extends SingleColumnLayoutComponentViewModel w
           textScaler == other.textScaler;
 
   @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
   int get hashCode =>
       super.hashCode ^ textViewModelHashCode ^ blockType.hashCode ^ indent.hashCode ^ textScaler.hashCode;
 }
 
-/// A [ComponentBuilder] for rendering hint text in the first node of a document,
-/// when its an empty text node.
-class HintComponentBuilder extends ParagraphComponentBuilder {
-  const HintComponentBuilder(
-    this.hint,
-    this.hintStyleBuilder,
-  );
+/// Returns the style of a hint, given the [attributions] of a span within the hint, which
+/// include the block type of the hint's node, and the [baseStyle] of the node's content
+/// with those [attributions], e.g., the style of a header in a header node.
+///
+/// The returned style is applied on top of the [baseStyle].
+typedef HintTextStyler = TextStyle Function(BuildContext context, Set<Attribution> attributions, TextStyle baseStyle);
 
-  final String hint;
-  final TextStyle Function(BuildContext) hintStyleBuilder;
+/// Returns `true` if the given [node] within the [document] should display a hint while
+/// it's empty.
+typedef ShowHintDelegate = bool Function(Document document, ParagraphNode node);
+
+/// A [ComponentBuilder] that displays hint text in empty [ParagraphNode]s.
+///
+/// By default, a hint is displayed only in the only node of a document. To display hints
+/// in other nodes, e.g., an empty title at the top of a document, provide a `shouldShowHint`
+/// delegate.
+///
+/// The hint is styled on top of the style of the node's content, so that the hint follows
+/// the node's block type, e.g., a hint in a header node is displayed as a header.
+class HintComponentBuilder extends ParagraphComponentBuilder {
+  /// A [ShowHintDelegate] that displays a hint in a node only when it's the only node in
+  /// the document.
+  static bool showHintInOnlyNode(Document document, ParagraphNode node) => document.length == 1;
+
+  @Deprecated("Use HintComponentBuilder.plainText() or HintComponentBuilder.richText() instead")
+  const HintComponentBuilder(
+    String hint,
+    TextStyle Function(BuildContext) hintStyleBuilder,
+  )   : _plainTextHint = hint,
+        _richTextHint = null,
+        _hintTextStyle = null,
+        _hintStyleBuilder = null,
+        _deprecatedHintStyleBuilder = hintStyleBuilder,
+        shouldShowHint = showHintInOnlyNode;
+
+  /// Creates a [HintComponentBuilder] that displays the given plain text [hint].
+  ///
+  /// Provide either a [hintTextStyle], or a [hintStyleBuilder], to style the hint on top of
+  /// the style of the node's content.
+  ///
+  /// The [shouldShowHint] delegate decides which nodes display the hint while they're empty.
+  const HintComponentBuilder.plainText(
+    String hint, {
+    this.shouldShowHint = showHintInOnlyNode,
+    TextStyle? hintTextStyle,
+    HintTextStyler? hintStyleBuilder,
+  })  : assert(hintTextStyle != null || hintStyleBuilder != null, "Provide either a hintTextStyle or a hintStyleBuilder"),
+        assert(hintTextStyle == null || hintStyleBuilder == null, "Provide a hintTextStyle or a hintStyleBuilder, not both"),
+        _plainTextHint = hint,
+        _richTextHint = null,
+        _hintTextStyle = hintTextStyle,
+        _hintStyleBuilder = hintStyleBuilder,
+        _deprecatedHintStyleBuilder = null;
+
+  /// Creates a [HintComponentBuilder] that displays the given [hint], with its attributions,
+  /// e.g., bold or italics.
+  ///
+  /// Provide either a [hintTextStyle], or a [hintStyleBuilder], to style the hint on top of
+  /// the style of the node's content.
+  ///
+  /// The [shouldShowHint] delegate decides which nodes display the hint while they're empty.
+  const HintComponentBuilder.richText(
+    AttributedText hint, {
+    this.shouldShowHint = showHintInOnlyNode,
+    TextStyle? hintTextStyle,
+    HintTextStyler? hintStyleBuilder,
+  })  : assert(hintTextStyle != null || hintStyleBuilder != null, "Provide either a hintTextStyle or a hintStyleBuilder"),
+        assert(hintTextStyle == null || hintStyleBuilder == null, "Provide a hintTextStyle or a hintStyleBuilder, not both"),
+        _plainTextHint = null,
+        _richTextHint = hint,
+        _hintTextStyle = hintTextStyle,
+        _hintStyleBuilder = hintStyleBuilder,
+        _deprecatedHintStyleBuilder = null;
+
+  // Only one of these is non-null, depending on the constructor. The hint is stored as
+  // given, rather than as an AttributedText, so that the constructors can be const.
+  final String? _plainTextHint;
+  final AttributedText? _richTextHint;
+
+  /// The hint that this builder displays.
+  AttributedText get hintText => _richTextHint ?? AttributedText(_plainTextHint);
+
+  /// The plain text of the hint that this builder displays.
+  @Deprecated("Use hintText instead")
+  String get hint => hintText.toPlainText();
+
+  /// Decides which nodes display the hint while they're empty.
+  final ShowHintDelegate shouldShowHint;
+
+  final TextStyle? _hintTextStyle;
+  final HintTextStyler? _hintStyleBuilder;
+  final TextStyle Function(BuildContext)? _deprecatedHintStyleBuilder;
+
+  TextStyle _buildHintStyle(BuildContext context, Set<Attribution> attributions, TextStyle baseStyle) {
+    if (_deprecatedHintStyleBuilder != null) {
+      return _deprecatedHintStyleBuilder(context);
+    }
+    if (_hintStyleBuilder != null) {
+      return _hintStyleBuilder(context, attributions, baseStyle);
+    }
+    return _hintTextStyle ?? const TextStyle();
+  }
 
   @override
   SingleColumnLayoutComponentViewModel? createViewModel(
@@ -298,24 +413,14 @@ class HintComponentBuilder extends ParagraphComponentBuilder {
       return null;
     }
 
-    final nodeIndex = document.getNodeIndexById(
-      node.id,
-    );
-
-    if (nodeIndex > 0) {
-      // This isn't the first node, we don't ever want to show hint text.
-      return null;
-    }
-
-    if (document.length > 1) {
-      // There are more than one nodes in the document, we don't want to show
-      // hint text.
+    if (!shouldShowHint(document, node)) {
+      // This node shouldn't display a hint. Let another builder display it.
       return null;
     }
 
     return HintComponentViewModel.fromParagraphViewModel(
       super.createViewModel(document, node)! as ParagraphComponentViewModel,
-      hintText: hint,
+      hintText: hintText,
     );
   }
 
@@ -333,14 +438,24 @@ class HintComponentBuilder extends ParagraphComponentBuilder {
       text: componentViewModel.text,
       inlineWidgetBuilders: componentViewModel.inlineWidgetBuilders,
       textStyleBuilder: componentViewModel.textStyleBuilder,
-      hintText: AttributedText(componentViewModel.hintText),
-      hintStyleBuilder: (attributions) => hintStyleBuilder(componentContext.context),
+      maxLines: componentViewModel.maxLines,
+      overflow: componentViewModel.overflow,
+      hintText: componentViewModel.hintText,
+      // The attributions given to this builder include the node's block type, so the
+      // base style is the style of the node's content, e.g., a header.
+      hintStyleBuilder: (attributions) => _buildHintStyle(
+        componentContext.context,
+        attributions,
+        componentViewModel.textStyleBuilder(attributions),
+      ),
+      hintMaxLines: componentViewModel.maxLines,
+      hintOverflow: componentViewModel.overflow,
       textSelection: componentViewModel.selection,
       selectionColor: componentViewModel.selectionColor,
       underlines: componentViewModel.createUnderlines(),
       metadata: {
         if (componentViewModel.blockType != null) //
-          'blockType': componentViewModel.blockType,
+          "blockType": componentViewModel.blockType,
       },
     );
   }
@@ -349,7 +464,7 @@ class HintComponentBuilder extends ParagraphComponentBuilder {
 class HintComponentViewModel extends SingleColumnLayoutComponentViewModel with TextComponentViewModel {
   factory HintComponentViewModel.fromParagraphViewModel(
     ParagraphComponentViewModel viewModel, {
-    required String hintText,
+    required AttributedText hintText,
   }) {
     return HintComponentViewModel(
       nodeId: viewModel.nodeId,
@@ -363,6 +478,8 @@ class HintComponentViewModel extends SingleColumnLayoutComponentViewModel with T
       inlineWidgetBuilders: viewModel.inlineWidgetBuilders,
       textAlignment: viewModel.textAlignment,
       textDirection: viewModel.textDirection,
+      maxLines: viewModel.maxLines,
+      overflow: viewModel.overflow,
       textStyleBuilder: viewModel.textStyleBuilder,
       selectionColor: viewModel.selectionColor,
       indent: viewModel.indent,
@@ -383,6 +500,8 @@ class HintComponentViewModel extends SingleColumnLayoutComponentViewModel with T
     this.inlineWidgetBuilders = const [],
     this.textAlignment = TextAlign.left,
     this.textDirection = TextDirection.ltr,
+    this.maxLines,
+    this.overflow = TextOverflow.clip,
     required this.textStyleBuilder,
     required this.selectionColor,
     this.indent = 0,
@@ -390,7 +509,7 @@ class HintComponentViewModel extends SingleColumnLayoutComponentViewModel with T
     this.highlightWhenEmpty = false,
   });
 
-  String hintText;
+  AttributedText hintText;
 
   Attribution? blockType;
 
@@ -404,6 +523,10 @@ class HintComponentViewModel extends SingleColumnLayoutComponentViewModel with T
   TextDirection textDirection;
   @override
   TextAlign textAlignment;
+  @override
+  int? maxLines;
+  @override
+  TextOverflow overflow;
   int indent;
   @override
   TextSelection? selection;
@@ -433,18 +556,17 @@ class HintComponentViewModel extends SingleColumnLayoutComponentViewModel with T
   }
 
   @override
-  HintComponentViewModel internalCopy(HintComponentViewModel viewModel) {
-    final copy = super.internalCopy(viewModel) as HintComponentViewModel;
-
-    copy
+  HintComponentViewModel internalCopy(HintComponentViewModel subclassInstance) {
+    final copy = super.internalCopy(subclassInstance) as HintComponentViewModel
       ..blockType = blockType
-      ..indent = indent
-      ..hintText = hintText;
+        ..indent = indent
+        ..hintText = hintText;
 
     return copy;
   }
 
   @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
   bool operator ==(Object other) =>
       identical(this, other) ||
       super == other &&
@@ -456,6 +578,7 @@ class HintComponentViewModel extends SingleColumnLayoutComponentViewModel with T
           hintText == hintText;
 
   @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
   int get hashCode => super.hashCode ^ textViewModelHashCode ^ blockType.hashCode ^ indent.hashCode ^ hintText.hashCode;
 }
 
@@ -467,10 +590,10 @@ double defaultParagraphIndentCalculator(TextStyle textStyle, int indent) {
 /// A document component that displays a paragraph.
 class ParagraphComponent extends StatefulWidget {
   const ParagraphComponent({
-    Key? key,
+    super.key,
     required this.viewModel,
     this.showDebugPaint = false,
-  }) : super(key: key);
+  });
 
   final ParagraphComponentViewModel viewModel;
   final bool showDebugPaint;
@@ -481,13 +604,13 @@ class ParagraphComponent extends StatefulWidget {
 
 class _ParagraphComponentState extends State<ParagraphComponent>
     with ProxyDocumentComponent<ParagraphComponent>, ProxyTextComposable {
-  final _textKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _textKey = GlobalKey();
 
   @override
   GlobalKey<State<StatefulWidget>> get childDocumentComponentKey => _textKey;
 
   @override
-  TextComposable get childTextComposable => childDocumentComponentKey.currentState as TextComposable;
+  TextComposable get childTextComposable => childDocumentComponentKey.currentState! as TextComposable;
 
   @override
   Widget build(BuildContext context) {
@@ -511,11 +634,13 @@ class _ParagraphComponentState extends State<ParagraphComponent>
               textDirection: widget.viewModel.textDirection,
               textAlign: widget.viewModel.textAlignment,
               textScaler: widget.viewModel.textScaler,
+              maxLines: widget.viewModel.maxLines,
+              overflow: widget.viewModel.overflow,
               textStyleBuilder: widget.viewModel.textStyleBuilder,
               inlineWidgetBuilders: widget.viewModel.inlineWidgetBuilders,
               metadata: widget.viewModel.blockType != null
                   ? {
-                      'blockType': widget.viewModel.blockType,
+                      "blockType": widget.viewModel.blockType,
                     }
                   : {},
               textSelection: widget.viewModel.selection,
@@ -531,8 +656,9 @@ class _ParagraphComponentState extends State<ParagraphComponent>
   }
 }
 
+@immutable
 class ChangeParagraphAlignmentRequest implements EditRequest {
-  ChangeParagraphAlignmentRequest({
+  const ChangeParagraphAlignmentRequest({
     required this.nodeId,
     required this.alignment,
   });
@@ -574,18 +700,14 @@ class ChangeParagraphAlignmentCommand extends EditCommand {
     switch (alignment) {
       case TextAlign.left:
       case TextAlign.start:
-        alignmentName = 'left';
-        break;
+        alignmentName = "left";
       case TextAlign.center:
-        alignmentName = 'center';
-        break;
+        alignmentName = "center";
       case TextAlign.right:
       case TextAlign.end:
-        alignmentName = 'right';
-        break;
+        alignmentName = "right";
       case TextAlign.justify:
-        alignmentName = 'justify';
-        break;
+        alignmentName = "justify";
     }
 
     document.replaceNodeById(
@@ -606,8 +728,9 @@ class ChangeParagraphAlignmentCommand extends EditCommand {
   }
 }
 
+@immutable
 class ChangeParagraphBlockTypeRequest implements EditRequest {
-  ChangeParagraphBlockTypeRequest({
+  const ChangeParagraphBlockTypeRequest({
     required this.nodeId,
     required this.blockType,
   });
@@ -668,7 +791,7 @@ class CombineParagraphsRequest implements EditRequest {
   CombineParagraphsRequest({
     required this.firstNodeId,
     required this.secondNodeId,
-  }) : assert(firstNodeId != secondNodeId);
+  }) : assert(firstNodeId != secondNodeId, "Can't combine a paragraph with itself ($firstNodeId)");
 
   final String firstNodeId;
   final String secondNodeId;
@@ -685,7 +808,7 @@ class CombineParagraphsCommand extends EditCommand {
   CombineParagraphsCommand({
     required this.firstNodeId,
     required this.secondNodeId,
-  }) : assert(firstNodeId != secondNodeId);
+  }) : assert(firstNodeId != secondNodeId, "Can't combine a paragraph with itself ($firstNodeId)");
 
   final String firstNodeId;
   final String secondNodeId;
@@ -695,18 +818,19 @@ class CombineParagraphsCommand extends EditCommand {
 
   @override
   void execute(EditContext context, CommandExecutor executor) {
-    editorDocLog.info('Executing CombineParagraphsCommand');
-    editorDocLog.info(' - merging "$firstNodeId" <- "$secondNodeId"');
+    editorDocLog
+      ..info("Executing CombineParagraphsCommand")
+      ..info(' - merging "$firstNodeId" <- "$secondNodeId"');
     final document = context.document;
     final secondNode = document.getNodeById(secondNodeId);
     if (secondNode is! TextNode) {
-      editorDocLog.info('WARNING: Cannot merge node of type: $secondNode into node above.');
+      editorDocLog.info("WARNING: Cannot merge node of type: $secondNode into node above.");
       return;
     }
 
     DocumentNode? nodeAbove = document.getNodeBefore(secondNode);
     if (nodeAbove == null) {
-      editorDocLog.info('At top of document. Cannot merge with node above.');
+      editorDocLog.info("At top of document. Cannot merge with node above.");
       return;
     }
 
@@ -727,11 +851,11 @@ class CombineParagraphsCommand extends EditCommand {
     }
 
     if (nodeAbove == null) {
-      editorDocLog.info('The specified `firstNodeId` is not the node before `secondNodeId`.');
+      editorDocLog.info("The specified `firstNodeId` is not the node before `secondNodeId`.");
       return;
     }
     if (nodeAbove is! TextNode) {
-      editorDocLog.info('Cannot merge ParagraphNode into node of type: $nodeAbove');
+      editorDocLog.info("Cannot merge ParagraphNode into node of type: $nodeAbove");
       return;
     }
 
@@ -762,9 +886,9 @@ class CombineParagraphsCommand extends EditCommand {
       );
     }
 
-    bool didRemove = document.deleteNode(secondNode.id);
+    final bool didRemove = document.deleteNode(secondNode.id);
     if (!didRemove) {
-      editorDocLog.info('ERROR: Failed to delete the currently selected node from the document.');
+      editorDocLog.info("ERROR: Failed to delete the currently selected node from the document.");
     }
 
     executor.logChanges([
@@ -806,7 +930,7 @@ bool defaultAttributionsToExtendToNewParagraph(Attribution attribution) {
   return _defaultAttributionsToExtend.contains(attribution);
 }
 
-final _defaultAttributionsToExtend = {
+final Set<NamedAttribution> _defaultAttributionsToExtend = {
   boldAttribution,
   italicsAttribution,
   underlineAttribution,
@@ -838,21 +962,22 @@ class SplitParagraphCommand extends EditCommand {
 
   @override
   void execute(EditContext context, CommandExecutor executor) {
-    editorDocLog.info('Executing SplitParagraphCommand');
+    editorDocLog.info("Executing SplitParagraphCommand");
 
     final document = context.document;
     final node = document.getNodeById(nodeId);
     if (node is! ParagraphNode) {
-      editorDocLog.info('WARNING: Cannot split paragraph for node of type: $node.');
+      editorDocLog.info("WARNING: Cannot split paragraph for node of type: $node.");
       return;
     }
 
     final text = node.text;
     final startText = text.copyText(0, splitPosition.offset);
     final endText = text.copyText(splitPosition.offset);
-    editorDocLog.info('Splitting paragraph:');
-    editorDocLog.info(' - start text: "${startText.toPlainText()}"');
-    editorDocLog.info(' - end text: "${endText.toPlainText()}"');
+    editorDocLog
+      ..info("Splitting paragraph:")
+      ..info(' - start text: "${startText.toPlainText()}"')
+      ..info(' - end text: "${endText.toPlainText()}"');
 
     if (splitPosition.offset == text.length) {
       // The paragraph was split at the very end, the user is creating a new,
@@ -878,7 +1003,7 @@ class SplitParagraphCommand extends EditCommand {
     }
 
     // Change the current nodes content to just the text before the caret.
-    editorDocLog.info(' - changing the original paragraph text due to split');
+    editorDocLog.info(" - changing the original paragraph text due to split");
     final updatedNode = node.copyParagraphWith(text: startText);
     document.replaceNodeById(
       node.id,
@@ -896,13 +1021,13 @@ class SplitParagraphCommand extends EditCommand {
     );
 
     // Insert the new node after the current node.
-    editorDocLog.info(' - inserting new node in document');
+    editorDocLog.info(" - inserting new node in document");
     document.insertNodeAfter(
       existingNodeId: updatedNode.id,
       newNode: newNode,
     );
 
-    editorDocLog.info(' - inserted new node: ${newNode.id} after old one: ${node.id}');
+    editorDocLog.info(" - inserted new node: ${newNode.id} after old one: ${node.id}");
 
     // Move the caret to the new node.
     final composer = context.find<MutableDocumentComposer>(Editor.composerKey);
@@ -915,8 +1040,9 @@ class SplitParagraphCommand extends EditCommand {
       ),
     );
 
-    composer.setSelectionWithReason(newSelection, SelectionReason.userInteraction);
-    composer.setComposingRegion(null);
+    composer
+      ..setSelectionWithReason(newSelection, SelectionReason.userInteraction)
+      ..setComposingRegion(null);
 
     final documentChanges = [
       DocumentEdit(
@@ -1149,7 +1275,7 @@ ExecutionInstruction anyCharacterToInsertInParagraph({
   }
 
   var character = keyEvent.character;
-  if (character == null || character == '') {
+  if (character == null || character == "") {
     return ExecutionInstruction.continueExecution;
   }
 
@@ -1160,13 +1286,13 @@ ExecutionInstruction anyCharacterToInsertInParagraph({
   // On web, keys like shift and alt are sending their full name
   // as a character, e.g., "Shift" and "Alt". This check prevents
   // those keys from inserting their name into content.
-  if (isKeyEventCharacterBlacklisted(character) && character != 'Tab') {
+  if (isKeyEventCharacterBlacklisted(character) && character != "Tab") {
     return ExecutionInstruction.continueExecution;
   }
 
   // The web reports a tab as "Tab". Intercept it and translate it to a space.
-  if (character == 'Tab') {
-    character = ' ';
+  if (character == "Tab") {
+    character = " ";
   }
 
   final didInsertCharacter = editContext.commonOps.insertCharacter(character);
@@ -1186,16 +1312,17 @@ class DeleteParagraphCommand extends EditCommand {
 
   @override
   void execute(EditContext context, CommandExecutor executor) {
-    editorDocLog.info('Executing DeleteParagraphCommand');
-    editorDocLog.info(' - deleting "$nodeId"');
+    editorDocLog
+      ..info("Executing DeleteParagraphCommand")
+      ..info(' - deleting "$nodeId"');
     final document = context.document;
     final node = document.getNodeById(nodeId);
     if (node is! TextNode) {
-      editorDocLog.shout('WARNING: Cannot delete node of type: $node.');
+      editorDocLog.shout("WARNING: Cannot delete node of type: $node.");
       return;
     }
 
-    bool didRemove = document.deleteNode(node.id);
+    final bool didRemove = document.deleteNode(node.id);
     if (!didRemove) {
       editorDocLog.shout('ERROR: Failed to delete node "$node" from the document.');
     }

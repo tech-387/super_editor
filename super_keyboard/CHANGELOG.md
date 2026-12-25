@@ -1,3 +1,29 @@
+## [0.4.3]
+### Dec 7, 2026
+* FEATURE: Add `SuperKeyboard.findKeyboardInfo()`, which returns a one-line summary of the device's software and physical keyboards for logs and error reports.
+* FEATURE: Android - Add `SuperKeyboardAndroid.instance.getKeyboardSnapshot()` (`AndroidKeyboardSnapshot`) to report the active software keyboard (IME, version, language) and connected input devices.
+* FEATURE: iOS - Add `SuperKeyboardIOS.instance.getKeyboardSnapshot()` (`IOSKeyboardSnapshot`) to report the active keyboard's language and connected physical keyboard.
+* FIX: Android - Don't crash when reattaching to an `Activity` after a configuration change.
+
+## [0.4.2]
+### Oct 28, 2026
+* FIX: iOS - Don't react to other apps' keyboard geometry changes.
+
+## [0.4.1]
+### Sept 26, 2026
+* FIX: Android - When keyboard is open, and it changes height, such as adding a suggestion bar, 
+  report the new height to the Flutter side
+
+## [0.4.0]
+### March 27, 2026
+* BREAKING: Remove `WidgetTester` parameter from keyboard simulator API so that it can
+  be used in a wider variety of testing use-cases.
+
+## [0.3.1]
+### Jan 5, 2026
+ * FIX: Wait one extra frame to report keyboard open state, to deal with Samsung
+   Galaxy S24 (and maybe other) devices.
+
 ## [0.3.0]
 ### Nov 4, 2025
  * BREAKING: Moved logging to a class called `SKLog`, made log printer configurable by client apps.

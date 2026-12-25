@@ -1,11 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:golden_toolkit/golden_toolkit.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
-
-import '../../../test/super_editor/supereditor_test_tools.dart';
-import '../../test_tools_goldens.dart';
+import "package:flutter_test/flutter_test.dart";
+import "package:golden_toolkit/golden_toolkit.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
+import "package:super_editor/super_test.dart";
 
 void main() {
   group("SuperEditor > iOS > overlay controls >", () {
@@ -31,12 +29,12 @@ void main() {
 
       // Press and drag the caret to the beginning of the line.
       final gesture = await tester.tapDownInParagraph("1", 241);
-      for (int i = 1; i < 7; i++) {
+      for (var i = 1; i < 7; i++) {
         await gesture.moveBy(const Offset(-12, 0));
         await tester.pump();
       }
 
-      await screenMatchesGolden(tester, 'supereditor_ios_magnifier_screen_edges');
+      await screenMatchesGolden(tester, "supereditor_ios_magnifier_screen_edges");
 
       // Resolve the gesture so that we don't have pending gesture timers.
       await gesture.up();
@@ -48,7 +46,7 @@ void main() {
 TextStyle _textStyleBuilder(Set<Attribution> attributions) {
   return const TextStyle(
     color: Colors.black,
-    fontFamily: 'Roboto',
+    fontFamily: "Roboto",
     fontSize: 16,
     height: 1.4,
   );

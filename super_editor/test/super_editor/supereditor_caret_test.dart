@@ -1,11 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
-import 'package:super_text_layout/super_text_layout.dart';
-
-import 'supereditor_test_tools.dart';
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
 
 void main() {
   group("SuperEditor", () {
@@ -16,7 +13,7 @@ void main() {
     final documentPosition = DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: textPosition.offset));
     final tapPosition = documentPosition;
 
-    group('text affinity', () {
+    group("text affinity", () {
       // Use a relatively small size to make sure we have a line break.
       const editorSize = Size(400, 400);
       // Add some minimum buffer to the greater than x and y offset expectations to reduce the chance of false
@@ -26,7 +23,7 @@ void main() {
       const xExpectBuffer = 300;
       const yExpectBuffer = 24;
 
-      testWidgetsOnAllPlatforms('upstream and downstream positions render differently at a line break',
+      testWidgetsOnAllPlatforms("upstream and downstream positions render differently at a line break",
           (WidgetTester tester) async {
         await tester //
             .createDocument()
@@ -35,14 +32,14 @@ void main() {
             .pump();
 
         // Find the coordinates of the caret at the start of the first line.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
         final startOfFirstLineCaretOffset = SuperEditorInspector.findCaretOffsetInDocument();
 
         // Find the offset of the first line break.
-        final lineBreakOffset = SuperEditorInspector.findOffsetOfLineBreak('1');
+        final lineBreakOffset = SuperEditorInspector.findOffsetOfLineBreak("1");
 
         // Find the coordinates of the caret at the end of the first line (line break offset w/ upstream affinity).
-        await tester.placeCaretInParagraph('1', lineBreakOffset, affinity: TextAffinity.upstream);
+        await tester.placeCaretInParagraph("1", lineBreakOffset, affinity: TextAffinity.upstream);
         final upstreamCaretOffset = SuperEditorInspector.findCaretOffsetInDocument();
 
         // The upstream caret should be at the same y and greater x than the caret at the start of the paragraph.
@@ -51,10 +48,10 @@ void main() {
 
         // Tap on another character, because tapping on the same character shows the toolbar
         // instead of changing the selection.
-        await tester.placeCaretInParagraph('1', 3);
+        await tester.placeCaretInParagraph("1", 3);
 
         // Find the coordinates of the caret at the start of the second line (line break offset w/ downstream affinity).
-        await tester.placeCaretInParagraph('1', lineBreakOffset, affinity: TextAffinity.downstream);
+        await tester.placeCaretInParagraph("1", lineBreakOffset, affinity: TextAffinity.downstream);
         final downstreamCaretOffset = SuperEditorInspector.findCaretOffsetInDocument();
 
         // The downstream caret should be at the same x and greater y than the caret at the start of the paragraph.
@@ -62,7 +59,7 @@ void main() {
         expect(downstreamCaretOffset.dy, greaterThan(startOfFirstLineCaretOffset.dy + yExpectBuffer));
       });
 
-      testWidgetsOnAllPlatforms('upstream and downstream positions render the same if not at a line break',
+      testWidgetsOnAllPlatforms("upstream and downstream positions render the same if not at a line break",
           (WidgetTester tester) async {
         await tester //
             .createDocument()
@@ -72,19 +69,19 @@ void main() {
 
         // Find an offset that is not at a line break, so that the caret should render the same with upstream or
         // downstream affinity.
-        final textOffset = SuperEditorInspector.findOffsetOfLineBreak('1') - 1;
+        final textOffset = SuperEditorInspector.findOffsetOfLineBreak("1") - 1;
 
         // Place the caret at that offset with a downstream affinity.
-        await tester.placeCaretInParagraph('1', textOffset, affinity: TextAffinity.downstream);
+        await tester.placeCaretInParagraph("1", textOffset, affinity: TextAffinity.downstream);
         final downstreamCaretOffset = SuperEditorInspector.findCaretOffsetInDocument();
         final downstreamSelection = SuperEditorInspector.findDocumentSelection();
 
         // Tap on another character, because tapping on the same character shows the toolbar
         // instead of changing the selection.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Place the caret at the same offset but with an upstream affinity.
-        await tester.placeCaretInParagraph('1', textOffset, affinity: TextAffinity.upstream);
+        await tester.placeCaretInParagraph("1", textOffset, affinity: TextAffinity.upstream);
         final upstreamCaretOffset = SuperEditorInspector.findCaretOffsetInDocument();
         final upstreamSelection = SuperEditorInspector.findDocumentSelection();
 
@@ -96,11 +93,11 @@ void main() {
       });
     });
 
-    group('window resizing', () {
+    group("window resizing", () {
       const screenSizeBigger = Size(1000.0, 400.0);
       const screenSizeSmaller = Size(250.0, 400.0);
 
-      testWidgetsOnDesktop('moves caret to next line when available width contracts', (WidgetTester tester) async {
+      testWidgetsOnDesktop("moves caret to next line when available width contracts", (WidgetTester tester) async {
         tester.view
           ..devicePixelRatio = 1.0
           ..platformDispatcher.textScaleFactorTestValue = 1.0
@@ -131,7 +128,7 @@ void main() {
         expect(finalCaretOffset.dy - initialCaretOffset.dy, greaterThan(lineHeight));
       });
 
-      testWidgetsOnDesktop('moves caret to preceding line when available width expands', (WidgetTester tester) async {
+      testWidgetsOnDesktop("moves caret to preceding line when available width expands", (WidgetTester tester) async {
         tester.view
           ..devicePixelRatio = 1.0
           ..platformDispatcher.textScaleFactorTestValue = 1.0
@@ -163,12 +160,12 @@ void main() {
       });
     });
 
-    group('phone rotation', () {
+    group("phone rotation", () {
       const screenSizePortrait = Size(400.0, 1000.0);
       const screenSizeLandscape = Size(1000.0, 400);
 
-      group('on Android', () {
-        testWidgets('from portrait to landscape updates caret position', (WidgetTester tester) async {
+      group("on Android", () {
+        testWidgets("from portrait to landscape updates caret position", (WidgetTester tester) async {
           tester.view
             ..devicePixelRatio = 1.0
             ..platformDispatcher.textScaleFactorTestValue = 1.0
@@ -201,7 +198,7 @@ void main() {
           expect(finalCaretOffset.dy - initialCaretOffset.dy, moreOrLessEquals(-lineHeight, epsilon: 3));
         });
 
-        testWidgets('from landscape to portrait updates caret position', (WidgetTester tester) async {
+        testWidgets("from landscape to portrait updates caret position", (WidgetTester tester) async {
           tester.view
             ..devicePixelRatio = 1.0
             ..platformDispatcher.textScaleFactorTestValue = 1.0
@@ -238,8 +235,8 @@ void main() {
         });
       });
 
-      group('on iOS', () {
-        testWidgetsOnIos('from portrait to landscape updates caret position', (WidgetTester tester) async {
+      group("on iOS", () {
+        testWidgetsOnIos("from portrait to landscape updates caret position", (WidgetTester tester) async {
           tester.view
             ..devicePixelRatio = 1.0
             ..platformDispatcher.textScaleFactorTestValue = 1.0
@@ -275,7 +272,7 @@ void main() {
           expect(finalCaretOffset, expectedFinalCaretOffset);
         });
 
-        testWidgetsOnIos('from landscape to portrait updates caret position', (WidgetTester tester) async {
+        testWidgetsOnIos("from landscape to portrait updates caret position", (WidgetTester tester) async {
           tester.view
             ..devicePixelRatio = 1.0
             ..platformDispatcher.textScaleFactorTestValue = 1.0
@@ -313,7 +310,7 @@ void main() {
       });
     });
 
-    testWidgetsOnAllPlatforms('blinks the caret when the user places the caret with a single tap', (tester) async {
+    testWidgetsOnAllPlatforms("blinks the caret when the user places the caret with a single tap", (tester) async {
       // Configure BlinkController to animate, otherwise it won't blink.
       BlinkController.indeterminateAnimationsEnabled = true;
       addTearDown(() => BlinkController.indeterminateAnimationsEnabled = false);
@@ -350,7 +347,7 @@ void main() {
       expect(SuperEditorInspector.isCaretVisible(), true);
     });
 
-    testWidgetsOnAllPlatforms('hides caret during expanded selection when configured that way', (tester) async {
+    testWidgetsOnAllPlatforms("hides caret during expanded selection when configured that way", (tester) async {
       await tester //
           .createDocument()
           .withSingleParagraph()
@@ -374,6 +371,344 @@ void main() {
       // Ensure that the caret is no longer visible.
       expect(SuperEditorInspector.isCaretVisible(), false);
     });
+
+    testWidgetsOnMobile("does not try to blink desktop caret on mobile", (tester) async {
+      // Configure BlinkController to animate, otherwise it won't blink.
+      BlinkController.indeterminateAnimationsEnabled = true;
+      addTearDown(() => BlinkController.indeterminateAnimationsEnabled = false);
+
+      await tester //
+          .createDocument()
+          .withSingleEmptyParagraph()
+          .pump();
+
+      // Tap to place the caret at the beginning of the document.
+      // We don't use the robot method here because it calls pumpAndSettle,
+      // which causes a pumpAndSettle timeout, because we are constantly
+      // scheduling frames.
+      await tester.tap(find.byType(SuperEditor));
+      await tester.pump();
+
+      // Ensure mobile caret is visible.
+      expect(SuperEditorInspector.isCaretVisible(), true);
+
+      // Ensure desktop caret is not trying to blink. This check is about the Ticker/Timer,
+      // not the visual caret.
+      final desktopCaretState =
+          (find.byType(CaretDocumentOverlay).evaluate().first as StatefulElement).state as CaretDocumentOverlayState;
+      expect(desktopCaretState.isCaretTicking, isFalse);
+
+      // Settle so that the gesture recognizer from the tap finishes.
+      await tester.pumpAndSettle();
+    });
+
+    group("iOS animated caret blink", () {
+      testWidgetsOnIos("snaps opacity by default", (tester) async {
+        BlinkController.indeterminateAnimationsEnabled = true;
+        addTearDown(() => BlinkController.indeterminateAnimationsEnabled = false);
+
+        await tester //
+            .createDocument()
+            .withSingleEmptyParagraph()
+            .pump();
+
+        await tester.tap(find.byType(SuperEditor));
+        await tester.pump();
+
+        expect(SuperEditorInspector.caretOpacity(), 1.0);
+
+        final flashPeriod = SuperEditorInspector.caretFlashPeriod();
+
+        // With animateCaretBlink off by default, opacity snaps directly to 0.0 after flashPeriod.
+        await tester.pump(flashPeriod);
+        expect(SuperEditorInspector.caretOpacity(), 0.0);
+
+        // And snaps directly back to 1.0 after another flashPeriod.
+        await tester.pump(flashPeriod);
+        expect(SuperEditorInspector.caretOpacity(), 1.0);
+
+        await tester.pumpAndSettle();
+      });
+
+      testWidgetsOnIos("fades opacity when enabled on SuperEditorIosControlsController", (tester) async {
+        BlinkController.indeterminateAnimationsEnabled = true;
+        addTearDown(() => BlinkController.indeterminateAnimationsEnabled = false);
+
+        final iosControlsController = SuperEditorIosControlsController(
+          animateCaretBlink: true,
+        );
+        addTearDown(iosControlsController.dispose);
+
+        final editor = createDefaultDocumentEditor(
+          document: MutableDocument.empty("1"),
+          composer: MutableDocumentComposer(),
+        );
+        addTearDown(editor.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SuperEditorIosControlsScope(
+                controller: iosControlsController,
+                child: SuperEditor(
+                  editor: editor,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.byType(SuperEditor));
+        await tester.pump();
+
+        expect(SuperEditorInspector.caretOpacity(), 1.0);
+
+        final flashPeriod = SuperEditorInspector.caretFlashPeriod();
+        final iosLayerState =
+            (find.byType(IosHandlesDocumentLayer).evaluate().single as StatefulElement).state as IosControlsDocumentLayerState;
+        final fadeDuration = iosLayerState.caretFadeDuration;
+
+        // After flashPeriod, the fade-out begins at opacity 1.0.
+        await tester.pump(flashPeriod);
+        expect(SuperEditorInspector.caretOpacity(), 1.0);
+
+        // Halfway through fade-out.
+        await tester.pump(fadeDuration ~/ 2);
+        expect(SuperEditorInspector.caretOpacity(), closeTo(0.5, 0.01));
+
+        // End of fade-out.
+        await tester.pump(fadeDuration ~/ 2);
+        expect(SuperEditorInspector.caretOpacity(), 0.0);
+
+        // After off-hold flashPeriod, fade-in begins at opacity 0.0.
+        await tester.pump(flashPeriod);
+        expect(SuperEditorInspector.caretOpacity(), 0.0);
+
+        // Halfway through fade-in.
+        await tester.pump(fadeDuration ~/ 2);
+        expect(SuperEditorInspector.caretOpacity(), closeTo(0.5, 0.01));
+
+        // pumpAndSettle finishes the fade-in cleanly without timing out.
+        await tester.pumpAndSettle();
+        expect(SuperEditorInspector.caretOpacity(), 1.0);
+      });
+
+      testWidgetsOnIos("respects SuperEditorIosHandlesDocumentLayerBuilder animateCaretBlink override", (tester) async {
+        BlinkController.indeterminateAnimationsEnabled = true;
+        addTearDown(() => BlinkController.indeterminateAnimationsEnabled = false);
+
+        final iosControlsController = SuperEditorIosControlsController(
+          animateCaretBlink: false,
+        );
+        addTearDown(iosControlsController.dispose);
+
+        final editor = createDefaultDocumentEditor(
+          document: MutableDocument.empty("1"),
+          composer: MutableDocumentComposer(),
+        );
+        addTearDown(editor.dispose);
+
+        Widget buildApp({required bool builderAnimateCaretBlink}) {
+          return MaterialApp(
+            home: Scaffold(
+              body: SuperEditorIosControlsScope(
+                controller: iosControlsController,
+                child: SuperEditor(
+                  editor: editor,
+                  documentOverlayBuilders: [
+                    const SuperEditorIosToolbarFocalPointDocumentLayerBuilder(),
+                    SuperEditorIosHandlesDocumentLayerBuilder(
+                      animateCaretBlink: builderAnimateCaretBlink,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        // Builder sets animateCaretBlink: true, overriding controller's false.
+        await tester.pumpWidget(buildApp(builderAnimateCaretBlink: true));
+
+        await tester.tap(find.byType(SuperEditor));
+        await tester.pump();
+        expect(SuperEditorInspector.caretOpacity(), 1.0);
+
+        final flashPeriod = SuperEditorInspector.caretFlashPeriod();
+        final iosLayerState =
+            (find.byType(IosHandlesDocumentLayer).evaluate().single as StatefulElement).state as IosControlsDocumentLayerState;
+        final fadeDuration = iosLayerState.caretFadeDuration;
+
+        await tester.pump(flashPeriod);
+        await tester.pump(fadeDuration ~/ 2);
+        expect(SuperEditorInspector.caretOpacity(), closeTo(0.5, 0.01));
+
+        // Rebuilding with animateCaretBlink: false mid-fade snaps opacity and disables animation.
+        await tester.pumpWidget(buildApp(builderAnimateCaretBlink: false));
+        expect(SuperEditorInspector.caretOpacity(), 0.0);
+
+        // Next blink snaps directly back to 1.0.
+        await tester.pump(flashPeriod);
+        expect(SuperEditorInspector.caretOpacity(), 1.0);
+
+        await tester.pumpAndSettle();
+      });
+    });
+
+    group("iOS caret dragging", () {
+      testWidgetsOnIos("glides smoothly over characters and animates back to snapped position on release",
+          (tester) async {
+        await tester //
+            .createDocument()
+            .withCustomContent(
+              MutableDocument(
+                nodes: [
+                  ParagraphNode(
+                    id: "1",
+                    text: AttributedText("Hello world"),
+                  ),
+                ],
+              ),
+            )
+            .withEditorSize(const Size(400, 400))
+            .pump();
+
+        // Place caret at the beginning of the paragraph.
+        await tester.placeCaretInParagraph("1", 0);
+
+        final documentLayout = SuperEditorInspector.findDocumentLayout();
+        final iosLayerState =
+            (find.byType(IosHandlesDocumentLayer).evaluate().single as StatefulElement).state as IosControlsDocumentLayerState;
+
+        final startCaretRect = documentLayout.getEdgeForPosition(
+          const DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 0)),
+        )!;
+        final char3Rect = documentLayout.getEdgeForPosition(
+          const DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 3)),
+        )!;
+        final char4Rect = documentLayout.getEdgeForPosition(
+          const DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 4)),
+        )!;
+
+        // Target the exact midpoint of the character between offset 3 and offset 4.
+        // We pick offset 3..4 so the drag delta clearly exceeds touch slop.
+        final midCharX = (char3Rect.left + char4Rect.left) / 2;
+        final dragDeltaX = midCharX - startCaretRect.left;
+
+        final globalCaretStart = documentLayout.getAncestorOffsetFromDocumentOffset(startCaretRect.center);
+        final gesture = await tester.startGesture(globalCaretStart);
+        addTearDown(gesture.removePointer);
+        await tester.pump();
+
+        // Drag to the midpoint of character 3..4.
+        await gesture.moveBy(Offset(dragDeltaX, 0));
+        await tester.pump();
+
+        // The caret glides smoothly to the mid-character x-offset (not snapped to a boundary)
+        // while staying vertically snapped to the line.
+        expect(iosLayerState.caret!.left, closeTo(midCharX, 0.5));
+        expect(iosLayerState.caret!.left, greaterThan(char3Rect.left + 0.5));
+        expect(iosLayerState.caret!.left, lessThan(char4Rect.left - 0.5));
+        expect(iosLayerState.caret!.top, startCaretRect.top);
+        expect(iosLayerState.isGhostCaretVisible, isFalse);
+
+        // Verify a drop shadow is rendered on the dragged caret.
+        final decoratedBox = tester.widget<DecoratedBox>(
+          find.ancestor(
+            of: find.byKey(DocumentKeys.caret),
+            matching: find.byType(DecoratedBox),
+          ).first,
+        );
+        expect((decoratedBox.decoration as BoxDecoration).boxShadow, isNotEmpty);
+
+        // Release the drag and verify the caret smoothly animates back to the snapped position.
+        final releaseCaretX = iosLayerState.caret!.left;
+        await gesture.up();
+        await tester.pump();
+
+        expect(iosLayerState.isAnimatingCaretRelease, isTrue);
+
+        // Halfway through the 100ms release animation, the caret is between releaseCaretX and snappedX.
+        await tester.pump(const Duration(milliseconds: 50));
+        final finalSelection = SuperEditorInspector.findDocumentSelection()!;
+        final snappedFinalRect = documentLayout.getEdgeForPosition(finalSelection.extent)!;
+        final midAnimationX = iosLayerState.caret!.left;
+        expect(
+          (midAnimationX - snappedFinalRect.left).abs(),
+          lessThan((releaseCaretX - snappedFinalRect.left).abs()),
+        );
+        expect(midAnimationX, isNot(closeTo(snappedFinalRect.left, 0.01)));
+
+        // After the animation settles, the caret rests at the exact snapped position.
+        await tester.pumpAndSettle();
+        expect(iosLayerState.isAnimatingCaretRelease, isFalse);
+        expect(iosLayerState.caret!.left, closeTo(snappedFinalRect.left, 0.01));
+      });
+
+      testWidgetsOnIos("fades in a ghost caret when dragged past the end of the line and fades it out when returning",
+          (tester) async {
+        await tester //
+            .createDocument()
+            .withCustomContent(
+              MutableDocument(
+                nodes: [
+                  ParagraphNode(
+                    id: "1",
+                    text: AttributedText("Hi"),
+                  ),
+                ],
+              ),
+            )
+            .withEditorSize(const Size(400, 400))
+            .pump();
+
+        await tester.placeCaretInParagraph("1", 0);
+
+        final documentLayout = SuperEditorInspector.findDocumentLayout();
+        final iosLayerState =
+            (find.byType(IosHandlesDocumentLayer).evaluate().single as StatefulElement).state as IosControlsDocumentLayerState;
+
+        final startCaretRect = documentLayout.getEdgeForPosition(
+          const DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 0)),
+        )!;
+        final endOfLineRect = documentLayout.getEdgeForPosition(
+          const DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 2)),
+        )!;
+
+        final globalCaretStart = documentLayout.getAncestorOffsetFromDocumentOffset(startCaretRect.center);
+        final gesture = await tester.startGesture(globalCaretStart);
+        addTearDown(gesture.removePointer);
+        await tester.pump();
+
+        // Drag far beyond the end of "Hi" (exceeding FloatingCursorPolicies.maximumDistanceToBeNearText = 30).
+        final beyondLineDeltaX = (endOfLineRect.left - startCaretRect.left) + 80;
+        await gesture.moveBy(Offset(beyondLineDeltaX, 0));
+        await tester.pump();
+
+        // Primary caret moves beyond the end of the line while the ghost caret fades in at the end of the line.
+        expect(iosLayerState.caret!.left, greaterThan(endOfLineRect.left + 30));
+        expect(iosLayerState.isGhostCaretVisible, isTrue);
+        expect(iosLayerState.ghostCaret!.left, closeTo(endOfLineRect.left, 0.01));
+
+        final ghostAnimatedOpacityFinder = find.descendant(
+          of: find.byType(IosHandlesDocumentLayer),
+          matching: find.byType(AnimatedOpacity),
+        );
+        expect(tester.widget<AnimatedOpacity>(ghostAnimatedOpacityFinder).opacity, 1.0);
+
+        // Drag back near the end of the line (within the 30px threshold).
+        await gesture.moveBy(const Offset(-70, 0));
+        await tester.pump();
+
+        expect(iosLayerState.isGhostCaretVisible, isFalse);
+        expect(tester.widget<AnimatedOpacity>(ghostAnimatedOpacityFinder).opacity, 0.0);
+
+        // Release and settle back to the end of the line.
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(iosLayerState.caret!.left, closeTo(endOfLineRect.left, 0.01));
+      });
+    });
   });
 }
 
@@ -396,7 +731,7 @@ Future<TestDocumentContext> _pumpScaffold(
 /// or [DocumentGestureMode.iOS]
 Offset _computeExpectedMobileCaretOffsetInDocumentLayout(
     WidgetTester tester, GlobalKey docKey, DocumentPosition documentPosition) {
-  final docLayout = docKey.currentState as DocumentLayout;
+  final docLayout = docKey.currentState! as DocumentLayout;
   final extentRect = docLayout.getRectForPosition(documentPosition)!;
   return Offset(extentRect.left, extentRect.top);
 }
@@ -411,7 +746,7 @@ MutableDocument _createTestDocument() {
   return MutableDocument(
     nodes: [
       ParagraphNode(
-        id: '1',
+        id: "1",
         text: AttributedText(
           "Super Editor is a toolkit to help you build document editors, document layouts, text fields, and more.",
         ),
@@ -426,12 +761,12 @@ Future<void> _resizeWindow({
   required Size finalScreenSize,
   required int frameCount,
 }) async {
-  double resizedWidth = 0.0;
-  double resizedHeight = 0.0;
-  double totalWidthResize = initialScreenSize.width - finalScreenSize.width;
-  double totalHeightResize = initialScreenSize.height - finalScreenSize.height;
-  double widthShrinkPerFrame = totalWidthResize / frameCount;
-  double heightShrinkPerFrame = totalHeightResize / frameCount;
+  var resizedWidth = 0.0;
+  var resizedHeight = 0.0;
+  final double totalWidthResize = initialScreenSize.width - finalScreenSize.width;
+  final double totalHeightResize = initialScreenSize.height - finalScreenSize.height;
+  final double widthShrinkPerFrame = totalWidthResize / frameCount;
+  final double heightShrinkPerFrame = totalHeightResize / frameCount;
   for (var i = 0; i < frameCount; i++) {
     resizedWidth += widthShrinkPerFrame;
     resizedHeight += heightShrinkPerFrame;

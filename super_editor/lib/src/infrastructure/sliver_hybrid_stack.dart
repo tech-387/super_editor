@@ -84,8 +84,7 @@ class _RenderSliverHybridStack extends RenderSliver
     child = firstChild;
     while (child != null) {
       if (child is RenderBox) {
-        final childParentData = child.parentData! as SliverLogicalParentData;
-        childParentData.layoutOffset = -constraints.scrollOffset;
+        (child.parentData! as SliverLogicalParentData).layoutOffset = -constraints.scrollOffset;
         if (constraints.scrollOffset == 0.0 && constraints.viewportMainAxisExtent.isFinite && fillViewport) {
           child.layout(
             BoxConstraints.tightFor(
@@ -173,7 +172,12 @@ class _RenderSliverHybridStack extends RenderSliver
   @override
   void applyPaintTransform(covariant RenderObject child, Matrix4 transform) {
     final childParentData = child.parentData! as SliverLogicalParentData;
-    transform.translate(0.0, childParentData.layoutOffset!);
+    transform.translateByDouble(
+      0.0,
+      childParentData.layoutOffset!,
+      0.0,
+      1.0,
+    );
   }
 
   @override
@@ -197,7 +201,9 @@ class ScrollingBoxConstraints extends BoxConstraints {
 
   @override
   bool operator ==(Object other) {
-    if (identical(this, other)) return true;
+    if (identical(this, other)) {
+      return true;
+    }
     return other is ScrollingBoxConstraints && super == other && scrollOffset == other.scrollOffset;
   }
 

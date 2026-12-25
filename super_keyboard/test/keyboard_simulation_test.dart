@@ -1,9 +1,9 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_keyboard/super_keyboard.dart';
-import 'package:super_keyboard/super_keyboard_test.dart';
+import "package:flutter/foundation.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_keyboard/super_keyboard.dart";
+import "package:super_keyboard/super_keyboard_test.dart";
 
 void main() {
   group("Super Keyboard Test Tools > keyboard simulation >", () {
@@ -125,7 +125,6 @@ Future<void> _pumpScaffold(
     SizedBox(
       key: screenKey,
       child: SoftwareKeyboardHeightSimulator(
-        tester: tester,
         keyboardHeight: _keyboardHeight,
         animateKeyboard: true,
         child: MaterialApp(
@@ -147,8 +146,8 @@ Future<void> _pumpScaffold(
 }
 
 double _calculateKeyboardHeight(GlobalKey screenKey, GlobalKey contentKey) {
-  final screenBox = screenKey.currentContext!.findRenderObject() as RenderBox;
-  final contentBox = contentKey.currentContext!.findRenderObject() as RenderBox;
+  final screenBox = screenKey.currentContext!.findRenderObject()! as RenderBox;
+  final contentBox = contentKey.currentContext!.findRenderObject()! as RenderBox;
 
   return screenBox.size.height - contentBox.size.height;
 }

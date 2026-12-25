@@ -1,15 +1,14 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_robots/flutter_test_robots.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/src/test/ime.dart';
-import 'package:super_editor/src/test/super_editor_test/supereditor_inspector.dart';
-import 'package:super_editor/src/test/super_editor_test/supereditor_robot.dart';
-import 'package:super_editor/src/test/super_editor_test/tasks_test_tools.dart';
-import 'package:super_editor/super_editor.dart';
+import "package:flutter/services.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_robots/flutter_test_robots.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/test/super_editor_test/supereditor_inspector.dart";
+import "package:super_editor/src/test/super_editor_test/supereditor_robot.dart";
+import "package:super_editor/src/test/super_editor_test/tasks_test_tools.dart";
+import "package:super_editor/super_editor.dart";
 
-import '../../test_runners.dart';
+import "../../test_runners.dart";
 
 void main() {
   group("SuperEditor task component", () {
@@ -64,7 +63,7 @@ void main() {
             TaskNode(id: "1", text: AttributedText("This is a task"), isComplete: false),
           ],
         );
-        final task = document.getNodeAt(0) as TaskNode;
+        final task = document.getNodeAt(0)! as TaskNode;
         await _pumpScaffold(tester, document: document);
 
         // Place the caret at the end of the task.
@@ -96,7 +95,7 @@ void main() {
             TaskNode(id: "1", text: AttributedText("This is a task"), isComplete: false),
           ],
         );
-        final task = document.getNodeAt(0) as TaskNode;
+        final task = document.getNodeAt(0)! as TaskNode;
         await _pumpScaffold(tester, document: document);
 
         // Place the caret at the end of the task.
@@ -131,7 +130,7 @@ void main() {
             TaskNode(id: "1", text: AttributedText("This is a task"), isComplete: false),
           ],
         );
-        final task = document.getNodeAt(0) as TaskNode;
+        final task = document.getNodeAt(0)! as TaskNode;
         await _pumpScaffold(tester, document: document);
 
         // Place the caret at the end of the task.
@@ -163,14 +162,14 @@ void main() {
             TaskNode(id: "1", text: AttributedText("This is a task"), isComplete: false),
           ],
         );
-        final task = document.getNodeAt(0) as TaskNode;
+        final task = document.getNodeAt(0)! as TaskNode;
         await _pumpScaffold(tester, document: document);
 
         // Place the caret at the end of the task.
         await tester.placeCaretInParagraph("1", task.text.length);
 
         // On Android Web, pressing ENTER generates both a "\n" insertion and a newline input action.
-        await tester.pressEnterWithIme(getter: imeClientGetter);
+        await tester.pressEnterWithIme();
 
         // Ensure that a new, empty task was created.
         expect(document.nodeCount, 2);
@@ -195,7 +194,7 @@ void main() {
             TaskNode(id: "1", text: AttributedText("This is a task"), isComplete: false),
           ],
         );
-        final task = document.getNodeAt(0) as TaskNode;
+        final task = document.getNodeAt(0)! as TaskNode;
         await _pumpScaffold(tester, document: document);
 
         // Place the caret at the end of the task.
@@ -297,7 +296,7 @@ void main() {
         await tester.placeCaretInParagraph("1", 8);
 
         // On Android Web, pressing ENTER generates both a "\n" insertion and a newline input action.
-        await tester.pressEnterWithIme(getter: imeClientGetter);
+        await tester.pressEnterWithIme();
 
         // Ensure that a new task was created with part of the previous task.
         expect(document.nodeCount, 2);
@@ -394,7 +393,7 @@ void main() {
               deletedRange: TextRange(start: 1, end: 2),
               selection: TextSelection.collapsed(offset: 1),
               composing: TextRange.empty),
-        ], getter: imeClientGetter);
+        ]);
 
         // Ensure the task converted to a paragraph.
         expect(document.nodeCount, 1);

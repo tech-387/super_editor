@@ -1,25 +1,24 @@
-import 'package:attributed_text/attributed_text.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:super_editor/src/core/document_composer.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/core/edit_context.dart';
-import 'package:super_editor/src/core/editor.dart';
-import 'package:super_editor/src/core/styles.dart';
-import 'package:super_editor/src/default_editor/attributions.dart';
-import 'package:super_editor/src/default_editor/blocks/indentation.dart';
-import 'package:super_editor/src/default_editor/text_tools.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/attributed_text_styles.dart';
-import 'package:super_editor/src/infrastructure/keyboard.dart';
-import 'package:super_text_layout/super_text_layout.dart';
+import "package:attributed_text/attributed_text.dart";
+import "package:flutter/services.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/document_composer.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/core/edit_context.dart";
+import "package:super_editor/src/core/editor.dart";
+import "package:super_editor/src/core/styles.dart";
+import "package:super_editor/src/default_editor/attributions.dart";
+import "package:super_editor/src/default_editor/blocks/indentation.dart";
+import "package:super_editor/src/default_editor/layout_single_column/layout_single_column.dart";
+import "package:super_editor/src/default_editor/paragraph.dart";
+import "package:super_editor/src/default_editor/text.dart";
+import "package:super_editor/src/default_editor/text_tools.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/attributed_text_styles.dart";
+import "package:super_editor/src/infrastructure/keyboard.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
-import '../core/document.dart';
-import 'layout_single_column/layout_single_column.dart';
-import 'paragraph.dart';
-import 'text.dart';
-
-final _log = Logger(scope: 'list_items.dart');
+final _log = Logger(scope: "list_items.dart");
 
 @immutable
 class ListItemNode extends TextNode {
@@ -167,7 +166,7 @@ class ListItemComponentBuilder implements ComponentBuilder {
     return switch (node.type) {
       ListItemType.unordered => UnorderedListItemComponentViewModel(
           nodeId: node.id,
-          createdAt: node.metadata[NodeMetadata.createdAt],
+          createdAt: node.metadata[NodeMetadata.createdAt] as DateTime?,
           indent: node.indent,
           text: node.text,
           textDirection: textDirection,
@@ -177,7 +176,7 @@ class ListItemComponentBuilder implements ComponentBuilder {
         ),
       ListItemType.ordered => OrderedListItemComponentViewModel(
           nodeId: node.id,
-          createdAt: node.metadata[NodeMetadata.createdAt],
+          createdAt: node.metadata[NodeMetadata.createdAt] as DateTime?,
           indent: node.indent,
           ordinalValue: ordinalValue,
           text: node.text,
@@ -207,6 +206,8 @@ class ListItemComponentBuilder implements ComponentBuilder {
         textSelection: componentViewModel.selection,
         textDirection: componentViewModel.textDirection,
         textAlignment: componentViewModel.textAlignment,
+        maxLines: componentViewModel.maxLines,
+        overflow: componentViewModel.overflow,
         selectionColor: componentViewModel.selectionColor,
         highlightWhenEmpty: componentViewModel.highlightWhenEmpty,
         underlines: componentViewModel.createUnderlines(),
@@ -220,6 +221,8 @@ class ListItemComponentBuilder implements ComponentBuilder {
         text: componentViewModel.text,
         textDirection: componentViewModel.textDirection,
         textAlignment: componentViewModel.textAlignment,
+        maxLines: componentViewModel.maxLines,
+        overflow: componentViewModel.overflow,
         styleBuilder: componentViewModel.textStyleBuilder,
         numeralStyle: componentViewModel.numeralStyle,
         textSelection: componentViewModel.selection,
@@ -249,6 +252,8 @@ abstract class ListItemComponentViewModel extends SingleColumnLayoutComponentVie
     this.inlineWidgetBuilders = const [],
     this.textDirection = TextDirection.ltr,
     this.textAlignment = TextAlign.left,
+    this.maxLines,
+    this.overflow = TextOverflow.clip,
     this.selection,
     required this.selectionColor,
     this.highlightWhenEmpty = false,
@@ -282,6 +287,10 @@ abstract class ListItemComponentViewModel extends SingleColumnLayoutComponentVie
   @override
   TextAlign textAlignment;
   @override
+  int? maxLines;
+  @override
+  TextOverflow overflow;
+  @override
   TextSelection? selection;
   @override
   Color selectionColor;
@@ -289,15 +298,15 @@ abstract class ListItemComponentViewModel extends SingleColumnLayoutComponentVie
   bool highlightWhenEmpty;
 
   @override
-  ListItemComponentViewModel internalCopy(ListItemComponentViewModel viewModel) {
-    final copy = super.internalCopy(viewModel) as ListItemComponentViewModel;
-
-    copy.indent = indent;
+  ListItemComponentViewModel internalCopy(ListItemComponentViewModel subclassInstance) {
+    final copy = super.internalCopy(subclassInstance) as ListItemComponentViewModel
+      ..indent = indent;
 
     return copy;
   }
 
   @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
   bool operator ==(Object other) =>
       identical(this, other) ||
       super == other &&
@@ -307,6 +316,7 @@ abstract class ListItemComponentViewModel extends SingleColumnLayoutComponentVie
           indent == other.indent;
 
   @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
   int get hashCode => super.hashCode ^ textViewModelHashCode ^ indent.hashCode;
 }
 
@@ -324,6 +334,8 @@ class UnorderedListItemComponentViewModel extends ListItemComponentViewModel {
     this.dotStyle = const ListItemDotStyle(),
     super.textDirection = TextDirection.ltr,
     super.textAlignment = TextAlign.left,
+    super.maxLines,
+    super.overflow = TextOverflow.clip,
     super.selection,
     required super.selectionColor,
     super.highlightWhenEmpty = false,
@@ -341,9 +353,9 @@ class UnorderedListItemComponentViewModel extends ListItemComponentViewModel {
   void applyStyles(Map<String, dynamic> styles) {
     super.applyStyles(styles);
     dotStyle = dotStyle.copyWith(
-      color: styles[Styles.dotColor],
-      shape: styles[Styles.dotShape],
-      size: styles[Styles.dotSize],
+      color: styles[Styles.dotColor] as Color?,
+      shape: styles[Styles.dotShape] as BoxShape?,
+      size: styles[Styles.dotSize] as Size?,
     );
   }
 
@@ -363,17 +375,16 @@ class UnorderedListItemComponentViewModel extends ListItemComponentViewModel {
   }
 
   @override
-  UnorderedListItemComponentViewModel internalCopy(UnorderedListItemComponentViewModel viewModel) {
-    final copy = super.internalCopy(viewModel) as UnorderedListItemComponentViewModel;
-
-    copy
+  UnorderedListItemComponentViewModel internalCopy(UnorderedListItemComponentViewModel subclassInstance) {
+    final copy = super.internalCopy(subclassInstance) as UnorderedListItemComponentViewModel
       ..indent = indent
-      ..dotStyle = dotStyle.copyWith();
+        ..dotStyle = dotStyle.copyWith();
 
     return copy;
   }
 
   @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
   bool operator ==(Object other) =>
       identical(this, other) ||
       super == other &&
@@ -382,6 +393,7 @@ class UnorderedListItemComponentViewModel extends ListItemComponentViewModel {
           dotStyle == other.dotStyle;
 
   @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
   int get hashCode => super.hashCode ^ dotStyle.hashCode;
 }
 
@@ -400,6 +412,8 @@ class OrderedListItemComponentViewModel extends ListItemComponentViewModel {
     super.inlineWidgetBuilders = const [],
     super.textDirection = TextDirection.ltr,
     super.textAlignment = TextAlign.left,
+    super.maxLines,
+    super.overflow = TextOverflow.clip,
     super.selection,
     required super.selectionColor,
     super.highlightWhenEmpty = false,
@@ -417,7 +431,7 @@ class OrderedListItemComponentViewModel extends ListItemComponentViewModel {
   @override
   void applyStyles(Map<String, dynamic> styles) {
     super.applyStyles(styles);
-    numeralStyle = styles[Styles.listNumeralStyle] ?? numeralStyle;
+    numeralStyle = (styles[Styles.listNumeralStyle] ?? numeralStyle) as OrderedListNumeralStyle;
   }
 
   @override
@@ -426,7 +440,7 @@ class OrderedListItemComponentViewModel extends ListItemComponentViewModel {
       OrderedListItemComponentViewModel(
         nodeId: nodeId,
         createdAt: createdAt,
-        text: text,
+        text: text.copy(),
         textStyleBuilder: textStyleBuilder,
         opacity: opacity,
         selectionColor: selectionColor,
@@ -436,18 +450,17 @@ class OrderedListItemComponentViewModel extends ListItemComponentViewModel {
   }
 
   @override
-  OrderedListItemComponentViewModel internalCopy(OrderedListItemComponentViewModel viewModel) {
-    final copy = super.internalCopy(viewModel) as OrderedListItemComponentViewModel;
-
-    copy
+  OrderedListItemComponentViewModel internalCopy(OrderedListItemComponentViewModel subclassInstance) {
+    final copy = super.internalCopy(subclassInstance) as OrderedListItemComponentViewModel
       ..indent = indent
-      ..ordinalValue = ordinalValue
-      ..numeralStyle = numeralStyle;
+        ..ordinalValue = ordinalValue
+        ..numeralStyle = numeralStyle;
 
     return copy;
   }
 
   @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
   bool operator ==(Object other) =>
       identical(this, other) ||
       super == other &&
@@ -457,9 +470,11 @@ class OrderedListItemComponentViewModel extends ListItemComponentViewModel {
           numeralStyle == other.numeralStyle;
 
   @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
   int get hashCode => super.hashCode ^ ordinalValue.hashCode ^ numeralStyle.hashCode;
 }
 
+@immutable
 class ListItemDotStyle {
   const ListItemDotStyle({
     this.color,
@@ -503,11 +518,13 @@ class ListItemDotStyle {
 /// Supports various indentation levels, e.g., 1, 2, 3, ...
 class UnorderedListItemComponent extends StatefulWidget {
   const UnorderedListItemComponent({
-    Key? key,
+    super.key,
     required this.componentKey,
     required this.text,
     this.textDirection = TextDirection.ltr,
     this.textAlignment = TextAlign.left,
+    this.maxLines,
+    this.overflow = TextOverflow.clip,
     required this.styleBuilder,
     this.inlineWidgetBuilders = const [],
     this.dotBuilder = _defaultUnorderedListItemDotBuilder,
@@ -521,12 +538,14 @@ class UnorderedListItemComponent extends StatefulWidget {
     this.highlightWhenEmpty = false,
     this.underlines = const [],
     this.showDebugPaint = false,
-  }) : super(key: key);
+  });
 
   final GlobalKey componentKey;
   final AttributedText text;
   final TextDirection textDirection;
   final TextAlign textAlignment;
+  final int? maxLines;
+  final TextOverflow overflow;
   final AttributionStyleBuilder styleBuilder;
   final InlineWidgetBuilderChain inlineWidgetBuilders;
   final UnorderedListItemDotBuilder dotBuilder;
@@ -596,6 +615,8 @@ class _UnorderedListItemComponentState extends State<UnorderedListItemComponent>
                 text: widget.text,
                 textDirection: widget.textDirection,
                 textAlign: widget.textAlignment,
+                maxLines: widget.maxLines,
+                overflow: widget.overflow,
                 textStyleBuilder: widget.styleBuilder,
                 inlineWidgetBuilders: widget.inlineWidgetBuilders,
                 textSelection: widget.textSelection,
@@ -649,7 +670,7 @@ Widget _defaultUnorderedListItemDotBuilder(BuildContext context, UnorderedListIt
         // Place a zero-width joiner before the bullet point to make it properly aligned. Without this,
         // the bullet point is not vertically centered with the text, even when setting the textStyle
         // on the whole rich text or WidgetSpan.
-        text: '\u200C',
+        text: "\u200C",
         style: textStyle,
         children: [
           WidgetSpan(
@@ -667,7 +688,7 @@ Widget _defaultUnorderedListItemDotBuilder(BuildContext context, UnorderedListIt
         ],
       ),
       // Don't scale the dot.
-      textScaler: const TextScaler.linear(1.0),
+      textScaler: TextScaler.noScaling,
     ),
   );
 }
@@ -677,12 +698,14 @@ Widget _defaultUnorderedListItemDotBuilder(BuildContext context, UnorderedListIt
 /// Supports various indentation levels, e.g., 1, 2, 3, ...
 class OrderedListItemComponent extends StatefulWidget {
   const OrderedListItemComponent({
-    Key? key,
+    super.key,
     required this.componentKey,
     required this.listIndex,
     required this.text,
     this.textDirection = TextDirection.ltr,
     this.textAlignment = TextAlign.left,
+    this.maxLines,
+    this.overflow = TextOverflow.clip,
     required this.styleBuilder,
     this.inlineWidgetBuilders = const [],
     this.numeralBuilder = _defaultOrderedListItemNumeralBuilder,
@@ -696,13 +719,15 @@ class OrderedListItemComponent extends StatefulWidget {
     this.highlightWhenEmpty = false,
     this.underlines = const [],
     this.showDebugPaint = false,
-  }) : super(key: key);
+  });
 
   final GlobalKey componentKey;
   final int listIndex;
   final AttributedText text;
   final TextDirection textDirection;
   final TextAlign textAlignment;
+  final int? maxLines;
+  final TextOverflow overflow;
   final AttributionStyleBuilder styleBuilder;
   final InlineWidgetBuilderChain inlineWidgetBuilders;
   final OrderedListItemNumeralBuilder numeralBuilder;
@@ -773,6 +798,8 @@ class _OrderedListItemComponentState extends State<OrderedListItemComponent> {
                 text: widget.text,
                 textDirection: widget.textDirection,
                 textAlign: widget.textAlignment,
+                maxLines: widget.maxLines,
+                overflow: widget.overflow,
                 textStyleBuilder: widget.styleBuilder,
                 inlineWidgetBuilders: widget.inlineWidgetBuilders,
                 textSelection: widget.textSelection,
@@ -819,7 +846,7 @@ Widget _defaultOrderedListItemNumeralBuilder(BuildContext context, OrderedListIt
       child: Padding(
         padding: const EdgeInsets.only(right: 5.0),
         child: Text(
-          '${_numeralForIndex(component.listIndex, component.numeralStyle)}.',
+          "${_numeralForIndex(component.listIndex, component.numeralStyle)}.",
           textAlign: TextAlign.right,
           style: textStyle,
         ),
@@ -831,9 +858,9 @@ Widget _defaultOrderedListItemNumeralBuilder(BuildContext context, OrderedListIt
 /// Returns the text to be displayed for the given [numeral] and [numeralStyle].
 String _numeralForIndex(int numeral, OrderedListNumeralStyle numeralStyle) {
   return switch (numeralStyle) {
-    OrderedListNumeralStyle.arabic => '$numeral',
-    OrderedListNumeralStyle.upperRoman => _intToRoman(numeral) ?? '$numeral',
-    OrderedListNumeralStyle.lowerRoman => _intToRoman(numeral)?.toLowerCase() ?? '$numeral',
+    OrderedListNumeralStyle.arabic => "$numeral",
+    OrderedListNumeralStyle.upperRoman => _intToRoman(numeral) ?? "$numeral",
+    OrderedListNumeralStyle.lowerRoman => _intToRoman(numeral)?.toLowerCase() ?? "$numeral",
     OrderedListNumeralStyle.upperAlpha => _intToAlpha(numeral),
     OrderedListNumeralStyle.lowerAlpha => _intToAlpha(numeral).toLowerCase(),
   };
@@ -845,7 +872,7 @@ String _numeralForIndex(int numeral, OrderedListNumeralStyle numeralStyle) {
 /// vinculum notation. See more at https://en.wikipedia.org/wiki/Roman_numerals#cite_ref-Ifrah2000_52-1.
 String? _intToRoman(int number) {
   if (number <= 0) {
-    throw ArgumentError('Roman numerals are only defined for positive integers');
+    throw ArgumentError("Roman numerals are only defined for positive integers");
   }
 
   if (number > 3999) {
@@ -857,11 +884,11 @@ String? _intToRoman(int number) {
   const values = [1000, 500, 100, 50, 10, 5, 1];
   const symbols = ["M", "D", "C", "L", "X", "V", "I"];
 
-  int remainingValueToConvert = number;
+  var remainingValueToConvert = number;
 
   final result = StringBuffer();
 
-  for (int i = 0; i < values.length; i++) {
+  for (var i = 0; i < values.length; i++) {
     final currentSymbol = symbols[i];
     final currentSymbolValue = values[i];
 
@@ -882,7 +909,7 @@ String? _intToRoman(int number) {
     }
 
     // We still have some value to convert. Check if we can use subtractive notation.
-    if (i % 2 == 0 && i + 2 < values.length) {
+    if (i.isEven && i + 2 < values.length) {
       // Numbers in even positions (0, 2, 4) can be subtracted with other numbers
       // two positions to the right of them:
       //
@@ -929,17 +956,18 @@ String _intToAlpha(int num) {
   const characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   const base = characters.length;
 
-  String result = '';
+  var result = "";
+  var remaining = num;
 
-  while (num > 0) {
+  while (remaining > 0) {
     // Convert to 0-based index.
-    num -= 1;
+    remaining -= 1;
 
     // Find the next character to be added.
-    result = characters[num % base] + result;
+    result = characters[remaining % base] + result;
 
     // Move to the next digit.
-    num = num ~/ base;
+    remaining = remaining ~/ base;
   }
 
   return result;
@@ -967,15 +995,15 @@ class IndentListItemCommand extends EditCommand {
   void execute(EditContext context, CommandExecutor executor) {
     final document = context.document;
     final node = document.getNodeById(nodeId);
-    final listItem = node as ListItemNode;
+    final listItem = node! as ListItemNode;
     if (listItem.indent >= 6) {
-      _log.log('IndentListItemCommand', 'WARNING: Editor does not support an indent level beyond 6.');
+      _log.log("IndentListItemCommand", "WARNING: Editor does not support an indent level beyond 6.");
       return;
     }
 
     document.replaceNodeById(
-      node.id,
-      node.copyListItemWith(
+      listItem.id,
+      listItem.copyListItemWith(
         indent: listItem.indent + 1,
       ),
     );
@@ -1010,11 +1038,11 @@ class UnIndentListItemCommand extends EditCommand {
   void execute(EditContext context, CommandExecutor executor) {
     final document = context.document;
     final node = document.getNodeById(nodeId);
-    final listItem = node as ListItemNode;
+    final listItem = node! as ListItemNode;
     if (listItem.indent > 0) {
       document.replaceNodeById(
-        node.id,
-        node.copyListItemWith(
+        listItem.id,
+        listItem.copyListItemWith(
           indent: listItem.indent - 1,
         ),
       );
@@ -1122,7 +1150,7 @@ class ConvertListItemToParagraphCommand extends EditCommand {
   void execute(EditContext context, CommandExecutor executor) {
     final document = context.document;
     final node = document.getNodeById(nodeId);
-    final listItem = node as ListItemNode;
+    final listItem = node! as ListItemNode;
     final newMetadata = Map<String, dynamic>.from(paragraphMetadata ?? {});
     if (newMetadata["blockType"] == listItemAttribution) {
       newMetadata["blockType"] = paragraphAttribution;
@@ -1169,7 +1197,7 @@ class ConvertParagraphToListItemCommand extends EditCommand {
   void execute(EditContext context, CommandExecutor executor) {
     final document = context.document;
     final node = document.getNodeById(nodeId);
-    final paragraphNode = node as ParagraphNode;
+    final paragraphNode = node! as ParagraphNode;
 
     final newListItemNode = ListItemNode(
       id: paragraphNode.id,
@@ -1211,7 +1239,7 @@ class ChangeListItemTypeCommand extends EditCommand {
   @override
   void execute(EditContext context, CommandExecutor executor) {
     final document = context.document;
-    final existingListItem = document.getNodeById(nodeId) as ListItemNode;
+    final existingListItem = document.getNodeById(nodeId)! as ListItemNode;
 
     final newListItemNode = ListItemNode(
       id: existingListItem.id,
@@ -1260,16 +1288,16 @@ class SplitListItemCommand extends EditCommand {
     final composer = context.find<MutableDocumentComposer>(Editor.composerKey);
 
     final node = document.getNodeById(nodeId);
-    final listItemNode = node as ListItemNode;
+    final listItemNode = node! as ListItemNode;
     final text = listItemNode.text;
     final startText = text.copyText(0, splitPosition.offset);
     final endText = splitPosition.offset < text.length ? text.copyText(splitPosition.offset) : AttributedText();
-    _log.log('SplitListItemCommand', 'Splitting list item:');
-    _log.log('SplitListItemCommand', ' - start text: "$startText"');
-    _log.log('SplitListItemCommand', ' - end text: "$endText"');
-
-    // Change the current node's content to just the text before the caret.
-    _log.log('SplitListItemCommand', ' - changing the original list item text due to split');
+    _log
+      ..log("SplitListItemCommand", "Splitting list item:")
+      ..log("SplitListItemCommand", ' - start text: "$startText"')
+      ..log("SplitListItemCommand", ' - end text: "$endText"')
+      // Change the current node's content to just the text before the caret.
+      ..log("SplitListItemCommand", " - changing the original list item text due to split");
     final updatedListItemNode = listItemNode.copyListItemWith(text: startText);
     document.replaceNodeById(
       listItemNode.id,
@@ -1291,7 +1319,7 @@ class SplitListItemCommand extends EditCommand {
           );
 
     // Insert the new node after the current node.
-    _log.log('SplitListItemCommand', ' - inserting new node in document');
+    _log.log("SplitListItemCommand", " - inserting new node in document");
     document.insertNodeAfter(
       existingNodeId: updatedListItemNode.id,
       newNode: newNode,
@@ -1301,7 +1329,7 @@ class SplitListItemCommand extends EditCommand {
     // node that was split.
     composer.setComposingRegion(null);
 
-    _log.log('SplitListItemCommand', ' - inserted new node: ${newNode.id} after old one: ${node.id}');
+    _log.log("SplitListItemCommand", " - inserted new node: ${newNode.id} after old one: ${node.id}");
 
     executor.logChanges([
       SplitListItemIntention.start(),
@@ -1405,7 +1433,7 @@ int computeListItemOrdinalValue(ListItemNode listItem, Document document) {
     return 0;
   }
 
-  int ordinalValue = 1;
+  var ordinalValue = 1;
   DocumentNode? nodeAbove = document.getNodeBeforeById(listItem.id);
   while (nodeAbove != null && nodeAbove is ListItemNode && nodeAbove.indent >= listItem.indent) {
     if (nodeAbove.indent == listItem.indent) {

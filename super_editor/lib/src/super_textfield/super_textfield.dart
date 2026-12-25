@@ -1,34 +1,31 @@
-import 'package:attributed_text/attributed_text.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:super_editor/src/infrastructure/attributed_text_styles.dart';
-import 'package:super_editor/src/infrastructure/ime_input_owner.dart';
-import 'package:super_editor/src/super_textfield/android/android_textfield.dart';
-import 'package:super_editor/src/super_textfield/desktop/desktop_textfield.dart';
-import 'package:super_editor/src/super_textfield/infrastructure/attributed_text_editing_controller.dart';
-import 'package:super_editor/src/super_textfield/infrastructure/hint_text.dart';
-import 'package:super_editor/src/super_textfield/infrastructure/text_field_gestures_interaction_overrides.dart';
-import 'package:super_editor/src/super_textfield/input_method_engine/_ime_text_editing_controller.dart';
-import 'package:super_editor/src/super_textfield/ios/ios_textfield.dart';
-import 'package:super_editor/src/infrastructure/text_input.dart';
-import 'package:super_text_layout/super_text_layout.dart';
+import "package:attributed_text/attributed_text.dart";
+import "package:flutter/foundation.dart";
+import "package:flutter/services.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/infrastructure/attributed_text_styles.dart";
+import "package:super_editor/src/infrastructure/ime_input_owner.dart";
+import "package:super_editor/src/infrastructure/text_input.dart";
+import "package:super_editor/src/super_textfield/android/android_textfield.dart";
+import "package:super_editor/src/super_textfield/desktop/desktop_textfield.dart";
+import "package:super_editor/src/super_textfield/infrastructure/attributed_text_editing_controller.dart";
+import "package:super_editor/src/super_textfield/infrastructure/hint_text.dart";
+import "package:super_editor/src/super_textfield/infrastructure/text_field_gestures_interaction_overrides.dart";
+import "package:super_editor/src/super_textfield/input_method_engine/_ime_text_editing_controller.dart";
+import "package:super_editor/src/super_textfield/ios/ios_textfield.dart";
+import "package:super_editor/src/super_textfield/styles.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
-import 'styles.dart';
-
-export 'android/android_textfield.dart';
-export 'desktop/desktop_textfield.dart';
-export 'infrastructure/attributed_text_editing_controller.dart';
-export 'infrastructure/hint_text.dart';
-export 'infrastructure/magnifier.dart';
-export 'infrastructure/text_scrollview.dart';
-export 'infrastructure/text_field_gestures_interaction_overrides.dart';
-export 'infrastructure/text_field_tap_handlers.dart';
-export 'input_method_engine/_ime_text_editing_controller.dart';
-export 'ios/ios_textfield.dart';
-export 'styles.dart';
-export 'super_textfield_context.dart';
-
+export "android/android_textfield.dart";
+export "desktop/desktop_textfield.dart";
+export "infrastructure/attributed_text_editing_controller.dart";
+export "infrastructure/hint_text.dart";
+export "infrastructure/magnifier.dart";
+export "infrastructure/text_field_gestures_interaction_overrides.dart";
+export "infrastructure/text_field_tap_handlers.dart";
+export "infrastructure/text_scrollview.dart";
+export "input_method_engine/_ime_text_editing_controller.dart";
+export "ios/ios_textfield.dart";
+export "styles.dart";
 /// Custom text field implementations that offer greater control than traditional
 /// Flutter text fields.
 ///
@@ -37,6 +34,7 @@ export 'super_textfield_context.dart';
 /// text and edit other text metadata.
 
 export "super_text_field_keys.dart";
+export "super_textfield_context.dart";
 
 /// Text field that supports styled text.
 ///
@@ -55,19 +53,21 @@ export "super_text_field_keys.dart";
 ///  - [SuperIOSTextField], configured for a typical iOS experience.
 class SuperTextField extends StatefulWidget {
   const SuperTextField({
-    Key? key,
+    super.key,
     this.focusNode,
     this.tapRegionGroupId,
     this.configuration,
     this.textController,
     this.textAlign,
     this.textStyleBuilder = defaultTextFieldStyleBuilder,
+    this.inheritDefaultTextStyle = false,
     this.inlineWidgetBuilders = const [],
     this.hintBehavior = HintBehavior.displayHintUntilFocus,
     this.hintBuilder,
     this.controlsColor,
     this.caretStyle,
     this.blinkTimingMode = BlinkTimingMode.ticker,
+    this.animateCaretBlink = false,
     this.selectionColor,
     this.minLines,
     this.maxLines = 1,
@@ -77,10 +77,11 @@ class SuperTextField extends StatefulWidget {
     this.selectorHandlers,
     this.tapHandlers = const [],
     this.padding,
+    @Deprecated("This will be removed in a future release. Use imeConfiguration instead")
     this.textInputAction,
     this.imeConfiguration,
     this.showComposingUnderline,
-  }) : super(key: key);
+  });
 
   final FocusNode? focusNode;
 
@@ -116,6 +117,16 @@ class SuperTextField extends StatefulWidget {
   /// {@endtemplate}
   final InlineWidgetBuilderChain inlineWidgetBuilders;
 
+  /// {@template super_text_field_inherit_default_text_style}
+  /// Whether this text field should inherit the enclosing [DefaultTextStyle].
+  ///
+  /// If `true`, the text styles in [textStyleBuilder] will be merged with the
+  /// enclosing [DefaultTextStyle] in the widget tree.
+  ///
+  /// Defaults to `false`.
+  /// {@endtemplate}
+  final bool inheritDefaultTextStyle;
+
   /// Policy for when the hint should be displayed.
   final HintBehavior hintBehavior;
 
@@ -138,6 +149,12 @@ class SuperTextField extends StatefulWidget {
   ///
   /// `Timer`s are not expected to work in tests.
   final BlinkTimingMode blinkTimingMode;
+
+  /// Whether the caret fades smoothly in and out when blinking on iOS.
+  ///
+  /// When `false`, the caret snaps between fully opaque and fully transparent.
+  /// Defaults to `false`.
+  final bool animateCaretBlink;
 
   /// The color of selection rectangles that appear around selected text.
   final Color? selectionColor;
@@ -219,7 +236,7 @@ class SuperTextField extends StatefulWidget {
   /// and when in multi-line mode, the action will be  [TextInputAction.newline].
   ///
   /// Only used on mobile.
-  @Deprecated('This will be removed in a future release. Use imeConfiguration instead')
+  @Deprecated("This will be removed in a future release. Use imeConfiguration instead")
   final TextInputAction? textInputAction;
 
   /// Preferences for how the platform IME should look and behave during editing.
@@ -234,7 +251,7 @@ class SuperTextField extends StatefulWidget {
 }
 
 class SuperTextFieldState extends State<SuperTextField> implements ImeInputOwner {
-  final _platformFieldKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _platformFieldKey = GlobalKey();
   late FocusNode _focusNode;
   late ImeAttributedTextEditingController _controller;
 
@@ -246,7 +263,7 @@ class SuperTextFieldState extends State<SuperTextField> implements ImeInputOwner
 
     _controller = widget.textController != null
         ? widget.textController is ImeAttributedTextEditingController
-            ? (widget.textController as ImeAttributedTextEditingController)
+            ? (widget.textController! as ImeAttributedTextEditingController)
             : ImeAttributedTextEditingController(controller: widget.textController, disposeClientController: false)
         : ImeAttributedTextEditingController();
   }
@@ -265,7 +282,7 @@ class SuperTextFieldState extends State<SuperTextField> implements ImeInputOwner
     if (widget.textController != oldWidget.textController) {
       _controller = widget.textController != null
           ? widget.textController is ImeAttributedTextEditingController
-              ? (widget.textController as ImeAttributedTextEditingController)
+              ? (widget.textController! as ImeAttributedTextEditingController)
               : ImeAttributedTextEditingController(controller: widget.textController, disposeClientController: false)
           : ImeAttributedTextEditingController();
     }
@@ -287,7 +304,7 @@ class SuperTextFieldState extends State<SuperTextField> implements ImeInputOwner
   AttributedTextEditingController get controller => _controller;
 
   @visibleForTesting
-  ProseTextLayout get textLayout => (_platformFieldKey.currentState as ProseTextBlock).textLayout;
+  ProseTextLayout get textLayout => (_platformFieldKey.currentState! as ProseTextBlock).textLayout;
 
   @visibleForTesting
   @override
@@ -295,17 +312,19 @@ class SuperTextFieldState extends State<SuperTextField> implements ImeInputOwner
     switch (_configuration) {
       case SuperTextFieldPlatformConfiguration.desktop:
         // ignore: invalid_use_of_visible_for_testing_member
-        return (_platformFieldKey.currentState as SuperDesktopTextFieldState).imeClient;
+        return (_platformFieldKey.currentState! as SuperDesktopTextFieldState).imeClient;
       case SuperTextFieldPlatformConfiguration.android:
-        return (_platformFieldKey.currentState as SuperAndroidTextFieldState).imeClient;
+        return (_platformFieldKey.currentState! as SuperAndroidTextFieldState).imeClient;
       case SuperTextFieldPlatformConfiguration.iOS:
-        return (_platformFieldKey.currentState as SuperIOSTextFieldState).imeClient;
+        return (_platformFieldKey.currentState! as SuperIOSTextFieldState).imeClient;
     }
   }
 
   bool get _isMultiline => (widget.minLines ?? 1) != 1 || widget.maxLines != 1;
 
   TextInputAction get _textInputAction =>
+      // Honor the deprecated textInputAction until it's removed.
+      // ignore: deprecated_member_use_from_same_package
       widget.textInputAction ?? (_isMultiline ? TextInputAction.newline : TextInputAction.done);
 
   SuperTextFieldPlatformConfiguration get _configuration {
@@ -374,6 +393,7 @@ class SuperTextFieldState extends State<SuperTextField> implements ImeInputOwner
           textAlign: widget.textAlign,
           textStyleBuilder: widget.textStyleBuilder,
           inlineWidgetBuilders: widget.inlineWidgetBuilders,
+          inheritDefaultTextStyle: widget.inheritDefaultTextStyle,
           hintBehavior: widget.hintBehavior,
           hintBuilder: widget.hintBuilder,
           selectionHighlightStyle: SelectionHighlightStyle(
@@ -392,6 +412,7 @@ class SuperTextFieldState extends State<SuperTextField> implements ImeInputOwner
           tapHandlers: widget.tapHandlers,
           padding: widget.padding ?? EdgeInsets.zero,
           inputSource: _inputSource,
+          // ignore: deprecated_member_use_from_same_package
           textInputAction: _textInputAction,
           imeConfiguration: widget.imeConfiguration,
           showComposingUnderline: widget.showComposingUnderline ?? defaultTargetPlatform == TargetPlatform.macOS,
@@ -409,6 +430,7 @@ class SuperTextFieldState extends State<SuperTextField> implements ImeInputOwner
             textAlign: widget.textAlign,
             textStyleBuilder: widget.textStyleBuilder,
             inlineWidgetBuilders: widget.inlineWidgetBuilders,
+            inheritDefaultTextStyle: widget.inheritDefaultTextStyle,
             hintBehavior: widget.hintBehavior,
             hintBuilder: widget.hintBuilder,
             caretStyle: widget.caretStyle ??
@@ -420,6 +442,7 @@ class SuperTextFieldState extends State<SuperTextField> implements ImeInputOwner
             minLines: widget.minLines,
             maxLines: widget.maxLines,
             lineHeight: widget.lineHeight,
+            // ignore: deprecated_member_use_from_same_package
             textInputAction: _textInputAction,
             imeConfiguration: widget.imeConfiguration,
             showComposingUnderline: widget.showComposingUnderline ?? true,
@@ -439,6 +462,7 @@ class SuperTextFieldState extends State<SuperTextField> implements ImeInputOwner
             textAlign: widget.textAlign,
             textStyleBuilder: widget.textStyleBuilder,
             inlineWidgetBuilders: widget.inlineWidgetBuilders,
+            inheritDefaultTextStyle: widget.inheritDefaultTextStyle,
             padding: widget.padding,
             hintBehavior: widget.hintBehavior,
             hintBuilder: widget.hintBuilder,
@@ -451,10 +475,12 @@ class SuperTextFieldState extends State<SuperTextField> implements ImeInputOwner
             minLines: widget.minLines,
             maxLines: widget.maxLines,
             lineHeight: widget.lineHeight,
+            // ignore: deprecated_member_use_from_same_package
             textInputAction: _textInputAction,
             imeConfiguration: widget.imeConfiguration,
             showComposingUnderline: widget.showComposingUnderline ?? true,
             blinkTimingMode: widget.blinkTimingMode,
+            animateCaretBlink: widget.animateCaretBlink,
           ),
         );
     }

@@ -1,15 +1,14 @@
-import 'package:flutter/gestures.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_robots/flutter_test_robots.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
-import 'package:super_keyboard/test/keyboard_simulator.dart';
-import 'package:super_text_layout/super_text_layout.dart';
+import "package:cupertino_ui/cupertino_ui.dart";
+import "package:flutter/gestures.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_robots/flutter_test_robots.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
+import "package:super_keyboard/test/keyboard_simulator.dart";
 
-import '../../test_runners.dart';
-import '../../test_tools.dart';
-import '../supereditor_test_tools.dart';
+import "../../test_runners.dart";
+import "../../test_tools.dart";
 
 void main() {
   group("SuperEditor > iOS > overlay controls >", () {
@@ -24,7 +23,7 @@ void main() {
       expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
     });
 
-    testWidgetsOnIos("shows toolbar when tapping on caret", (tester) async {
+    testWidgetsOnIos("toggles toolbar when tapping on caret (with software keyboard)", (tester) async {
       await _pumpSingleParagraphApp(tester);
 
       // Place the caret at the end of a word, because iOS snaps the caret
@@ -41,6 +40,101 @@ void main() {
       // Ensure that the toolbar is visible.
       expect(SuperEditorInspector.isMobileToolbarVisible(), isTrue);
       expect(SuperEditorInspector.isMobileMagnifierVisible(), isFalse);
+
+      // Tap on the caret again, to toggle the toolbar off.
+      await tester.tapInParagraph("1", 207);
+
+      // Ensure that the toolbar is hidden.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+      expect(SuperEditorInspector.isMobileMagnifierVisible(), isFalse);
+    });
+
+    testWidgetsOnIos("hides toolbar when IME connection is closed (with software keyboard)", (tester) async {
+      await _pumpSingleParagraphApp(tester);
+
+      // Place the caret at the end of a word, because iOS snaps the caret
+      // to word boundaries by default.
+      await tester.tapInParagraph("1", 207);
+
+      // Ensure all controls are hidden.
+      expect(SuperEditorInspector.isMobileMagnifierVisible(), isFalse);
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+
+      // Tap again on the caret.
+      await tester.tapInParagraph("1", 207);
+
+      // Ensure that the toolbar is visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isTrue);
+      expect(SuperEditorInspector.isMobileMagnifierVisible(), isFalse);
+
+      // Take the IME connection away from Super Editor. The best we can do to
+      // simulate this is to move the focus somewhere else. In practice, this is
+      // how it actually occurs. It's not obvious under which circumstances the OS
+      // forcibly reclaims the IME, or how we should simulate that in tests.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await tester.pump();
+
+      // Ensure that the toolbar is hidden.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+      expect(SuperEditorInspector.isMobileMagnifierVisible(), isFalse);
+    });
+
+    testWidgetsOnIos("toggles toolbar when tapping on caret (with hardware keyboard)", (tester) async {
+      await _pumpSingleParagraphApp(tester, simulateSoftwareKeyboardAppearance: false);
+
+      // Place the caret at the end of a word, because iOS snaps the caret
+      // to word boundaries by default.
+      await tester.tapInParagraph("1", 207);
+
+      // Ensure all controls are hidden.
+      expect(SuperEditorInspector.isMobileMagnifierVisible(), isFalse);
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+
+      // Tap again on the caret.
+      await tester.tapInParagraph("1", 207);
+
+      // Ensure that the toolbar is visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isTrue);
+      expect(SuperEditorInspector.isMobileMagnifierVisible(), isFalse);
+
+      // Tap on the caret again, to toggle the toolbar off.
+      await tester.tapInParagraph("1", 207);
+
+      // Ensure that the toolbar is hidden.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+      expect(SuperEditorInspector.isMobileMagnifierVisible(), isFalse);
+    });
+
+    testWidgetsOnIos("hides toolbar when IME connection is closed (with hardware keyboard)", (tester) async {
+      await _pumpSingleParagraphApp(tester, simulateSoftwareKeyboardAppearance: false);
+
+      // Place the caret at the end of a word, because iOS snaps the caret
+      // to word boundaries by default.
+      await tester.tapInParagraph("1", 207);
+
+      // Ensure all controls are hidden.
+      expect(SuperEditorInspector.isMobileMagnifierVisible(), isFalse);
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+
+      // Tap again on the caret.
+      await tester.tapInParagraph("1", 207);
+
+      // Ensure that the toolbar is visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isTrue);
+      expect(SuperEditorInspector.isMobileMagnifierVisible(), isFalse);
+
+      // Take the IME connection away from Super Editor. The best we can do to
+      // simulate this is to move the focus somewhere else. In practice, this is
+      // how it actually occurs. It's not obvious under which circumstances the OS
+      // forcibly reclaims the IME, or how we should simulate that in tests.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await tester.pump();
+
+      // Ensure that the toolbar is hidden.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+      expect(SuperEditorInspector.isMobileMagnifierVisible(), isFalse);
     });
 
     testWidgetsOnIos("shows magnifier when dragging the caret", (tester) async {
@@ -51,7 +145,7 @@ void main() {
 
       // Press and drag the caret somewhere else in the paragraph.
       final gesture = await tester.tapDownInParagraph("1", 200);
-      for (int i = 0; i < 5; i += 1) {
+      for (var i = 0; i < 5; i += 1) {
         await gesture.moveBy(const Offset(24, 0));
         await tester.pump();
       }
@@ -76,7 +170,7 @@ void main() {
 
       // Press and drag the caret somewhere else in the paragraph.
       final gesture = await tester.tapDownInParagraph("1", 200);
-      for (int i = 0; i < 5; i += 1) {
+      for (var i = 0; i < 5; i += 1) {
         await gesture.moveBy(const Offset(24, 0));
         await tester.pump();
       }
@@ -143,14 +237,14 @@ void main() {
 
       // The decision about showing the toolbar depends on the keyboard visibility.
       // Simulate the keyboard being visible immediately after the IME is connected.
-      TestSuperKeyboard.install(id: '1', tester, keyboardAnimationTime: Duration.zero);
-      addTearDown(() => TestSuperKeyboard.uninstall('1'));
+      TestSuperKeyboard.install(id: "1", vsync: tester, keyboardAnimationTime: Duration.zero);
+      addTearDown(() => TestSuperKeyboard.uninstall("1"));
 
       // Ensure the toolbar is not visible.
       expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
 
       // Long press, this shouldn't show the toolbar.
-      final gesture = await tester.longPressDownInParagraph('1', 0);
+      final gesture = await tester.longPressDownInParagraph("1", 0);
 
       // Ensure the toolbar is not visible yet.
       expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
@@ -163,7 +257,7 @@ void main() {
       expect(SuperEditorInspector.isMobileToolbarVisible(), isTrue);
 
       // Type a character to hide the toolbar.
-      await tester.typeImeText('a');
+      await tester.typeImeText("a");
 
       // Ensure the toolbar is not visible.
       expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
@@ -196,7 +290,7 @@ void main() {
 
       // Press and drag upstream handle
       final gesture = await tester.pressDownOnUpstreamMobileHandle();
-      for (int i = 0; i < 5; i += 1) {
+      for (var i = 0; i < 5; i += 1) {
         await gesture.moveBy(const Offset(-24, 0));
         await tester.pump();
       }
@@ -227,7 +321,7 @@ void main() {
       expect(SuperEditorInspector.findMobileExpandedDragHandles(), findsNWidgets(2));
 
       // Press backspace to delete the word "Lorem" while the expanded handles are visible.
-      await tester.ime.backspace(getter: imeClientGetter);
+      await tester.ime.backspace();
 
       // Ensure the toolbar and the drag handles were hidden.
       expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
@@ -274,7 +368,7 @@ void main() {
       // Press and drag the caret to "con|sectetur" because dragging is the only way
       // we can place the caret at the middle of a word when caret snapping is enabled.
       final gesture = await tester.tapDownInParagraph("1", 39);
-      for (int i = 0; i < 7; i += 1) {
+      for (var i = 0; i < 7; i += 1) {
         await gesture.moveBy(const Offset(-19, 0));
         await tester.pump();
       }
@@ -410,12 +504,15 @@ void main() {
   });
 }
 
-Future<void> _pumpSingleParagraphApp(WidgetTester tester) async {
+Future<void> _pumpSingleParagraphApp(
+  WidgetTester tester, {
+  bool simulateSoftwareKeyboardAppearance = true,
+}) async {
   await tester
       .createDocument()
       // Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor...
       .withSingleParagraph()
-      .simulateSoftwareKeyboardInsets(true)
+      .simulateSoftwareKeyboardInsets(simulateSoftwareKeyboardAppearance)
       .useIosSelectionHeuristics(true)
       .pump();
 }

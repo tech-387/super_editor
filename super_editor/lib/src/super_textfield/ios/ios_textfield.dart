@@ -1,47 +1,51 @@
-import 'package:attributed_text/attributed_text.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:follow_the_leader/follow_the_leader.dart';
-import 'package:super_editor/src/default_editor/text_tools.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/attributed_text_styles.dart';
-import 'package:super_editor/src/infrastructure/flutter/build_context.dart';
-import 'package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart';
-import 'package:super_editor/src/infrastructure/flutter/text_input_configuration.dart';
-import 'package:super_editor/src/infrastructure/ime_input_owner.dart';
-import 'package:super_editor/src/infrastructure/platforms/ios/toolbar.dart';
-import 'package:super_editor/src/infrastructure/platforms/mobile_documents.dart';
-import 'package:super_editor/src/infrastructure/signal_notifier.dart';
-import 'package:super_editor/src/super_textfield/infrastructure/fill_width_if_constrained.dart';
-import 'package:super_editor/src/super_textfield/infrastructure/hint_text.dart';
-import 'package:super_editor/src/super_textfield/infrastructure/text_field_gestures_interaction_overrides.dart';
-import 'package:super_editor/src/super_textfield/infrastructure/text_scrollview.dart';
-import 'package:super_editor/src/super_textfield/input_method_engine/_ime_text_editing_controller.dart';
-import 'package:super_editor/src/super_textfield/ios/editing_controls.dart';
-import 'package:super_text_layout/super_text_layout.dart';
+import "dart:async";
+import "package:flutter/foundation.dart";
+import "package:flutter/services.dart";
+import "package:follow_the_leader/follow_the_leader.dart";
+import "package:logging/logging.dart" as logging;
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/default_editor/text_tools.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/attributed_text_styles.dart";
+import "package:super_editor/src/infrastructure/flutter/build_context.dart";
+import "package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart";
+import "package:super_editor/src/infrastructure/flutter/text_input_configuration.dart";
+import "package:super_editor/src/infrastructure/ime_input_owner.dart";
+import "package:super_editor/src/infrastructure/platforms/ios/floating_cursor.dart";
+import "package:super_editor/src/infrastructure/platforms/ios/ios_system_context_menu.dart";
+import "package:super_editor/src/infrastructure/platforms/ios/toolbar.dart";
+import "package:super_editor/src/infrastructure/platforms/mobile_documents.dart";
+import "package:super_editor/src/infrastructure/signal_notifier.dart";
+import "package:super_editor/src/super_textfield/infrastructure/fill_width_if_constrained.dart";
+import "package:super_editor/src/super_textfield/infrastructure/hint_text.dart";
+import "package:super_editor/src/super_textfield/infrastructure/text_field_gestures_interaction_overrides.dart";
+import "package:super_editor/src/super_textfield/infrastructure/text_field_semantics.dart";
+import "package:super_editor/src/super_textfield/infrastructure/text_scrollview.dart";
+import "package:super_editor/src/super_textfield/input_method_engine/_ime_text_editing_controller.dart";
+import "package:super_editor/src/super_textfield/ios/editing_controls.dart";
+import "package:super_editor/src/super_textfield/ios/floating_cursor.dart";
+import "package:super_editor/src/super_textfield/ios/user_interaction.dart";
+import "package:super_editor/src/super_textfield/metrics.dart";
+import "package:super_editor/src/super_textfield/styles.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
-import '../metrics.dart';
-import '../styles.dart';
-import 'floating_cursor.dart';
-import '../../infrastructure/platforms/ios/ios_system_context_menu.dart';
-import 'user_interaction.dart';
+export "../../infrastructure/platforms/ios/ios_system_context_menu.dart";
+export "../infrastructure/magnifier.dart";
+export "caret.dart";
+export "editing_controls.dart";
+export "user_interaction.dart";
 
-export '../infrastructure/magnifier.dart';
-export 'caret.dart';
-export 'editing_controls.dart';
-export '../../infrastructure/platforms/ios/ios_system_context_menu.dart';
-export 'user_interaction.dart';
-
-final _log = iosTextFieldLog;
+final logging.Logger _log = iosTextFieldLog;
 
 class SuperIOSTextField extends StatefulWidget {
   const SuperIOSTextField({
-    Key? key,
+    super.key,
     this.focusNode,
     this.tapRegionGroupId,
     this.tapHandlers = const [],
     this.textController,
     this.textStyleBuilder = defaultTextFieldStyleBuilder,
+    this.inheritDefaultTextStyle = false,
     this.inlineWidgetBuilders = const [],
     this.textAlign = TextAlign.left,
     this.padding,
@@ -52,14 +56,16 @@ class SuperIOSTextField extends StatefulWidget {
     this.lineHeight,
     required this.caretStyle,
     this.blinkTimingMode = BlinkTimingMode.ticker,
+    this.animateCaretBlink = false,
     required this.selectionColor,
     required this.handlesColor,
+    @Deprecated("This will be removed in a future release. Use imeConfiguration instead")
     this.textInputAction,
     this.imeConfiguration,
     this.showComposingUnderline = true,
     this.popoverToolbarBuilder = defaultIosPopoverToolbarBuilder,
     this.showDebugPaint = false,
-  }) : super(key: key);
+  });
 
   /// [FocusNode] attached to this text field.
   final FocusNode? focusNode;
@@ -87,6 +93,9 @@ class SuperIOSTextField extends StatefulWidget {
   /// {@macro super_text_field_inline_widget_builders}
   final InlineWidgetBuilderChain inlineWidgetBuilders;
 
+  /// {@macro super_text_field_inherit_default_text_style}
+  final bool inheritDefaultTextStyle;
+
   /// Padding placed around the text content of this text field, but within the
   /// scrollable viewport.
   final EdgeInsets? padding;
@@ -106,6 +115,12 @@ class SuperIOSTextField extends StatefulWidget {
   ///
   /// `Timer`s are not expected to work in tests.
   final BlinkTimingMode blinkTimingMode;
+
+  /// Whether the caret fades smoothly in and out when blinking.
+  ///
+  /// When `false`, the caret snaps between fully opaque and fully transparent.
+  /// Defaults to `false`.
+  final bool animateCaretBlink;
 
   /// Color of the selection rectangle for selected text.
   final Color selectionColor;
@@ -155,7 +170,7 @@ class SuperIOSTextField extends StatefulWidget {
   /// keyboard.
   ///
   /// This property is ignored when an [imeConfiguration] is provided.
-  @Deprecated('This will be removed in a future release. Use imeConfiguration instead')
+  @Deprecated("This will be removed in a future release. Use imeConfiguration instead")
   final TextInputAction? textInputAction;
 
   /// Preferences for how the platform IME should look and behave during editing.
@@ -177,10 +192,10 @@ class SuperIOSTextField extends StatefulWidget {
 class SuperIOSTextFieldState extends State<SuperIOSTextField>
     with TickerProviderStateMixin, WidgetsBindingObserver
     implements ProseTextBlock, ImeInputOwner {
-  static const Duration _autoScrollAnimationDuration = Duration(milliseconds: 100);
+  static const _autoScrollAnimationDuration = Duration(milliseconds: 100);
   static const Curve _autoScrollAnimationCurve = Curves.fastOutSlowIn;
 
-  final _textFieldKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _textFieldKey = GlobalKey();
   final _textFieldLayerLink = LayerLink();
   final _textContentLayerLink = LayerLink();
   final _scrollKey = GlobalKey<IOSTextFieldTouchInteractorState>();
@@ -230,9 +245,15 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
 
     switch (widget.blinkTimingMode) {
       case BlinkTimingMode.ticker:
-        _caretBlinkController = BlinkController(tickerProvider: this);
+        _caretBlinkController = BlinkController(
+          tickerProvider: this,
+          animate: widget.animateCaretBlink,
+        );
       case BlinkTimingMode.timer:
-        _caretBlinkController = BlinkController.withTimer();
+        _caretBlinkController = BlinkController.withTimer(
+          tickerProvider: this,
+          animate: widget.animateCaretBlink,
+        );
     }
 
     _focusNode = (widget.focusNode ?? FocusNode())..addListener(_updateSelectionAndImeConnectionOnFocusChange);
@@ -326,6 +347,10 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
       );
     }
 
+    if (widget.animateCaretBlink != oldWidget.animateCaretBlink) {
+      _caretBlinkController.animate = widget.animateCaretBlink;
+    }
+
     if (widget.showDebugPaint != oldWidget.showDebugPaint) {
       onNextFrame((_) => _rebuildHandles());
     }
@@ -359,6 +384,9 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
       ..removeListener(_onTextOrSelectionChange)
       ..onIOSFloatingCursorChange = null
       ..detachFromIme();
+    if (_textEditingController.onPerformActionPressed == _onPerformActionPressed) {
+      _textEditingController.onPerformActionPressed = null;
+    }
     if (widget.textController == null) {
       WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
         // Dispose after the current frame so that other widgets have
@@ -407,8 +435,8 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
   /// Calculates and returns the `Offset` from the top-left corner of this text field
   /// to the top-left corner of the [textLayout] within this text field.
   Offset get textLayoutOffsetInField {
-    final fieldBox = context.findRenderObject() as RenderBox;
-    final textLayoutBox = _textContentKey.currentContext!.findRenderObject() as RenderBox;
+    final fieldBox = context.findRenderObject()! as RenderBox;
+    final textLayoutBox = _textContentKey.currentContext!.findRenderObject()! as RenderBox;
     return textLayoutBox.localToGlobal(Offset.zero, ancestor: fieldBox);
   }
 
@@ -419,7 +447,7 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
     }
 
     final globalTextOffset =
-        (_textContentKey.currentContext!.findRenderObject() as RenderBox).localToGlobal(Offset.zero);
+        (_textContentKey.currentContext!.findRenderObject()! as RenderBox).localToGlobal(Offset.zero);
 
     final caretPosition = _textEditingController.selection.extent;
     final caretOffset = textLayout.getOffsetForCaret(caretPosition) + globalTextOffset;
@@ -443,7 +471,7 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
 
       if (_focusNode.hasFocus) {
         if (!_textEditingController.isAttachedToIme) {
-          _log.info('Attaching TextInputClient to TextInput');
+          _log.info("Attaching TextInputClient to TextInput");
           setState(() {
             if (!_textEditingController.selection.isValid) {
               _textEditingController.selection = TextSelection.collapsed(offset: _textEditingController.text.length);
@@ -454,6 +482,8 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
             } else {
               _textEditingController.attachToIme(
                 viewId: View.of(context).viewId,
+                // Honor the deprecated textInputAction until it's removed.
+                // ignore: deprecated_member_use_from_same_package
                 textInputAction: widget.textInputAction ?? TextInputAction.done,
                 textInputType: _isMultiline ? TextInputType.multiline : TextInputType.text,
               );
@@ -464,11 +494,12 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
           });
         }
       } else {
-        _log.info('Lost focus. Detaching TextInputClient from TextInput.');
+        _log.info("Lost focus. Detaching TextInputClient from TextInput.");
         setState(() {
-          _textEditingController.detachFromIme();
-          _textEditingController.selection = const TextSelection.collapsed(offset: -1);
-          _textEditingController.composingRegion = TextRange.empty;
+          _textEditingController
+            ..detachFromIme()
+            ..selection = const TextSelection.collapsed(offset: -1)
+            ..composingRegion = TextRange.empty;
           _removeEditingOverlayControls();
         });
       }
@@ -524,14 +555,20 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
     switch (action) {
       case TextInputAction.done:
         _focusNode.unfocus();
-        break;
       case TextInputAction.next:
         _focusNode.nextFocus();
-        break;
       case TextInputAction.previous:
         _focusNode.previousFocus();
-        break;
-      default:
+      case TextInputAction.none:
+      case TextInputAction.unspecified:
+      case TextInputAction.go:
+      case TextInputAction.search:
+      case TextInputAction.send:
+      case TextInputAction.continueAction:
+      case TextInputAction.join:
+      case TextInputAction.route:
+      case TextInputAction.emergencyCall:
+      case TextInputAction.newline:
         _log.warning("User pressed unhandled action button: $action");
     }
   }
@@ -555,7 +592,7 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
     final lineHeight = _textContentKey.currentState!.textLayout.getLineHeightAtPosition(
       TextPosition(offset: _textEditingController.selection.extentOffset),
     );
-    final fieldBox = context.findRenderObject() as RenderBox;
+    final fieldBox = context.findRenderObject()! as RenderBox;
 
     // The area of the text field that should be revealed.
     // We add a small margin to leave some space between the text field and the keyboard.
@@ -575,47 +612,55 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
 
   @override
   Widget build(BuildContext context) {
-    return TapRegion(
-      groupId: widget.tapRegionGroupId,
-      child: Focus(
-        key: _textFieldKey,
-        focusNode: _focusNode,
-        child: CompositedTransformTarget(
-          link: _textFieldLayerLink,
-          child: IOSTextFieldTouchInteractor(
-            focusNode: _focusNode,
-            tapHandlers: widget.tapHandlers,
-            selectableTextKey: _textContentKey,
-            getGlobalCaretRect: _getGlobalCaretRect,
-            textFieldLayerLink: _textFieldLayerLink,
-            textController: _textEditingController,
-            editingOverlayController: _editingOverlayController,
-            textScrollController: _textScrollController,
-            isMultiline: _isMultiline,
-            handleColor: widget.handlesColor,
-            showDebugPaint: widget.showDebugPaint,
-            child: TextScrollView(
-              key: _scrollKey,
+    return SuperTextFieldSemantics(
+      textController: _textEditingController,
+      focusNode: _focusNode,
+      isMultiline: _isMultiline,
+      textLayout: () => textLayout,
+      keyboardType: widget.imeConfiguration?.inputType,
+      child: TapRegion(
+        groupId: widget.tapRegionGroupId,
+        child: Focus(
+          key: _textFieldKey,
+          focusNode: _focusNode,
+          includeSemantics: false,
+          child: CompositedTransformTarget(
+            link: _textFieldLayerLink,
+            child: IOSTextFieldTouchInteractor(
+              focusNode: _focusNode,
+              tapHandlers: widget.tapHandlers,
+              selectableTextKey: _textContentKey,
+              getGlobalCaretRect: _getGlobalCaretRect,
+              textFieldLayerLink: _textFieldLayerLink,
+              textController: _textEditingController,
+              editingOverlayController: _editingOverlayController,
               textScrollController: _textScrollController,
-              textKey: _textContentKey,
-              textEditingController: _textEditingController,
-              textAlign: _textAlign,
-              minLines: widget.minLines,
-              maxLines: widget.maxLines,
-              lineHeight: widget.lineHeight,
-              padding: EdgeInsets.only(top: widget.padding?.top ?? 0, bottom: widget.padding?.bottom ?? 0),
-              perLineAutoScrollDuration: const Duration(milliseconds: 100),
+              isMultiline: _isMultiline,
+              handleColor: widget.handlesColor,
               showDebugPaint: widget.showDebugPaint,
-              child: FillWidthIfConstrained(
-                child: Padding(
-                  padding: EdgeInsets.only(left: widget.padding?.left ?? 0, right: widget.padding?.right ?? 0),
-                  child: CompositedTransformTarget(
-                    link: _textContentLayerLink,
-                    child: ListenableBuilder(
-                      listenable: _textEditingController,
-                      builder: (context, _) {
-                        return _buildSelectableText();
-                      },
+              child: TextScrollView(
+                key: _scrollKey,
+                textScrollController: _textScrollController,
+                textKey: _textContentKey,
+                textEditingController: _textEditingController,
+                textAlign: _textAlign,
+                minLines: widget.minLines,
+                maxLines: widget.maxLines,
+                lineHeight: widget.lineHeight,
+                padding: EdgeInsets.only(top: widget.padding?.top ?? 0, bottom: widget.padding?.bottom ?? 0),
+                perLineAutoScrollDuration: const Duration(milliseconds: 100),
+                showDebugPaint: widget.showDebugPaint,
+                child: FillWidthIfConstrained(
+                  child: Padding(
+                    padding: EdgeInsets.only(left: widget.padding?.left ?? 0, right: widget.padding?.right ?? 0),
+                    child: CompositedTransformTarget(
+                      link: _textContentLayerLink,
+                      child: ListenableBuilder(
+                        listenable: _textEditingController,
+                        builder: (context, _) {
+                          return _buildSelectableText();
+                        },
+                      ),
                     ),
                   ),
                 ),
@@ -629,7 +674,12 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
 
   Widget _buildSelectableText() {
     final textSpan = _textEditingController.text //
-        .computeInlineSpan(context, widget.textStyleBuilder, widget.inlineWidgetBuilders);
+        .computeInlineSpan(
+      context,
+      widget.textStyleBuilder,
+      widget.inlineWidgetBuilders,
+      defaultTextStyle: widget.inheritDefaultTextStyle ? DefaultTextStyle.of(context).style : null,
+    );
 
     CaretStyle caretStyle = widget.caretStyle;
 
@@ -655,7 +705,7 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
           return Stack(
             clipBehavior: Clip.none,
             children: [
-              if (_textEditingController.selection.isValid == true)
+              if (_textEditingController.selection.isValid)
                 // Selection highlight beneath the text.
                 TextLayoutSelectionHighlight(
                   textLayout: textLayout,
@@ -665,7 +715,7 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
                   selection: _textEditingController.selection,
                 ),
               // Underline beneath the composing region.
-              if (_textEditingController.composingRegion.isValid == true && widget.showComposingUnderline)
+              if (_textEditingController.composingRegion.isValid && widget.showComposingUnderline)
                 TextUnderlineLayer(
                   textLayout: textLayout,
                   style: StraightUnderlineStyle(
@@ -694,13 +744,14 @@ class SuperIOSTextFieldState extends State<SuperIOSTextField>
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                TextLayoutCaret(
+                IOSDraggableTextFieldCaret(
                   textLayout: textLayout,
-                  style: widget.caretStyle,
+                  style: caretStyle,
                   position: _textEditingController.selection.isCollapsed //
                       ? _textEditingController.selection.extent
                       : null,
                   blinkController: _caretBlinkController,
+                  caretDragOffset: _editingOverlayController.caretDragOffset,
                 ),
                 IOSFloatingCursor(
                   controller: _floatingCursorController,
@@ -764,17 +815,17 @@ Widget defaultIosPopoverToolbarBuilder(BuildContext context, IOSEditingOverlayCo
 
       textController.deleteSelectedText();
 
-      Clipboard.setData(ClipboardData(text: selectedText));
+      unawaited(Clipboard.setData(ClipboardData(text: selectedText)));
     },
     onCopyPressed: () {
       final textController = controller.textController;
       final selection = textController.selection;
       final selectedText = selection.textInside(textController.text.toPlainText());
 
-      Clipboard.setData(ClipboardData(text: selectedText));
+      unawaited(Clipboard.setData(ClipboardData(text: selectedText)));
     },
     onPastePressed: () async {
-      final clipboardContent = await Clipboard.getData('text/plain');
+      final clipboardContent = await Clipboard.getData("text/plain");
       if (clipboardContent == null || clipboardContent.text == null) {
         return;
       }
@@ -852,12 +903,241 @@ class _IOSSuperTextFieldSystemContextMenuState extends State<IOSSuperTextFieldSy
       return;
     }
 
-    _systemContextMenuController.show(Rect.fromLTRB(topAnchor.dx, topAnchor.dy, bottomAnchor.dx, bottomAnchor.dy));
+    // Preserve system-selected actions until explicit menu items are supported.
+    // ignore: deprecated_member_use
+    unawaited(_systemContextMenuController.show(Rect.fromLTRB(topAnchor.dx, topAnchor.dy, bottomAnchor.dx, bottomAnchor.dy)));
   }
 
   @override
   Widget build(BuildContext context) {
-    assert(IOSSystemContextMenu.isSupported(context));
+    assert(IOSSystemContextMenu.isSupported(context), "The iOS system context menu isn't supported on this platform");
     return const SizedBox.shrink();
+  }
+}
+
+/// Displays the caret for [SuperIOSTextField], allowing the caret to glide smoothly
+/// along the x-axis while being dragged, render a subtle drop shadow, fade in a
+/// gray ghost caret at the nearest legal text position when dragged beyond the line,
+/// and animate back to the snapped position on release.
+@visibleForTesting
+class IOSDraggableTextFieldCaret extends StatefulWidget {
+  const IOSDraggableTextFieldCaret({
+    super.key,
+    required this.textLayout,
+    required this.style,
+    required this.position,
+    required this.blinkController,
+    required this.caretDragOffset,
+  });
+
+  final TextLayout textLayout;
+  final CaretStyle style;
+  final TextPosition? position;
+  final BlinkController blinkController;
+  final ValueListenable<Offset?> caretDragOffset;
+
+  @override
+  State<IOSDraggableTextFieldCaret> createState() => IOSDraggableTextFieldCaretState();
+}
+
+@visibleForTesting
+class IOSDraggableTextFieldCaretState extends State<IOSDraggableTextFieldCaret> with SingleTickerProviderStateMixin {
+  static const _caretReleaseAnimationDuration = Duration(milliseconds: 100);
+  static const _ghostCaretFadeDuration = Duration(milliseconds: 150);
+
+  /// The most recent caret offset in text layout space while the user was dragging it.
+  ///
+  /// Retained on release so the primary caret can animate smoothly back to the nearest
+  /// legal text position.
+  Offset? _latestCaretDragOffset;
+
+  late final AnimationController _caretReleaseAnimationController;
+
+  @override
+  void initState() {
+    super.initState();
+    _latestCaretDragOffset = widget.caretDragOffset.value;
+    _caretReleaseAnimationController = AnimationController(
+      duration: _caretReleaseAnimationDuration,
+      vsync: this,
+    )
+      ..addListener(_onCaretAnimationChange)
+      ..addStatusListener(_onCaretAnimationStatusChange);
+
+    widget.caretDragOffset.addListener(_onCaretDragOffsetChange);
+  }
+
+  @override
+  void didUpdateWidget(IOSDraggableTextFieldCaret oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (widget.caretDragOffset != oldWidget.caretDragOffset) {
+      oldWidget.caretDragOffset.removeListener(_onCaretDragOffsetChange);
+      widget.caretDragOffset.addListener(_onCaretDragOffsetChange);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.caretDragOffset.removeListener(_onCaretDragOffsetChange);
+    _caretReleaseAnimationController.dispose();
+    super.dispose();
+  }
+
+  bool get _isCaretPresent => widget.position != null && widget.position!.offset >= 0;
+
+  Offset? get _snappedCaretOffset => _isCaretPresent
+      ? widget.textLayout.getOffsetForCaret(widget.position!).translate(-widget.style.width / 2, 0.0)
+      : null;
+
+  double? get _caretHeight => _isCaretPresent
+      ? widget.textLayout.getHeightForCaret(widget.position!) ??
+          widget.textLayout.getLineHeightAtPosition(widget.position!)
+      : null;
+
+  bool get _isDraggingOrAnimating =>
+      _isCaretPresent &&
+      (widget.caretDragOffset.value != null ||
+          (_caretReleaseAnimationController.isAnimating && _latestCaretDragOffset != null));
+
+  @visibleForTesting
+  Offset? get caretOffset {
+    if (!_isCaretPresent) {
+      return null;
+    }
+
+    final snapped = _snappedCaretOffset!;
+    final dragOffset = widget.caretDragOffset.value;
+    if (dragOffset != null) {
+      return Offset(dragOffset.dx - widget.style.width / 2, snapped.dy);
+    }
+
+    if (_caretReleaseAnimationController.isAnimating && _latestCaretDragOffset != null) {
+      final releaseOffset = Offset(_latestCaretDragOffset!.dx - widget.style.width / 2, snapped.dy);
+      return Offset.lerp(
+        releaseOffset,
+        snapped,
+        Curves.easeInOut.transform(_caretReleaseAnimationController.value),
+      )!;
+    }
+
+    return snapped;
+  }
+
+  @visibleForTesting
+  Offset? get ghostCaretOffset => _snappedCaretOffset;
+
+  @visibleForTesting
+  bool get isGhostCaretVisible {
+    final snapped = _snappedCaretOffset;
+    final dragOffset = widget.caretDragOffset.value;
+    if (snapped == null || dragOffset == null) {
+      return false;
+    }
+
+    final draggedDx = dragOffset.dx - widget.style.width / 2;
+    return (draggedDx - snapped.dx).abs() > FloatingCursorPolicies.maximumDistanceToBeNearText;
+  }
+
+  @visibleForTesting
+  bool get isAnimatingCaretRelease => _caretReleaseAnimationController.isAnimating;
+
+  void _onCaretDragOffsetChange() {
+    final newDragOffset = widget.caretDragOffset.value;
+    if (newDragOffset == null) {
+      if (_latestCaretDragOffset != null) {
+        _caretReleaseAnimationController
+          ..reset()
+          ..forward();
+      }
+      setState(() {});
+      return;
+    }
+
+    if (_caretReleaseAnimationController.isAnimating) {
+      _caretReleaseAnimationController.stop();
+    }
+
+    setState(() {
+      _latestCaretDragOffset = newDragOffset;
+    });
+  }
+
+  void _onCaretAnimationChange() {
+    setState(() {});
+  }
+
+  void _onCaretAnimationStatusChange(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      setState(() {
+        _latestCaretDragOffset = null;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final snappedOffset = _snappedCaretOffset;
+    final height = _caretHeight;
+    final activeCaretOffset = caretOffset;
+    final isDraggingOrAnimating = _isDraggingOrAnimating;
+    final shouldShowGhostCaret = isGhostCaretVisible;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        // Keep TextLayoutCaret mounted while dragging/animating so its blink controller
+        // and CaretPainter remain attached for listeners and tests.
+        Positioned.fill(
+          child: Opacity(
+            opacity: isDraggingOrAnimating ? 0.0 : 1.0,
+            child: TextLayoutCaret(
+              textLayout: widget.textLayout,
+              style: widget.style,
+              position: widget.position,
+              blinkController: widget.blinkController,
+            ),
+          ),
+        ),
+        if (snappedOffset != null && height != null) ...[
+          Positioned(
+            left: snappedOffset.dx,
+            top: snappedOffset.dy,
+            child: AnimatedOpacity(
+              opacity: shouldShowGhostCaret ? 1.0 : 0.0,
+              duration: _ghostCaretFadeDuration,
+              child: Container(
+                width: widget.style.width,
+                height: height,
+                decoration: BoxDecoration(
+                  color: Colors.grey,
+                  borderRadius: widget.style.borderRadius,
+                ),
+              ),
+            ),
+          ),
+          if (isDraggingOrAnimating && activeCaretOffset != null)
+            Positioned(
+              left: activeCaretOffset.dx,
+              top: activeCaretOffset.dy,
+              child: Container(
+                width: widget.style.width,
+                height: height,
+                decoration: BoxDecoration(
+                  color: widget.style.color,
+                  borderRadius: widget.style.borderRadius,
+                  boxShadow: [
+                    BoxShadow(
+                      blurRadius: 4,
+                      offset: const Offset(0.0, 4.0),
+                      color: Colors.black.withValues(alpha: 0.25),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
   }
 }

@@ -1,29 +1,28 @@
-import 'dart:math';
+import "dart:math";
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
-import 'package:super_editor/src/core/document_layout.dart';
-import 'package:super_editor/src/core/edit_context.dart';
-import 'package:super_editor/src/default_editor/debug_visualization.dart';
-import 'package:super_editor/src/default_editor/document_gestures_touch_ios.dart';
-import 'package:super_editor/src/default_editor/document_ime/shared_ime.dart';
-import 'package:super_editor/src/default_editor/text.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/actions.dart';
-import 'package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart';
-import 'package:super_editor/src/infrastructure/ime_input_owner.dart';
-import 'package:super_editor/src/infrastructure/platforms/ios/ios_document_controls.dart';
-import 'package:super_editor/src/infrastructure/platforms/platform.dart';
-import 'package:super_editor/src/infrastructure/render_sliver_ext.dart';
-
-import '../document_hardware_keyboard/document_input_keyboard.dart';
-import 'document_delta_editing.dart';
-import 'document_ime_communication.dart';
-import 'document_ime_interaction_policies.dart';
-import 'ime_decoration.dart';
-import 'ime_keyboard_control.dart';
+import "package:flutter/foundation.dart";
+import "package:flutter/rendering.dart";
+import "package:flutter/services.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/core/document_layout.dart";
+import "package:super_editor/src/core/edit_context.dart";
+import "package:super_editor/src/default_editor/debug_visualization.dart";
+import "package:super_editor/src/default_editor/document_gestures_touch_ios.dart";
+import "package:super_editor/src/default_editor/document_hardware_keyboard/document_input_keyboard.dart";
+import "package:super_editor/src/default_editor/document_ime/document_delta_editing.dart";
+import "package:super_editor/src/default_editor/document_ime/document_ime_communication.dart";
+import "package:super_editor/src/default_editor/document_ime/document_ime_interaction_policies.dart";
+import "package:super_editor/src/default_editor/document_ime/ime_decoration.dart";
+import "package:super_editor/src/default_editor/document_ime/ime_keyboard_control.dart";
+import "package:super_editor/src/default_editor/document_ime/shared_ime.dart";
+import "package:super_editor/src/default_editor/text.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/actions.dart";
+import "package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart";
+import "package:super_editor/src/infrastructure/ime_input_owner.dart";
+import "package:super_editor/src/infrastructure/platforms/ios/ios_document_controls.dart";
+import "package:super_editor/src/infrastructure/platforms/platform.dart";
+import "package:super_editor/src/infrastructure/render_sliver_ext.dart";
 
 /// [SuperEditor] interactor that edits a document based on IME input
 /// from the operating system.
@@ -36,7 +35,7 @@ import 'ime_keyboard_control.dart';
 //       proxyInputClient.addClient(myFocusedClient).
 class SuperEditorImeInteractor extends StatefulWidget {
   const SuperEditorImeInteractor({
-    Key? key,
+    super.key,
     this.focusNode,
     this.autofocus = false,
     required this.editContext,
@@ -51,8 +50,9 @@ class SuperEditorImeInteractor extends StatefulWidget {
     this.hardwareKeyboardActions = const [],
     required this.selectorHandlers,
     this.floatingCursorController,
+    this.log,
     required this.child,
-  }) : super(key: key);
+  });
 
   final FocusNode? focusNode;
 
@@ -126,11 +126,11 @@ class SuperEditorImeInteractor extends StatefulWidget {
   /// keyboard keys.
   ///
   /// [keyboardActions] operates as a Chain of Responsibility. Starting
-  /// from the beginning of the list, a [DocumentKeyboardAction] is
+  /// from the beginning of the list, a [SuperEditorKeyboardAction] is
   /// given the opportunity to handle the currently pressed keys. If that
-  /// [DocumentKeyboardAction] reports the keys as handled, then execution
-  /// stops. Otherwise, execution continues to the next [DocumentKeyboardAction].
-  final List<DocumentKeyboardAction> hardwareKeyboardActions;
+  /// [SuperEditorKeyboardAction] reports the keys as handled, then execution
+  /// stops. Otherwise, execution continues to the next [SuperEditorKeyboardAction].
+  final List<SuperEditorKeyboardAction> hardwareKeyboardActions;
 
   /// Controls "floating cursor" behavior for iOS devices.
   ///
@@ -148,6 +148,10 @@ class SuperEditorImeInteractor extends StatefulWidget {
   /// defined as a mapping from selector names to handler functions.
   final Map<String, SuperEditorSelectorHandler> selectorHandlers;
 
+  /// A logger that is notified of events specifically to [TextDeltasDocumentEditor],
+  /// which lets apps report those specific events to their own issue tracker.
+  final TextDeltasDocumentEditorLog? log;
+
   final Widget child;
 
   @override
@@ -156,7 +160,7 @@ class SuperEditorImeInteractor extends StatefulWidget {
 
 @visibleForTesting
 class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> implements ImeInputOwner {
-  static bool _willCheckUniqueInputsNextFrame = false;
+  static var _willCheckUniqueInputsNextFrame = false;
 
   static final _registeredInputsThisFrame = <(SuperImeInputId inputId, StackTrace stacktrace)>[];
 
@@ -166,7 +170,7 @@ class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> impl
   /// At the end of the frame, if 2+ inputs registered with the same [SuperImeInputId.role],
   /// an exception is thrown, which includes the stack traces for each of those registrations,
   /// so that developers can debug why it happened.
-  static _registerInput(SuperImeInputId inputId) {
+  static void _registerInput(SuperImeInputId inputId) {
     if (!kDebugMode) {
       return;
     }
@@ -254,7 +258,7 @@ class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> impl
   @override
   void initState() {
     super.initState();
-    _focusNode = (widget.focusNode ?? FocusNode());
+    _focusNode = widget.focusNode ?? FocusNode();
 
     _myImeId = SuperImeInputId(role: widget.inputRole, instance: this);
     _registerInput(_myImeId);
@@ -307,6 +311,13 @@ class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> impl
 
       if (didOwnIme) {
         // Re-take IME ownership.
+        //
+        // Note: In general when taking ownership, we need to be mindful of an IME
+        // connection that might already be open, and would therefore be tied to an
+        // existing IME client. In this case, because we were the previous owner, and
+        // the new owner, if an IME connection is open, it should be our IME client
+        // that's bound to it. So we don't need to open a new IME connection just
+        // because we took ownership.
         SuperIme.instance.takeOwnership(_myImeId);
       }
     }
@@ -326,7 +337,13 @@ class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> impl
     }
 
     if (widget.imeOverrides != oldWidget.imeOverrides) {
-      oldWidget.imeOverrides?.client = null;
+      if (true == oldWidget.imeOverrides?.isCurrentClient(_documentImeClient)) {
+        // Remove ourselves as the IME client from the old IME decorator, but ONLY
+        // if we're still registered as the client (some other client may have
+        // installed itself, which means it's none of our business).
+        oldWidget.imeOverrides?.client = null;
+      }
+
       _configureImeClientDecorators();
     }
   }
@@ -386,9 +403,11 @@ class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> impl
         composerPreferences: widget.editContext.composer.preferences,
         composingRegion: widget.editContext.composer.composingRegion,
         commonOps: widget.editContext.commonOps,
+        log: widget.log,
         onPerformAction: (action) => _imeClient.performAction(action),
       ),
       imeConnection: _ownedImeConnection,
+      onImeConnectionClosed: () => SuperIme.instance.releaseOwnership(_myImeId),
       onPerformSelector: _onPerformSelector,
     );
   }
@@ -399,7 +418,11 @@ class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> impl
       _ownedImeConnection.value = null;
 
       _documentImeConnection.value = null;
-      widget.imeOverrides?.client = null;
+      if (true == widget.imeOverrides?.isCurrentClient(_documentImeClient)) {
+        // We're still the IME overrides client. Remove ourselves because we no
+        // longer own the IME.
+        widget.imeOverrides?.client = null;
+      }
       widget.isImeConnected?.value = false;
       return;
     }
@@ -412,9 +435,32 @@ class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> impl
       return;
     }
 
+    // We own the IME, and a connection is open. Update our connection accounting,
+    // and make sure the open connection is configured for us, and not some previous
+    // client.
     _ownedImeConnection.value = SuperIme.instance.getImeConnectionForOwner(_myImeId);
     _configureImeClientDecorators();
     _documentImeConnection.value = _documentImeClient;
+
+    if (SuperIme.instance.isInputAttachedToOS(_myImeId) && SuperIme.instance.attachedClient != _imeClient) {
+      // The IME is attached to the OS, but it's not using our client. This is probably because
+      // the IME was owned by a different client that had an open connection. Close that connection
+      // and open our own. If we don't do this, the IME connection will continue talking to
+      // the previous editor's client.
+      SuperIme.instance.openConnection(
+        _myImeId,
+        _imeClient,
+        widget.imeConfiguration.toTextInputConfiguration(viewId: View.of(context).viewId),
+        // To keep the keyboard up when transitioning from an old SuperEditor instance
+        // to a new SuperEditor instance, we must explicitly tell it to `show()` after
+        // opening the new connection.
+        //
+        // I'm not entirely sure that we always want this to be `true`, but at the time of
+        // writing this, I don't know of a situation where we wouldn't. If we discover one,
+        // re-evaluate this.
+        showKeyboard: true,
+      );
+    }
 
     _reportVisualInformationToIme();
 
@@ -474,7 +520,7 @@ class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> impl
 
       (size, transform) = sizeAndTransform;
     } else {
-      final renderSliver = context.findRenderObject() as RenderSliver;
+      final renderSliver = context.findRenderObject()! as RenderSliver;
 
       size = renderSliver.size;
       transform = renderSliver.getTransformTo(null);
@@ -492,9 +538,17 @@ class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> impl
     }
 
     final caretRect = _computeCaretRectInViewportSpace();
-    if (caretRect != null) {
-      SuperIme.instance.getImeConnectionForOwner(_myImeId)!.setCaretRect(caretRect);
+    if (caretRect == null) {
+      return;
     }
+
+    // Some platforms, such as Windows, position IME popovers, like the candidate
+    // window, based on the composing rect, rather than the caret rect. When
+    // there's no composing region, report the caret rect as the composing rect
+    // so that IME popovers appear near the caret.
+    SuperIme.instance.getImeConnectionForOwner(_myImeId)!
+      ..setComposingRect(_computeComposingRectInViewportSpace() ?? caretRect)
+      ..setCaretRect(caretRect);
   }
 
   /// Report our text style to the IME.
@@ -527,13 +581,12 @@ class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> impl
 
     DocumentComponent? selectedComponent = docLayout.getComponentByNodeId(selection.extent.nodeId);
     if (selectedComponent is ProxyDocumentComponent) {
-      // The selected component is a proxy.
-      // If this component displays text, the text component is bounded to childDocumentComponentKey.
-      selectedComponent = selectedComponent.childDocumentComponentKey.currentState as DocumentComponent?;
+      // Query the wrapped component directly for its text style.
+      selectedComponent = selectedComponent.childDocumentComponent;
     }
 
     if (selectedComponent == null) {
-      editorImeLog.warning('A selection exists but no component for node ${selection.extent.nodeId} was found');
+      editorImeLog.warning("A selection exists but no component for node ${selection.extent.nodeId} was found");
       return;
     }
 
@@ -543,12 +596,14 @@ class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> impl
     }
 
     final style = selectedComponent.getTextStyleAt(nodePosition.offset);
-    SuperIme.instance.getImeConnectionForOwner(_myImeId)!.setStyle(
-          fontFamily: style.fontFamily,
-          fontSize: style.fontSize,
-          fontWeight: style.fontWeight,
-          textDirection: selectedComponent.textDirection ?? TextDirection.ltr,
-          textAlign: selectedComponent.textAlign ?? TextAlign.left,
+    SuperIme.instance.getImeConnectionForOwner(_myImeId)!.updateStyle(
+          TextInputStyle(
+            fontFamily: style.fontFamily,
+            fontSize: style.fontSize,
+            fontWeight: style.fontWeight,
+            textDirection: selectedComponent.textDirection ?? TextDirection.ltr,
+            textAlign: selectedComponent.textAlign ?? TextAlign.left,
+          ),
         );
   }
 
@@ -562,23 +617,47 @@ class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> impl
       return null;
     }
 
-    final docLayout = widget.editContext.documentLayout;
-    final rectInDocLayoutSpace = docLayout.getRectForPosition(selection.extent);
-
+    final rectInDocLayoutSpace = widget.editContext.documentLayout.getRectForPosition(selection.extent);
     if (rectInDocLayoutSpace == null) {
       return null;
     }
 
-    final renderSliver = context.findRenderObject() as RenderSliver;
+    return _mapDocumentLayoutRectToViewportSpace(rectInDocLayoutSpace);
+  }
 
-    // The value returned from getRectForPosition is in the document's layout coordinates.
-    // As the document layout is scrollable, this rect might be outside of the viewport height.
-    // Map the offset to the editor's viewport coordinates.
-    final caretOffset = renderSliver.globalToLocal(
-      docLayout.getGlobalOffsetFromDocumentOffset(rectInDocLayoutSpace.topLeft),
+  /// Compute the rect that bounds the composing region in the editor's viewport space.
+  ///
+  /// Returns `null` if we don't have a composing region or if we can't get the
+  /// composing region's rect from the document layout.
+  Rect? _computeComposingRectInViewportSpace() {
+    final composingRegion = widget.editContext.composer.composingRegion.value;
+    if (composingRegion == null) {
+      return null;
+    }
+
+    final rectInDocLayoutSpace = widget.editContext.documentLayout.getRectForSelection(
+      composingRegion.start,
+      composingRegion.end,
+    );
+    if (rectInDocLayoutSpace == null) {
+      return null;
+    }
+
+    return _mapDocumentLayoutRectToViewportSpace(rectInDocLayoutSpace);
+  }
+
+  /// Maps the given [rectInDocLayoutSpace] from the document's layout coordinates
+  /// to the editor's viewport coordinates.
+  ///
+  /// As the document layout is scrollable, a rect in the document's layout coordinates
+  /// might be outside of the viewport height.
+  Rect _mapDocumentLayoutRectToViewportSpace(Rect rectInDocLayoutSpace) {
+    final renderSliver = context.findRenderObject()! as RenderSliver;
+    final offsetInViewportSpace = renderSliver.globalToLocal(
+      widget.editContext.documentLayout.getGlobalOffsetFromDocumentOffset(rectInDocLayoutSpace.topLeft),
     );
 
-    return caretOffset & rectInDocLayoutSpace.size;
+    return offsetInViewportSpace & rectInDocLayoutSpace.size;
   }
 
   /// Compute the size and transform of the selected node's visual component
@@ -596,17 +675,16 @@ class SuperEditorImeInteractorState extends State<SuperEditorImeInteractor> impl
 
     DocumentComponent? selectedComponent = documentLayout.getComponentByNodeId(selection.extent.nodeId);
     if (selectedComponent is ProxyDocumentComponent) {
-      // The selected componente is a proxy.
-      // If this component displays text, the text component is bounded to childDocumentComponentKey.
-      selectedComponent = selectedComponent.childDocumentComponentKey.currentState as DocumentComponent;
+      // Use the wrapped component to compute its size and transform.
+      selectedComponent = selectedComponent.childDocumentComponent!;
     }
 
     if (selectedComponent == null) {
-      editorImeLog.warning('A selection exists but no component for node ${selection.extent.nodeId} was found');
+      editorImeLog.warning("A selection exists but no component for node ${selection.extent.nodeId} was found");
       return null;
     }
 
-    final renderBox = selectedComponent.context.findRenderObject() as RenderBox;
+    final renderBox = selectedComponent.context.findRenderObject()! as RenderBox;
     return (renderBox.size, renderBox.getTransformTo(null));
   }
 
@@ -801,7 +879,7 @@ void insertNewLine(SuperEditorContext context) {
 }
 
 void deleteWordBackward(SuperEditorContext context) {
-  bool didMove = false;
+  var didMove = false;
 
   didMove = context.commonOps.moveCaretUpstream(
     expand: true,
@@ -814,7 +892,7 @@ void deleteWordBackward(SuperEditorContext context) {
 }
 
 void deleteWordForward(SuperEditorContext context) {
-  bool didMove = false;
+  var didMove = false;
 
   didMove = context.commonOps.moveCaretDownstream(
     expand: true,
@@ -827,7 +905,7 @@ void deleteWordForward(SuperEditorContext context) {
 }
 
 void deleteToBeginningOfLine(SuperEditorContext context) {
-  bool didMove = false;
+  var didMove = false;
 
   didMove = context.commonOps.moveCaretUpstream(
     expand: true,
@@ -840,7 +918,7 @@ void deleteToBeginningOfLine(SuperEditorContext context) {
 }
 
 void deleteToEndOfLine(SuperEditorContext context) {
-  bool didMove = false;
+  var didMove = false;
 
   didMove = context.commonOps.moveCaretDownstream(
     expand: true,
@@ -901,6 +979,7 @@ void scrollPageDown(SuperEditorContext context) {
 /// A collection of policies that dictate how a [SuperEditor]'s focus, selection, and
 /// IME should interact, such as opening the software keyboard whenever [SuperEditor]'s
 /// selection changes ([openKeyboardOnSelectionChange]).
+@immutable
 class SuperEditorImePolicies {
   const SuperEditorImePolicies({
     this.openKeyboardOnGainPrimaryFocus = true,
@@ -976,6 +1055,7 @@ class SuperEditorImePolicies {
 }
 
 /// Input Method Engine (IME) configuration for document text input.
+@immutable
 class SuperEditorImeConfiguration {
   const SuperEditorImeConfiguration({
     this.enableAutocorrect = true,

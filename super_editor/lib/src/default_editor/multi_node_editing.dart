@@ -1,20 +1,19 @@
-import 'dart:math';
+import "dart:math";
 
-import 'package:attributed_text/attributed_text.dart';
-import 'package:flutter/services.dart';
-import 'package:super_editor/src/core/document.dart';
-import 'package:super_editor/src/core/document_composer.dart';
-import 'package:super_editor/src/core/editor.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/default_editor/box_component.dart';
-import 'package:super_editor/src/default_editor/common_editor_operations.dart';
-import 'package:super_editor/src/default_editor/selection_upstream_downstream.dart';
-import 'package:super_editor/src/default_editor/text.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
+import "package:attributed_text/attributed_text.dart";
+import "package:flutter/foundation.dart";
+import "package:flutter/services.dart";
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/document_composer.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/core/editor.dart";
+import "package:super_editor/src/default_editor/box_component.dart";
+import "package:super_editor/src/default_editor/paragraph.dart";
+import "package:super_editor/src/default_editor/selection_upstream_downstream.dart";
+import "package:super_editor/src/default_editor/text.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
 
-import 'paragraph.dart';
-
-final _log = Logger(scope: 'multi_node_editing.dart');
+final _log = Logger(scope: "multi_node_editing.dart");
 
 /// Request to paste the given structured [content] in the document at the
 /// given [pastePosition].
@@ -32,10 +31,9 @@ class PasteStructuredContentEditorRequest implements EditRequest {
 /// given paste position within the document.
 class PasteStructuredContentEditorCommand extends EditCommand {
   PasteStructuredContentEditorCommand({
-    required Document content,
-    required DocumentPosition pastePosition,
-  })  : _content = content,
-        _pastePosition = pastePosition;
+    required this._content,
+    required this._pastePosition,
+  });
 
   final Document _content;
   final DocumentPosition _pastePosition;
@@ -54,7 +52,7 @@ class PasteStructuredContentEditorCommand extends EditCommand {
     final composer = context.find<MutableDocumentComposer>(Editor.composerKey);
     final currentNodeWithSelection = document.getNodeById(_pastePosition.nodeId);
     if (currentNodeWithSelection is! TextNode) {
-      throw Exception('Can\'t handle pasting text within node of type: $currentNodeWithSelection');
+      throw Exception("Can't handle pasting text within node of type: $currentNodeWithSelection");
     }
 
     editorOpsLog.info("Pasting clipboard content as Markdown in document.");
@@ -65,40 +63,65 @@ class PasteStructuredContentEditorCommand extends EditCommand {
       _pasteMultipleNodes(executor, document, _content, currentNodeWithSelection);
     }
 
-    editorOpsLog.fine('New selection after paste operation: ${composer.selection}');
-    editorOpsLog.fine('Done with paste command.');
+    editorOpsLog
+      ..fine("New selection after paste operation: ${composer.selection}")
+      ..fine("Done with paste command.");
   }
 
   void _pasteSingleNode(CommandExecutor executor, MutableDocument document, DocumentNode pastedNode,
       DocumentPosition pastePosition, TextNode currentNodeWithSelection) {
     if (_canMergeNodes(currentNodeWithSelection, pastedNode)) {
-      executor.executeCommand(
-        InsertAttributedTextCommand(
-          documentPosition: pastePosition,
-          // Only text nodes are merge-able, therefore we know that the first pasted node
-          // is a TextNode.
-          textToInsert: (pastedNode as TextNode).text,
-        ),
-      );
-      executor.executeCommand(
-        ChangeSelectionCommand(
-          DocumentSelection.collapsed(
-            position: DocumentPosition(
-              nodeId: pastePosition.nodeId,
-              nodePosition: TextNodePosition(
-                  offset: (pastePosition.nodePosition as TextNodePosition).offset + pastedNode.text.length),
-            ),
+      executor
+        ..executeCommand(
+          InsertAttributedTextCommand(
+            documentPosition: pastePosition,
+            // Only text nodes are merge-able, therefore we know that the first pasted node
+            // is a TextNode.
+            textToInsert: (pastedNode as TextNode).text,
           ),
-          SelectionChangeType.insertContent,
-          SelectionReason.userInteraction,
-        ),
-      );
+        )
+        ..executeCommand(
+            ChangeSelectionCommand(
+              DocumentSelection.collapsed(
+                position: DocumentPosition(
+                  nodeId: pastePosition.nodeId,
+                  nodePosition: TextNodePosition(
+                      offset: (pastePosition.nodePosition as TextNodePosition).offset + pastedNode.text.length),
+                ),
+              ),
+              SelectionChangeType.insertContent,
+              SelectionReason.userInteraction,
+            ),
+          )
+          // Clear the composing region after content change and selection move.
+          ..executeCommand(ChangeComposingRegionCommand(null));
 
       return;
     }
 
-    final (upstreamNodeId, _) = _splitPasteParagraph(
-        executor, currentNodeWithSelection.id, (pastePosition.nodePosition as TextNodePosition).offset);
+    late final String upstreamNodeId;
+    DocumentPosition? caretPositionAfterPaste;
+
+    if (currentNodeWithSelection.text.isEmpty ||
+        (pastePosition.nodePosition as TextNodePosition).offset == currentNodeWithSelection.text.length) {
+      // We're pasting into an empty node, or pasting at the very end of a non-empty `TextNode`.
+      // We already know we can't combine the pasted content with this node. We'll paste below
+      // this node.
+      upstreamNodeId = currentNodeWithSelection.id;
+    } else {
+      // We're pasting into the middle of a non-empty text node. We already know we can't combine
+      // the pasted content with this node. Split the selected node before pasting.
+      final (splitUpstreamNodeId, splitDownstreamNodeId) = _splitPasteParagraph(
+          executor, currentNodeWithSelection.id, (pastePosition.nodePosition as TextNodePosition).offset);
+      upstreamNodeId = splitUpstreamNodeId;
+
+      // Since we split a non-empty paragraph, we'll insert the caret at the start
+      // of the 2nd half of the split text.
+      caretPositionAfterPaste = DocumentPosition(
+        nodeId: splitDownstreamNodeId,
+        nodePosition: const TextNodePosition(offset: 0),
+      );
+    }
 
     // Insert the pasted node after the split upstream node.
     document.insertNodeAfter(
@@ -108,22 +131,61 @@ class PasteStructuredContentEditorCommand extends EditCommand {
     executor.logChanges([
       DocumentEdit(
         NodeInsertedEvent(pastedNode.id, document.getNodeIndexById(pastedNode.id)),
-      )
+      ),
     ]);
 
-    // Place the caret at the end of the pasted content.
-    executor.executeCommand(
-      ChangeSelectionCommand(
-        DocumentSelection.collapsed(
-          position: DocumentPosition(
-            nodeId: pastedNode.id,
-            nodePosition: pastedNode.endPosition,
-          ),
+    // Maybe delete the original selected node, and maybe insert empty paragraph at end.
+    if (currentNodeWithSelection.text.isEmpty) {
+      // We pasted content below the selected node, but the selected node was empty.
+      // As a UX policy, let's delete that empty paragraph because a user won't expect
+      // it to stay around.
+      document.deleteNode(currentNodeWithSelection.id);
+      executor.logChanges([
+        DocumentEdit(
+          NodeRemovedEvent(pastedNode.id, currentNodeWithSelection),
         ),
-        SelectionChangeType.insertContent,
-        SelectionReason.userInteraction,
-      ),
+      ]);
+
+      if (pastedNode is! TextNode) {
+        // The pasted content isn't text. It might be an image, table, etc. As a UX
+        // policy, we insert an empty paragraph after the pasted content because users
+        // typically expect to be able to start typing after pasting.
+        final newNodeId = Editor.createNodeId();
+        document.insertNodeAfter(
+          existingNodeId: pastedNode.id,
+          newNode: ParagraphNode(id: newNodeId, text: AttributedText()),
+        );
+        executor.logChanges([
+          DocumentEdit(
+            NodeInsertedEvent(newNodeId, document.getNodeIndexById(newNodeId)),
+          ),
+        ]);
+
+        caretPositionAfterPaste = DocumentPosition(nodeId: newNodeId, nodePosition: const TextNodePosition(offset: 0));
+      }
+    }
+
+    // We didn't split a non-empty paragraph, and we didn't insert a new empty paragraph
+    // at the end of the pasted content. Therefore, place the caret at the end of the pasted
+    // content.
+    caretPositionAfterPaste ??= DocumentPosition(
+      nodeId: pastedNode.id,
+      nodePosition: pastedNode.endPosition,
     );
+
+    // Place the caret at the end of the pasted content.
+    executor
+      ..executeCommand(
+        ChangeSelectionCommand(
+          DocumentSelection.collapsed(
+            position: caretPositionAfterPaste,
+          ),
+          SelectionChangeType.insertContent,
+          SelectionReason.userInteraction,
+        ),
+      )
+      // Clear the composing region after content change and selection move.
+      ..executeCommand(ChangeComposingRegionCommand(null));
   }
 
   void _pasteMultipleNodes(
@@ -132,9 +194,9 @@ class PasteStructuredContentEditorCommand extends EditCommand {
     Document pastedNodes,
     TextNode currentNodeWithSelection,
   ) {
-    final textNode = document.getNode(_pastePosition) as TextNode;
+    final textNode = document.getNode(_pastePosition)! as TextNode;
     final pasteTextOffset = (_pastePosition.nodePosition as TextPosition).offset;
-    final nodesToInsert = List.from(_content);
+    final nodesToInsert = List<DocumentNode>.from(_content);
 
     // Split the original node in two, around the caret.
     TextNode? downstreamSplitNode;
@@ -142,11 +204,11 @@ class PasteStructuredContentEditorCommand extends EditCommand {
       // The caret sits somewhere in the middle of an existing text node. Split the
       // node at the caret so we can paste structured content in between.
       final (_, downstreamSplitNodeId) = _splitPasteParagraph(executor, currentNodeWithSelection.id, pasteTextOffset);
-      downstreamSplitNode = document.getNodeById(downstreamSplitNodeId) as TextNode;
+      downstreamSplitNode = document.getNodeById(downstreamSplitNodeId)! as TextNode;
     }
 
     // (Possibly) merge or delete the upstream split node.
-    bool deleteInitiallySelectedNode = false;
+    var deleteInitiallySelectedNode = false;
     final firstPastedNode = nodesToInsert.first;
     if (_canMergeNodes(currentNodeWithSelection, firstPastedNode)) {
       // The text in the first pasted node is stylistically compatible with the
@@ -163,13 +225,15 @@ class PasteStructuredContentEditorCommand extends EditCommand {
 
       // We've pasted the first new node. Remove it from the nodes to insert.
       nodesToInsert.removeAt(0);
-    }
-    if (currentNodeWithSelection.text.length == 0) {
+    } else if (currentNodeWithSelection.text.length == 0) {
       // The node with the selection is an empty text node. After we use that node's
       // position to insert other nodes, we want to delete that first node, as if the
       // pasted content replaced it.
       deleteInitiallySelectedNode = true;
     }
+
+    // The caret position we want after the paste.
+    DocumentPosition? pasteEndPosition;
 
     // (Possibly) merge or delete the downstream split node.
     if (nodesToInsert.isNotEmpty) {
@@ -193,6 +257,13 @@ class PasteStructuredContentEditorCommand extends EditCommand {
 
         // We've pasted the last new node. Remove it from the nodes to insert.
         nodesToInsert.removeLast();
+
+        // Since we combined the last paste node with the 2nd half of the original
+        // node, the caret position sits in the middle of that combined node.
+        pasteEndPosition = DocumentPosition(
+          nodeId: downstreamSplitNode.id,
+          nodePosition: TextNodePosition(offset: lastPastedNode.text.length),
+        );
       }
     }
 
@@ -212,6 +283,10 @@ class PasteStructuredContentEditorCommand extends EditCommand {
         )
       ]);
     }
+    pasteEndPosition ??= DocumentPosition(
+      nodeId: previousNode.id,
+      nodePosition: previousNode.endPosition,
+    );
 
     if (deleteInitiallySelectedNode) {
       document.deleteNode(currentNodeWithSelection.id);
@@ -223,18 +298,17 @@ class PasteStructuredContentEditorCommand extends EditCommand {
     }
 
     // Place the caret at the end of the pasted content.
-    executor.executeCommand(
-      ChangeSelectionCommand(
-        DocumentSelection.collapsed(
-          position: DocumentPosition(
-            nodeId: previousNode.id,
-            nodePosition: previousNode.endPosition,
-          ),
+    executor
+      ..executeCommand(
+        ChangeSelectionCommand(
+          DocumentSelection.collapsed(position: pasteEndPosition),
+          SelectionChangeType.insertContent,
+          SelectionReason.userInteraction,
         ),
-        SelectionChangeType.insertContent,
-        SelectionReason.userInteraction,
-      ),
-    );
+      )
+      // The content changed, and the selection moved. Clear the composing region to
+      // ensure we don't try to report an invalid region.
+      ..executeCommand(ChangeComposingRegionCommand(null));
   }
 
   (String upstreamNode, String downstreamNode) _splitPasteParagraph(
@@ -261,7 +335,7 @@ class PasteStructuredContentEditorCommand extends EditCommand {
       return false;
     }
 
-    if (existingNode.metadata['blockType'] != newNode.metadata['blockType']) {
+    if (existingNode.metadata["blockType"] != newNode.metadata["blockType"]) {
       // Text nodes with different block types cannot be merged, e.g., "Header 1" with a "Blockquote".
       return false;
     }
@@ -301,8 +375,7 @@ class InsertNodeAtIndexCommand extends EditCommand {
 
   @override
   void execute(EditContext context, CommandExecutor executor) {
-    final document = context.document;
-    document.insertNodeAt(nodeIndex, newNode);
+    context.document.insertNodeAt(nodeIndex, newNode);
     executor.logChanges([
       DocumentEdit(
         NodeInsertedEvent(newNode.id, nodeIndex),
@@ -501,11 +574,15 @@ class InsertNodeAtCaretCommand extends EditCommand {
       );
     }
 
-    executor.executeCommand(ChangeSelectionCommand(
-      newSelection,
-      SelectionChangeType.insertContent,
-      SelectionReason.userInteraction,
-    ));
+    executor
+      ..executeCommand(ChangeSelectionCommand(
+        newSelection,
+        SelectionChangeType.insertContent,
+        SelectionReason.userInteraction,
+      ))
+      // The existing composing region is probably still valid (in terms of content),
+      // but the selection moved, so clear it.
+      ..executeCommand(ChangeComposingRegionCommand(null));
   }
 }
 
@@ -548,7 +625,7 @@ class MoveNodeCommand extends EditCommand {
 
     // Collect change events for everything that will happen when we tell the
     // MutableDocument to move the desired node to its new index.
-    for (int i = startIndex; i <= endIndex; i += 1) {
+    for (var i = startIndex; i <= endIndex; i += 1) {
       if (i == targetNodeIndex) {
         // This is the node that we care about moving. Report its move to the
         // new index.
@@ -613,6 +690,7 @@ class ReplaceNodeCommand extends EditCommand {
   }
 }
 
+@immutable
 class ReplaceNodeWithEmptyParagraphWithCaretRequest implements EditRequest {
   const ReplaceNodeWithEmptyParagraphWithCaretRequest({
     required this.nodeId,
@@ -656,26 +734,29 @@ class ReplaceNodeWithEmptyParagraphWithCaretCommand extends EditCommand {
     );
     document.replaceNodeById(oldNode.id, newNode);
 
-    executor.logChanges([
-      DocumentEdit(
-        NodeRemovedEvent(oldNode.id, oldNode),
-      ),
-      DocumentEdit(
-        NodeInsertedEvent(newNode.id, document.getNodeIndexById(newNode.id)),
-      ),
-    ]);
-
-    executor.executeCommand(ChangeSelectionCommand(
-      DocumentSelection.collapsed(
-        position: DocumentPosition(
-          nodeId: newNode.id,
-          nodePosition: newNode.beginningPosition,
+    executor
+      ..logChanges([
+        DocumentEdit(
+          NodeRemovedEvent(oldNode.id, oldNode),
         ),
-      ),
-      SelectionChangeType.placeCaret,
-      SelectionReason.userInteraction,
-      notifyListeners: false,
-    ));
+        DocumentEdit(
+          NodeInsertedEvent(newNode.id, document.getNodeIndexById(newNode.id)),
+        ),
+      ])
+      ..executeCommand(ChangeSelectionCommand(
+          DocumentSelection.collapsed(
+            position: DocumentPosition(
+              nodeId: newNode.id,
+              nodePosition: newNode.beginningPosition,
+            ),
+          ),
+          SelectionChangeType.placeCaret,
+          SelectionReason.userInteraction,
+          notifyListeners: false,
+        ))
+        // The content changed, and selection moved, so the previous composing region
+        // no longer applies, and might even be invalid. Clear it.
+        ..executeCommand(ChangeComposingRegionCommand(null));
   }
 }
 
@@ -690,9 +771,14 @@ class DeleteContentRequest implements EditRequest {
 class DeleteContentCommand extends EditCommand {
   DeleteContentCommand({
     required this.documentRange,
+    this.updateSelection = false,
   });
 
   final DocumentRange documentRange;
+
+  /// Whether to change the composer's selection to a collapsed selection at the start of the
+  /// [documentRange] (`true`), or whether to leave the selection unchanged after the deletion (`false`).
+  final bool updateSelection;
 
   @override
   HistoryBehavior get historyBehavior => HistoryBehavior.undoable;
@@ -702,9 +788,10 @@ class DeleteContentCommand extends EditCommand {
 
   @override
   void execute(EditContext context, CommandExecutor executor) {
-    _log.log('DeleteSelectionCommand', 'DocumentEditor: deleting selection: $documentRange');
+    _log.log("DeleteSelectionCommand", "DocumentEditor: deleting selection: $documentRange");
     final document = context.document;
     final selection = context.composer.selection;
+    final affinity = selection ?? TextAffinity.downstream;
     final nodes = document.getNodesInside(documentRange.start, documentRange.end);
     final normalizedRange = documentRange.normalize(document);
 
@@ -732,26 +819,40 @@ class DeleteContentCommand extends EditCommand {
         }
         return;
       }
-      final changeList = _deleteSelectionWithinSingleNode(
-        document: document,
-        normalizedRange: normalizedRange,
-        node: nodes.first,
-      );
 
+      final (changeList, caretPosition) = _deleteSelectionWithinSingleNode(
+        document: document,
+        node: nodes.first,
+        base:
+            affinity == TextAffinity.downstream ? normalizedRange.start.nodePosition : normalizedRange.end.nodePosition,
+        extent:
+            affinity == TextAffinity.downstream ? normalizedRange.end.nodePosition : normalizedRange.start.nodePosition,
+      );
       executor.logChanges(changeList);
+
+      if (updateSelection) {
+        executor.executeCommand(
+          ChangeSelectionCommand(
+            DocumentSelection.collapsed(
+                position: DocumentPosition(nodeId: nodes.first.id, nodePosition: caretPosition)),
+            SelectionChangeType.deleteContent,
+            SelectionReason.userInteraction,
+          ),
+        );
+      }
 
       return;
     }
 
     final startNode = document.getNode(normalizedRange.start);
     if (startNode == null) {
-      throw Exception('Could not locate start node for DeleteSelectionCommand: ${normalizedRange.start}');
+      throw Exception("Could not locate start node for DeleteSelectionCommand: ${normalizedRange.start}");
     }
     final startNodeIndex = document.getNodeIndexById(startNode.id);
 
     final endNode = document.getNode(normalizedRange.end);
     if (endNode == null) {
-      throw Exception('Could not locate end node for DeleteSelectionCommand: ${normalizedRange.end}');
+      throw Exception("Could not locate end node for DeleteSelectionCommand: ${normalizedRange.end}");
     }
 
     // We expect that this command will only be called when the delete range
@@ -767,26 +868,66 @@ class DeleteContentCommand extends EditCommand {
     );
 
     if (startNode.isDeletable) {
-      _log.log('DeleteSelectionCommand', ' - deleting partial selection within the starting node.');
-      executor.logChanges(
-        _deleteRangeWithinNodeFromPositionToEnd(
-          document: document,
-          node: startNode,
-          nodePosition: normalizedRange.start.nodePosition,
-          replaceWithParagraph: false,
-        ),
-      );
+      _log.log("DeleteSelectionCommand", " - deleting partial selection within the starting node.");
+      if (startNode is EditableDocumentNode) {
+        if (normalizedRange.start.nodePosition == startNode.beginningPosition) {
+          // All content was deleted. Delete the node.
+          document.deleteNode(startNode.id);
+          executor.logChanges([
+            DocumentEdit(
+              NodeRemovedEvent(startNode.id, startNode),
+            )
+          ]);
+        } else {
+          final (updatedNode, updatedPosition) = startNode.deleteFromPositionToEnd(normalizedRange.start.nodePosition);
+          document.replaceNodeById(startNode.id, updatedNode);
+          executor.logChanges([
+            DocumentEdit(
+              NodeChangeEvent(startNode.id),
+            ),
+          ]);
+        }
+      } else {
+        executor.logChanges(
+          _deleteRangeWithinNodeFromPositionToEnd(
+            document: document,
+            node: startNode,
+            nodePosition: normalizedRange.start.nodePosition,
+            replaceWithParagraph: false,
+          ),
+        );
+      }
     }
 
     if (endNode.isDeletable) {
-      _log.log('DeleteSelectionCommand', ' - deleting partial selection within ending node.');
-      executor.logChanges(
-        _deleteRangeWithinNodeFromStartToPosition(
-          document: document,
-          node: endNode,
-          nodePosition: normalizedRange.end.nodePosition,
-        ),
-      );
+      _log.log("DeleteSelectionCommand", " - deleting partial selection within ending node.");
+      if (endNode is EditableDocumentNode) {
+        if (normalizedRange.end.nodePosition == endNode.endPosition) {
+          // All content was deleted. Delete the node.
+          document.deleteNode(endNode.id);
+          executor.logChanges([
+            DocumentEdit(
+              NodeRemovedEvent(endNode.id, endNode),
+            )
+          ]);
+        } else {
+          final (updatedNode, updatedPosition) = endNode.deleteFromStartToPosition(normalizedRange.end.nodePosition);
+          document.replaceNodeById(endNode.id, updatedNode);
+          executor.logChanges([
+            DocumentEdit(
+              NodeChangeEvent(endNode.id),
+            ),
+          ]);
+        }
+      } else {
+        executor.logChanges(
+          _deleteRangeWithinNodeFromStartToPosition(
+            document: document,
+            node: endNode,
+            nodePosition: normalizedRange.end.nodePosition,
+          ),
+        );
+      }
     }
 
     final wereAllDeletableNodesInRangeDeleted = nodes.every(
@@ -825,6 +966,23 @@ class DeleteContentCommand extends EditCommand {
           NodeChangeEvent(emptyParagraphId),
         )
       ]);
+
+      if (updateSelection) {
+        executor.executeCommand(
+          ChangeSelectionCommand(
+            DocumentSelection.collapsed(
+              position: DocumentPosition(
+                nodeId: emptyParagraphId,
+                nodePosition: const TextNodePosition(offset: 0),
+              ),
+            ),
+            SelectionChangeType.deleteContent,
+            SelectionReason.userInteraction,
+          ),
+        );
+      }
+
+      return;
     }
 
     // The start/end nodes may have been deleted due to empty content.
@@ -839,10 +997,43 @@ class DeleteContentCommand extends EditCommand {
     if (startNodeAfterDeletion is! TextNode || endNodeAfterDeletion is! TextNode) {
       // Neither of the end nodes are `TextNode`s, so there's nothing
       // for us to merge. We're done.
+      if (updateSelection) {
+        if (startNodeAfterDeletion == null || !startNodeAfterDeletion.isDeletable) {
+          executor.executeCommand(
+            ChangeSelectionCommand(
+              DocumentSelection.collapsed(
+                position: DocumentPosition(
+                  nodeId: endNodeAfterDeletion!.id,
+                  nodePosition: endNodeAfterDeletion.beginningPosition,
+                ),
+              ),
+              SelectionChangeType.deleteContent,
+              SelectionReason.userInteraction,
+            ),
+          );
+        } else {
+          executor.executeCommand(
+            ChangeSelectionCommand(
+              DocumentSelection.collapsed(
+                position: DocumentPosition(
+                  nodeId: startNodeAfterDeletion.id,
+                  nodePosition: startNodeAfterDeletion.endPosition,
+                ),
+              ),
+              SelectionChangeType.deleteContent,
+              SelectionReason.userInteraction,
+            ),
+          );
+        }
+      }
+
       return;
     }
 
-    _log.log('DeleteSelectionCommand', ' - combining last node text with first node text');
+    // Now that the content has been deleted, and we know the starting and ending
+    // nodes are both text nodes, add the ending node's text to the starting node.
+    // Then delete the ending node.
+    _log.log("DeleteSelectionCommand", " - combining last node text with first node text");
     executor.logChanges([
       DocumentEdit(
         TextInsertionEvent(
@@ -860,31 +1051,66 @@ class DeleteContentCommand extends EditCommand {
       ),
     );
 
-    _log.log('DeleteSelectionCommand', ' - deleting last node');
+    _log.log("DeleteSelectionCommand", " - deleting last node");
     document.deleteNode(endNodeAfterDeletion.id);
     executor.logChanges([
       DocumentEdit(
         NodeRemovedEvent(endNodeAfterDeletion.id, endNodeAfterDeletion),
       )
     ]);
-    _log.log('DeleteSelectionCommand', ' - done with selection deletion');
+
+    // (Maybe) update the editor selection after the deletion.
+    if (updateSelection) {
+      executor.executeCommand(
+        ChangeSelectionCommand(
+          DocumentSelection.collapsed(
+            position: DocumentPosition(
+              nodeId: startNodeAfterDeletion.id,
+              nodePosition: startNodeAfterDeletion.endPosition,
+            ),
+          ),
+          SelectionChangeType.deleteContent,
+          SelectionReason.userInteraction,
+        ),
+      );
+    }
+
+    _log.log("DeleteSelectionCommand", " - done with selection deletion");
   }
 
-  List<EditEvent> _deleteSelectionWithinSingleNode({
+  (List<EditEvent>, NodePosition caretPosition) _deleteSelectionWithinSingleNode({
     required MutableDocument document,
-    required DocumentRange normalizedRange,
     required DocumentNode node,
+    required NodePosition base,
+    required NodePosition extent,
   }) {
-    _log.log('_deleteSelectionWithinSingleNode', ' - deleting selection within single node');
-    final startPosition = normalizedRange.start.nodePosition;
-    final endPosition = normalizedRange.end.nodePosition;
+    _log.log("_deleteSelectionWithinSingleNode", " - deleting selection within single node");
 
-    if (startPosition is UpstreamDownstreamNodePosition) {
-      if (startPosition == endPosition) {
-        // The selection is collapsed. Nothing to delete.
-        return [];
-      }
+    final startPosition = node.selectUpstreamPosition(base, extent);
+    final endPosition = node.selectDownstreamPosition(base, extent);
 
+    if (base.isEquivalentTo(extent)) {
+      // The selection is collapsed. Nothing to delete.
+      return ([], extent);
+    }
+
+    if (node is EditableDocumentNode) {
+      final (updatedNode, caretPosition) = node.deleteSelection(base, extent);
+
+      document.replaceNodeById(
+        node.id,
+        updatedNode,
+      );
+
+      return (
+        [
+          DocumentEdit(
+            NodeChangeEvent(node.id),
+          )
+        ],
+        caretPosition
+      );
+    } else if (startPosition is UpstreamDownstreamNodePosition) {
       // The range is expanded within a block-level node. The only
       // possibility is that the entire node is selected. Delete the node
       // and replace it with an empty paragraph.
@@ -893,16 +1119,19 @@ class DeleteContentCommand extends EditCommand {
         ParagraphNode(id: node.id, text: AttributedText()),
       );
 
-      return [
-        DocumentEdit(
-          NodeChangeEvent(node.id),
-        )
-      ];
+      return (
+        [
+          DocumentEdit(
+            NodeChangeEvent(node.id),
+          )
+        ],
+        const TextNodePosition(offset: 0),
+      );
     } else if (node is TextNode) {
-      _log.log('_deleteSelectionWithinSingleNode', ' - its a TextNode');
+      _log.log("_deleteSelectionWithinSingleNode", " - its a TextNode");
       final startOffset = (startPosition as TextPosition).offset;
       final endOffset = (endPosition as TextPosition).offset;
-      _log.log('_deleteSelectionWithinSingleNode', ' - deleting from $startOffset to $endOffset');
+      _log.log("_deleteSelectionWithinSingleNode", " - deleting from $startOffset to $endOffset");
 
       final deletedText = node.text.copyText(startOffset, endOffset);
       document.replaceNodeById(
@@ -915,18 +1144,21 @@ class DeleteContentCommand extends EditCommand {
         ),
       );
 
-      return [
-        DocumentEdit(
-          TextDeletedEvent(
-            node.id,
-            deletedText: deletedText,
-            offset: startOffset,
+      return (
+        [
+          DocumentEdit(
+            TextDeletedEvent(
+              node.id,
+              deletedText: deletedText,
+              offset: startOffset,
+            ),
           ),
-        ),
-      ];
+        ],
+        TextNodePosition(offset: startOffset),
+      );
     }
 
-    return [];
+    return ([], startPosition);
   }
 
   List<EditEvent> _deleteNodesBetweenFirstAndLast({
@@ -946,16 +1178,17 @@ class DeleteContentCommand extends EditCommand {
       );
     }
 
-    _log.log('_deleteNodesBetweenFirstAndLast', ' - start node: ${startNode.id}');
-    _log.log('_deleteNodesBetweenFirstAndLast', ' - end node: ${endNode.id}');
-    _log.log('_deleteNodesBetweenFirstAndLast', ' - initially ${document.nodeCount} nodes');
+    _log
+      ..log("_deleteNodesBetweenFirstAndLast", " - start node: ${startNode.id}")
+      ..log("_deleteNodesBetweenFirstAndLast", " - end node: ${endNode.id}")
+      ..log("_deleteNodesBetweenFirstAndLast", " - initially ${document.nodeCount} nodes");
 
     // Remove nodes from last to first so that indices don't get
     // screwed up during removal.
     final changes = <EditEvent>[];
     var nodeToDelete = document.getNodeAfter(startNode);
     while (nodeToDelete != null && nodeToDelete != endNode) {
-      _log.log('_deleteNodesBetweenFirstAndLast', ' - deleting node: ${nodeToDelete.id}');
+      _log.log("_deleteNodesBetweenFirstAndLast", " - deleting node: ${nodeToDelete.id}");
       final nextNode = document.getNodeAfter(nodeToDelete);
       if (nodeToDelete.isDeletable) {
         // This node is deletable, so delete it.
@@ -1027,7 +1260,7 @@ class DeleteContentCommand extends EditCommand {
         ];
       }
     } else {
-      throw Exception('Unknown node position type: $nodePosition, for node: $node');
+      throw Exception("Unknown node position type: $nodePosition, for node: $node");
     }
   }
 
@@ -1036,7 +1269,24 @@ class DeleteContentCommand extends EditCommand {
     required DocumentNode node,
     required NodePosition nodePosition,
   }) {
-    if (nodePosition is UpstreamDownstreamNodePosition) {
+    if (node is EditableDocumentNode) {
+      if (nodePosition == node.endPosition) {
+        // All content was deleted. Delete the node.
+        return _deleteBlockLevelNode(
+          document: document,
+          node: node,
+          replaceWithParagraph: false,
+        );
+      }
+
+      node.deleteFromStartToPosition(nodePosition);
+
+      return [
+        DocumentEdit(
+          NodeChangeEvent(node.id),
+        ),
+      ];
+    } else if (nodePosition is UpstreamDownstreamNodePosition) {
       if (nodePosition.affinity == TextAffinity.upstream) {
         // The position is already at the beginning of the node. Nothing to do.
         return [];
@@ -1086,7 +1336,7 @@ class DeleteContentCommand extends EditCommand {
         ];
       }
     } else {
-      throw Exception('Unknown node position type: $nodePosition, for node: $node');
+      throw Exception("Unknown node position type: $nodePosition, for node: $node");
     }
   }
 
@@ -1106,7 +1356,7 @@ class DeleteContentCommand extends EditCommand {
       //       depending on the first node still existing at the end of
       //       the deletion. This is a fragile relationship between the
       //       composer and the editor and needs to be addressed.
-      _log.log('_deleteBlockNode', ' - replacing block-level node with a ParagraphNode: ${node.id}');
+      _log.log("_deleteBlockNode", " - replacing block-level node with a ParagraphNode: ${node.id}");
 
       final newNode = ParagraphNode(id: node.id, text: AttributedText());
       document.replaceNodeById(node.id, newNode);
@@ -1120,7 +1370,7 @@ class DeleteContentCommand extends EditCommand {
         ),
       ];
     } else {
-      _log.log('_deleteBlockNode', ' - deleting block level node');
+      _log.log("_deleteBlockNode", " - deleting block level node");
       document.deleteNode(node.id);
 
       return [
@@ -1253,26 +1503,16 @@ class DeleteSelectionCommand extends EditCommand {
       }
     }
 
-    final newSelectionPosition = CommonEditorOperations.getDocumentPositionAfterExpandedDeletion(
-      document: document,
-      selection: selection,
-    );
-
-    executor.executeCommand(
-      DeleteContentCommand(
-        documentRange: selection,
-      ),
-    );
-
-    if (newSelectionPosition != null) {
-      executor.executeCommand(
-        ChangeSelectionCommand(
-          DocumentSelection.collapsed(position: newSelectionPosition),
-          SelectionChangeType.deleteContent,
-          SelectionReason.userInteraction,
+    executor
+      ..executeCommand(
+        DeleteContentCommand(
+          documentRange: selection,
+          updateSelection: true,
         ),
-      );
-    }
+      )
+      // We expect that the selection is now collapsed, and also is probably in a different
+      // location. Clear the composing region.
+      ..executeCommand(ChangeComposingRegionCommand(null));
   }
 }
 
@@ -1314,23 +1554,76 @@ class DeleteNodeCommand extends EditCommand {
 
   @override
   void execute(EditContext context, CommandExecutor executor) {
-    _log.log('DeleteNodeCommand', 'DocumentEditor: deleting node: $nodeId');
+    _log.log("DeleteNodeCommand", "DocumentEditor: deleting node: $nodeId");
 
     final document = context.document;
     final node = document.getNodeById(nodeId);
     if (node == null) {
-      _log.log('DeleteNodeCommand', 'No such node. Returning.');
+      _log.log("DeleteNodeCommand", "No such node. Returning.");
       return;
     }
 
-    _log.log('DeleteNodeCommand', ' - deleting node');
+    _log.log("DeleteNodeCommand", " - deleting node");
     document.deleteNode(node.id);
-    _log.log('DeleteNodeCommand', ' - done with node deletion');
+    _log.log("DeleteNodeCommand", " - done with node deletion");
     executor.logChanges([
       DocumentEdit(
         NodeRemovedEvent(node.id, node),
       )
     ]);
+  }
+}
+
+/// An [EditRequest] that replaces the current document content with the given
+/// [nodes].
+///
+/// This request deletes all existing content, clears the selection, and then
+/// inserts the new nodes.
+class ReplaceDocumentRequest implements EditRequest {
+  const ReplaceDocumentRequest(this.nodes);
+
+  final List<DocumentNode> nodes;
+}
+
+class ReplaceDocumentCommand extends EditCommand {
+  const ReplaceDocumentCommand(this.nodes);
+
+  final List<DocumentNode> nodes;
+
+  @override
+  void execute(EditContext context, CommandExecutor executor) {
+    executor
+      // Clear selection before deleting content so that we don't have
+      // a momentarily illegal selection.
+      ..executeCommand(
+        const ChangeSelectionCommand(
+          null,
+          SelectionChangeType.alteredContent,
+          SelectionReason.contentChange,
+        ),
+      )
+      ..executeCommand(ClearDocumentCommand())
+      // Clear selection again because `ClearDocumentCommand` sets a selection.
+      //
+      // Note: `ClearDocumentCommand` also clears the composing region, which we
+      //       want here as well.
+      ..executeCommand(
+        const ChangeSelectionCommand(
+          null,
+          SelectionChangeType.alteredContent,
+          SelectionReason.contentChange,
+        ),
+      )
+      ..executeCommand(DeleteNodeCommand(nodeId: context.document.first.id));
+
+    for (final node in nodes) {
+      executor.executeCommand(
+        InsertNodeAtIndexCommand(
+          nodeIndex: context.document.length,
+          newNode: node,
+        ),
+      );
+    }
   }
 }
 

@@ -1,13 +1,13 @@
-import 'dart:math';
-import 'dart:ui';
+import "dart:math";
+import "dart:ui";
 
-import 'package:flutter/gestures.dart';
-import 'package:flutter/physics.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
-import 'package:flutter/widgets.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_keyboard/super_keyboard.dart';
+import "package:flutter/gestures.dart";
+import "package:flutter/physics.dart";
+import "package:flutter/rendering.dart";
+import "package:flutter/scheduler.dart";
+import "package:flutter/widgets.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_keyboard/super_keyboard.dart";
 
 /// A scaffold for a chat experience in which a conversation thread is
 /// displayed, with a message editor mounted to the bottom of the chat area.
@@ -139,7 +139,7 @@ class MessagePageController with ChangeNotifier {
       !isDragging;
 
   MessagePageSheetCollapsedMode get collapsedMode => _collapsedMode;
-  var _collapsedMode = MessagePageSheetCollapsedMode.preview;
+  MessagePageSheetCollapsedMode _collapsedMode = MessagePageSheetCollapsedMode.preview;
   set collapsedMode(MessagePageSheetCollapsedMode newMode) {
     if (newMode == _collapsedMode) {
       return;
@@ -160,7 +160,7 @@ class MessagePageController with ChangeNotifier {
       !isDragging;
 
   bool get isSliding => _isSliding;
-  bool _isSliding = false;
+  var _isSliding = false;
   set isSliding(bool newValue) {
     if (newValue == _isSliding) {
       return;
@@ -230,7 +230,7 @@ class MessagePageController with ChangeNotifier {
   void onDragStart(double desiredGlobalTopY) {
     assert(
       _dragMode == MessagePageDragMode.idle,
-      'You called onDragStart() while a drag is in progress. You need to end one drag before starting another.',
+      "You called onDragStart() while a drag is in progress. You need to end one drag before starting another.",
     );
 
     _dragMode = MessagePageDragMode.dragging;
@@ -242,7 +242,7 @@ class MessagePageController with ChangeNotifier {
   void onDragUpdate(double desiredGlobalTopY) {
     assert(
       _dragMode == MessagePageDragMode.dragging,
-      'You must call onDragStart() before calling onDragUpdate()',
+      "You must call onDragStart() before calling onDragUpdate()",
     );
     if (desiredGlobalTopY == _desiredGlobalTopY) {
       return;
@@ -256,7 +256,7 @@ class MessagePageController with ChangeNotifier {
   void onDragEnd() {
     assert(
       _dragMode == MessagePageDragMode.dragging,
-      'You must call onDragStart() before calling onDragEnd()',
+      "You must call onDragStart() before calling onDragEnd()",
     );
 
     _dragMode = MessagePageDragMode.idle;
@@ -272,41 +272,41 @@ class MessagePageController with ChangeNotifier {
 }
 
 enum MessagePageSheetHeightPolicy {
-  minimumHeight('minimum'),
-  intrinsicHeight('intrinsic');
+  minimumHeight("minimum"),
+  intrinsicHeight("intrinsic");
 
-  const MessagePageSheetHeightPolicy(this.name);
+  MessagePageSheetHeightPolicy(this.name);
 
   final String name;
 }
 
 enum MessagePageSheetCollapsedMode {
   /// The bottom sheet should be explicitly sized with a preview of its content.
-  preview('preview'),
+  preview("preview"),
 
   /// The bottom sheet should be sized intrinsically, clamped by a minimum and
   /// maximum height.
-  intrinsic('intrinsic');
+  intrinsic("intrinsic");
 
-  const MessagePageSheetCollapsedMode(this.name);
+  MessagePageSheetCollapsedMode(this.name);
 
   final String name;
 }
 
 enum MessagePageSheetMode {
-  collapsed('collapsed'),
-  expanded('expanded');
+  collapsed("collapsed"),
+  expanded("expanded");
 
-  const MessagePageSheetMode(this.name);
+  MessagePageSheetMode(this.name);
 
   final String name;
 }
 
 enum MessagePageDragMode {
-  idle('idle'),
-  dragging('dragging');
+  idle("idle"),
+  dragging("dragging");
 
-  const MessagePageDragMode(this.name);
+  MessagePageDragMode(this.name);
 
   final String name;
 }
@@ -326,7 +326,7 @@ class MessagePageElement extends RenderObjectElement {
 
   @override
   void mount(Element? parent, Object? newSlot) {
-    messagePageElementLog.info('MessagePageElement - mounting');
+    messagePageElementLog.info("MessagePageElement - mounting");
     super.mount(parent, newSlot);
 
     _content = inflateWidget(
@@ -342,7 +342,7 @@ class MessagePageElement extends RenderObjectElement {
 
   @override
   void activate() {
-    messagePageElementLog.info('MessagePageElement - activating');
+    messagePageElementLog.info("MessagePageElement - activating");
     _didActivateSinceLastBuild = false;
     super.activate();
   }
@@ -352,17 +352,17 @@ class MessagePageElement extends RenderObjectElement {
 
   @override
   void deactivate() {
-    messagePageElementLog.info('MessagePageElement - deactivating');
+    messagePageElementLog.info("MessagePageElement - deactivating");
     _didDeactivateSinceLastBuild = false;
     super.deactivate();
   }
 
   // Whether this `Element` has been built since the last time `deactivate()` was run.
-  bool _didDeactivateSinceLastBuild = false;
+  var _didDeactivateSinceLastBuild = false;
 
   @override
   void unmount() {
-    messagePageElementLog.info('MessagePageElement - unmounting');
+    messagePageElementLog.info("MessagePageElement - unmounting");
     super.unmount();
   }
 
@@ -396,7 +396,7 @@ class MessagePageElement extends RenderObjectElement {
   }
 
   void buildContent(double bottomSpacing) {
-    messagePageElementLog.info('MessagePageElement ($hashCode) - (re)building content');
+    messagePageElementLog.info("MessagePageElement ($hashCode) - (re)building content");
     widget.controller?.debugMostRecentBottomSpacing.value = bottomSpacing;
 
     owner!.buildScope(this, () {
@@ -448,7 +448,7 @@ class MessagePageElement extends RenderObjectElement {
   void insertRenderObjectChild(RenderObject child, Object? slot) {
     assert(
       _isChatScaffoldSlot(slot!),
-      'Invalid ChatScaffold child slot: $slot',
+      "Invalid ChatScaffold child slot: $slot",
     );
 
     renderObject.insertChild(child, slot!);
@@ -462,27 +462,27 @@ class MessagePageElement extends RenderObjectElement {
   ) {
     assert(
       child.parent == renderObject,
-      'Render object protocol violation - tried to move a render object within a parent that already owns it.',
+      "Render object protocol violation - tried to move a render object within a parent that already owns it.",
     );
     assert(
       oldSlot != null,
-      'Render object protocol violation - tried to move a render object with a null oldSlot',
+      "Render object protocol violation - tried to move a render object with a null oldSlot",
     );
     assert(
       newSlot != null,
-      'Render object protocol violation - tried to move a render object with a null newSlot',
+      "Render object protocol violation - tried to move a render object with a null newSlot",
     );
     assert(
       _isChatScaffoldSlot(oldSlot!),
-      'Invalid ChatScaffold child slot: $oldSlot',
+      "Invalid ChatScaffold child slot: $oldSlot",
     );
     assert(
       _isChatScaffoldSlot(newSlot!),
-      'Invalid ChatScaffold child slot: $newSlot',
+      "Invalid ChatScaffold child slot: $newSlot",
     );
     assert(
       child is RenderBox,
-      'Expected RenderBox child but was given: ${child.runtimeType}',
+      "Expected RenderBox child but was given: ${child.runtimeType}",
     );
 
     if (child is! RenderBox) {
@@ -500,19 +500,19 @@ class MessagePageElement extends RenderObjectElement {
   void removeRenderObjectChild(RenderObject child, Object? slot) {
     assert(
       child is RenderBox,
-      'Invalid child type (${child.runtimeType}), expected RenderBox',
+      "Invalid child type (${child.runtimeType}), expected RenderBox",
     );
     assert(
       child.parent == renderObject,
-      'Render object protocol violation - tried to remove render object that is not owned by this parent',
+      "Render object protocol violation - tried to remove render object that is not owned by this parent",
     );
     assert(
       slot != null,
-      'Render object protocol violation - tried to remove a render object for a null slot',
+      "Render object protocol violation - tried to remove a render object for a null slot",
     );
     assert(
       _isChatScaffoldSlot(slot!),
-      'Invalid ChatScaffold child slot: $slot',
+      "Invalid ChatScaffold child slot: $slot",
     );
 
     renderObject.removeChild(child, slot!);
@@ -592,12 +592,10 @@ class RenderMessagePageScaffold extends RenderBox {
   RenderMessagePageScaffold(
     this._element,
     MessagePageController? controller, {
-    required double bottomSheetMinimumTopGap,
-    required double bottomSheetMinimumHeight,
-    required double bottomSheetCollapsedMaximumHeight,
-  })  : _bottomSheetMinimumTopGap = bottomSheetMinimumTopGap,
-        _bottomSheetMinimumHeight = bottomSheetMinimumHeight,
-        _bottomSheetCollapsedMaximumHeight = bottomSheetCollapsedMaximumHeight {
+    required this._bottomSheetMinimumTopGap,
+    required this._bottomSheetMinimumHeight,
+    required this._bottomSheetCollapsedMaximumHeight,
+  }) {
     _controller = controller ?? MessagePageController();
     _attachToController();
   }
@@ -646,7 +644,6 @@ class RenderMessagePageScaffold extends RenderBox {
     return BottomSheetMode.intrinsic;
   }
 
-  // ignore: avoid_setters_without_getters
   set controller(MessagePageController controller) {
     if (controller == _controller) {
       return;
@@ -661,7 +658,7 @@ class RenderMessagePageScaffold extends RenderBox {
   MessagePageDragMode _currentDragMode = MessagePageDragMode.idle;
   double? _currentDesiredGlobalTopY;
   double? _desiredDragHeight;
-  bool _isExpandingOrCollapsing = false;
+  var _isExpandingOrCollapsing = false;
   double _animatedHeight = 300;
   double _animatedVelocity = 0;
 
@@ -808,17 +805,18 @@ class RenderMessagePageScaffold extends RenderBox {
 
     _ticker.stop();
 
-    messagePageLayoutLog.info('Creating expand/collapse simulation:');
-    messagePageLayoutLog.info(
-      ' - Desired sheet mode: ${_controller.desiredSheetMode}',
-    );
-    messagePageLayoutLog.info(' - Minimized height: $minimizedHeight');
-    messagePageLayoutLog.info(' - Expanded height: $_expandedHeight');
-    messagePageLayoutLog.info(
-      ' - Drag height on release: $_desiredDragHeight',
-    );
-    messagePageLayoutLog.info(' - Final height: $_simulationGoalHeight');
-    messagePageLayoutLog.info(' - Initial velocity: $velocity');
+    messagePageLayoutLog
+      ..info("Creating expand/collapse simulation:")
+      ..info(
+        " - Desired sheet mode: ${_controller.desiredSheetMode}",
+      )
+      ..info(" - Minimized height: $minimizedHeight")
+      ..info(" - Expanded height: $_expandedHeight")
+      ..info(
+        " - Drag height on release: $_desiredDragHeight",
+      )
+      ..info(" - Final height: $_simulationGoalHeight")
+      ..info(" - Initial velocity: $velocity");
 
     _simulation = SpringSimulation(
       const SpringDescription(
@@ -854,7 +852,6 @@ class RenderMessagePageScaffold extends RenderBox {
   ///
   /// If the user drags higher than this point, the editor will remain at a
   /// height that preserves this gap.
-  // ignore: avoid_setters_without_getters
   set bottomSheetMinimumTopGap(double newValue) {
     if (newValue == _bottomSheetMinimumTopGap) {
       return;
@@ -868,7 +865,6 @@ class RenderMessagePageScaffold extends RenderBox {
 
   double _bottomSheetMinimumTopGap;
 
-  // ignore: avoid_setters_without_getters
   set bottomSheetMinimumHeight(double newValue) {
     if (newValue == _bottomSheetMinimumHeight) {
       return;
@@ -914,10 +910,10 @@ class RenderMessagePageScaffold extends RenderBox {
   /// This is set to `true` when `markNeedsLayout` is called and it's
   /// set to `false` after laying out the content.
   bool get bottomSheetNeedsLayout => _bottomSheetNeedsLayout;
-  bool _bottomSheetNeedsLayout = true;
+  var _bottomSheetNeedsLayout = true;
 
   /// Whether we are at the middle of a [performLayout] call.
-  bool _runningLayout = false;
+  var _runningLayout = false;
 
   @override
   void attach(PipelineOwner owner) {
@@ -986,10 +982,10 @@ class RenderMessagePageScaffold extends RenderBox {
     final childDiagnostics = <DiagnosticsNode>[];
 
     if (_content != null) {
-      childDiagnostics.add(_content!.toDiagnosticsNode(name: 'content'));
+      childDiagnostics.add(_content!.toDiagnosticsNode(name: "content"));
     }
     if (_bottomSheet != null) {
-      childDiagnostics.add(_bottomSheet!.toDiagnosticsNode(name: 'message_editor'));
+      childDiagnostics.add(_bottomSheet!.toDiagnosticsNode(name: "message_editor"));
     }
 
     return childDiagnostics;
@@ -998,7 +994,7 @@ class RenderMessagePageScaffold extends RenderBox {
   void insertChild(RenderObject child, Object slot) {
     assert(
       _isChatScaffoldSlot(slot),
-      'Render object protocol violation - tried to insert child for invalid slot ($slot)',
+      "Render object protocol violation - tried to insert child for invalid slot ($slot)",
     );
 
     if (slot == _contentSlot) {
@@ -1013,7 +1009,7 @@ class RenderMessagePageScaffold extends RenderBox {
   void removeChild(RenderObject child, Object slot) {
     assert(
       _isChatScaffoldSlot(slot),
-      'Render object protocol violation - tried to remove a child for an invalid slot ($slot)',
+      "Render object protocol violation - tried to remove a child for an invalid slot ($slot)",
     );
 
     if (slot == _contentSlot) {
@@ -1037,10 +1033,10 @@ class RenderMessagePageScaffold extends RenderBox {
 
   @override
   void performLayout() {
-    messagePageLayoutLog.info('---------- LAYOUT -------------');
-    messagePageLayoutLog.info('Laying out RenderChatScaffold');
     messagePageLayoutLog
-        .info('Sheet mode: ${_controller.desiredSheetMode}, collapsed mode: ${_controller.collapsedMode}');
+      ..info("---------- LAYOUT -------------")
+      ..info("Laying out RenderChatScaffold")
+      ..info("Sheet mode: ${_controller.desiredSheetMode}, collapsed mode: ${_controller.collapsedMode}");
     if (_content == null) {
       size = Size.zero;
       _bottomSheetNeedsLayout = false;
@@ -1062,19 +1058,19 @@ class RenderMessagePageScaffold extends RenderBox {
 
     // Switch back to a real layout pass.
     _overrideSheetMode = null;
-    messagePageLayoutLog.info(
-      ' - Bottom sheet bounded preview height: $_previewHeight, min height: $_bottomSheetMinimumHeight, max height: $_bottomSheetMaximumHeight',
-    );
-
-    messagePageLayoutLog.info(
-      "Measuring the bottom sheet's intrinsic height",
-    );
+    messagePageLayoutLog
+      ..info(
+        " - Bottom sheet bounded preview height: $_previewHeight, min height: $_bottomSheetMinimumHeight, max height: $_bottomSheetMaximumHeight",
+      )
+      ..info(
+        "Measuring the bottom sheet's intrinsic height",
+      );
     // Do a throw-away layout pass to get the intrinsic height of the bottom sheet.
     _intrinsicHeight = _calculateBoundedIntrinsicHeight(
       constraints.copyWith(minHeight: 0),
     );
     messagePageLayoutLog.info(
-      ' - Bottom sheet bounded intrinsic height: $_intrinsicHeight, min height: $_bottomSheetMinimumHeight, max height: $_bottomSheetMaximumHeight',
+      " - Bottom sheet bounded intrinsic height: $_intrinsicHeight, min height: $_bottomSheetMinimumHeight, max height: $_bottomSheetMaximumHeight",
     );
 
     final isDragging = !_isExpandingOrCollapsing && _desiredDragHeight != null;
@@ -1091,7 +1087,7 @@ class RenderMessagePageScaffold extends RenderBox {
     );
 
     if (_isExpandingOrCollapsing) {
-      messagePageLayoutLog.info('>>>>>>>> Expanding or collapsing animation');
+      messagePageLayoutLog.info(">>>>>>>> Expanding or collapsing animation");
       // We may have started animating with the keyboard up and since then it
       // has closed, or vis-a-versa. Check for any changes in our destination
       // height. If it's changed, recreate the simulation to stop at the new
@@ -1124,16 +1120,17 @@ class RenderMessagePageScaffold extends RenderBox {
         parentUsesSize: true,
       );
     } else if (isDragging) {
-      messagePageLayoutLog.info('>>>>>>>> User dragging');
-      messagePageLayoutLog.info(
-        ' - drag height: $_desiredDragHeight, minimized height: $minimizedHeight',
-      );
+      messagePageLayoutLog
+        ..info(">>>>>>>> User dragging")
+        ..info(
+          " - drag height: $_desiredDragHeight, minimized height: $minimizedHeight",
+        );
 
       final minimumHeight = min(minimizedHeight, _bottomSheetCollapsedMaximumHeight);
 
       final strictHeight = _desiredDragHeight!.clamp(minimumHeight, _bottomSheetMaximumHeight);
 
-      messagePageLayoutLog.info(' - bounded drag height: $strictHeight');
+      messagePageLayoutLog.info(" - bounded drag height: $strictHeight");
       _bottomSheet!.layout(
         bottomSheetConstraints.copyWith(
           minHeight: max(strictHeight - 1, 0),
@@ -1143,10 +1140,11 @@ class RenderMessagePageScaffold extends RenderBox {
         parentUsesSize: true,
       );
     } else if (_controller.desiredSheetMode == MessagePageSheetMode.expanded) {
-      messagePageLayoutLog.info('>>>>>>>> Stationary expanded');
-      messagePageLayoutLog.info(
-        'Running layout and forcing editor height to the max: $_expandedHeight',
-      );
+      messagePageLayoutLog
+        ..info(">>>>>>>> Stationary expanded")
+        ..info(
+          "Running layout and forcing editor height to the max: $_expandedHeight",
+        );
 
       _bottomSheet!.layout(
         bottomSheetConstraints.copyWith(
@@ -1157,8 +1155,9 @@ class RenderMessagePageScaffold extends RenderBox {
         parentUsesSize: true,
       );
     } else {
-      messagePageLayoutLog.info('>>>>>>>> Minimized');
-      messagePageLayoutLog.info('Running standard editor layout with constraints: $bottomSheetConstraints');
+      messagePageLayoutLog
+        ..info(">>>>>>>> Minimized")
+        ..info("Running standard editor layout with constraints: $bottomSheetConstraints");
       _bottomSheet!.layout(
         bottomSheetConstraints.copyWith(
           minHeight: 0,
@@ -1170,31 +1169,34 @@ class RenderMessagePageScaffold extends RenderBox {
 
     (_bottomSheet!.parentData! as BoxParentData).offset = Offset(0, size.height - _bottomSheet!.size.height);
     _bottomSheetNeedsLayout = false;
-    messagePageLayoutLog.info('Bottom sheet height: ${_bottomSheet!.size.height}');
+    messagePageLayoutLog.info("Bottom sheet height: ${_bottomSheet!.size.height}");
 
     // Now that we know the size of the message editor, build the content based
     // on the bottom spacing needed to push above the editor.
     final bottomSpacing = _bottomSheet!.size.height;
-    messagePageLayoutLog.info('');
-    messagePageLayoutLog.info('Building chat scaffold content');
+    messagePageLayoutLog
+      ..info("")
+      ..info("Building chat scaffold content");
     invokeLayoutCallback((constraints) {
       _element!.buildContent(bottomSpacing);
     });
-    messagePageLayoutLog.info('Laying out chat scaffold content');
+    messagePageLayoutLog.info("Laying out chat scaffold content");
     _content!.layout(constraints, parentUsesSize: true);
-    messagePageLayoutLog.info('Content layout size: ${_content!.size}');
+    messagePageLayoutLog.info("Content layout size: ${_content!.size}");
 
     _runningLayout = false;
-    messagePageLayoutLog.info('Done laying out RenderChatScaffold');
-    messagePageLayoutLog.info('---------- END LAYOUT ---------');
+    messagePageLayoutLog
+      ..info("Done laying out RenderChatScaffold")
+      ..info("---------- END LAYOUT ---------");
   }
 
   double _calculateBoundedIntrinsicHeight(BoxConstraints constraints) {
-    messagePageLayoutLog.info('Running dry layout on bottom sheet content to find the intrinsic height...');
-    messagePageLayoutLog.info(' - Bottom sheet constraints: $constraints');
-    messagePageLayoutLog.info(' - Controller desired sheet mode: ${_controller.collapsedMode}');
+    messagePageLayoutLog
+      ..info("Running dry layout on bottom sheet content to find the intrinsic height...")
+      ..info(" - Bottom sheet constraints: $constraints")
+      ..info(" - Controller desired sheet mode: ${_controller.collapsedMode}");
     _overrideSheetMode = BottomSheetMode.intrinsic;
-    messagePageLayoutLog.info(' - Override sheet mode: $_overrideSheetMode');
+    messagePageLayoutLog.info(" - Override sheet mode: $_overrideSheetMode");
 
     final bottomSheetHeight = _bottomSheet!
         .computeDryLayout(
@@ -1203,17 +1205,18 @@ class RenderMessagePageScaffold extends RenderBox {
         .height;
 
     _overrideSheetMode = null;
-    messagePageLayoutLog.info(" - Child's self-chosen height is: $bottomSheetHeight");
-    messagePageLayoutLog.info(
-      " - Clamping child's height within [$_bottomSheetMinimumHeight, $_bottomSheetMaximumHeight]",
-    );
+    messagePageLayoutLog
+      ..info(" - Child's self-chosen height is: $bottomSheetHeight")
+      ..info(
+        " - Clamping child's height within [$_bottomSheetMinimumHeight, $_bottomSheetMaximumHeight]",
+      );
 
     final boundedIntrinsicHeight = bottomSheetHeight.clamp(
       _bottomSheetMinimumHeight,
       _bottomSheetMaximumHeight,
     );
     messagePageLayoutLog.info(
-      ' - Bottom sheet intrinsic bounded height: $boundedIntrinsicHeight',
+      " - Bottom sheet intrinsic bounded height: $boundedIntrinsicHeight",
     );
     return boundedIntrinsicHeight;
   }
@@ -1258,22 +1261,22 @@ class RenderMessagePageScaffold extends RenderBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    messagePagePaintLog.info('---------- PAINT ------------');
+    messagePagePaintLog.info("---------- PAINT ------------");
     if (_content != null) {
-      messagePagePaintLog.info('Painting content');
+      messagePagePaintLog.info("Painting content");
       context.paintChild(_content!, offset);
     }
 
     if (_bottomSheet != null) {
       messagePagePaintLog.info(
-        'Painting message editor - y-offset: ${size.height - _bottomSheet!.size.height}',
+        "Painting message editor - y-offset: ${size.height - _bottomSheet!.size.height}",
       );
       context.paintChild(
         _bottomSheet!,
         offset + (_bottomSheet!.parentData! as BoxParentData).offset,
       );
     }
-    messagePagePaintLog.info('---------- END PAINT ------------');
+    messagePagePaintLog.info("---------- END PAINT ------------");
   }
 
   @override
@@ -1284,8 +1287,8 @@ class RenderMessagePageScaffold extends RenderBox {
 
 bool _isChatScaffoldSlot(Object slot) => slot == _contentSlot || slot == _bottomSheetSlot;
 
-const _contentSlot = 'content';
-const _bottomSheetSlot = 'bottom_sheet';
+const _contentSlot = "content";
+const _bottomSheetSlot = "bottom_sheet";
 
 /// Widget that switches its child constraints between a [previewHeight],
 /// intrinsic height, and filled height.
@@ -1325,11 +1328,10 @@ class BottomSheetEditorHeight extends SingleChildRenderObjectWidget {
 class RenderMessageEditorHeight extends RenderBox
     with RenderObjectWithChildMixin<RenderBox>, RenderProxyBoxMixin<RenderBox> {
   RenderMessageEditorHeight({
-    required double previewHeight,
-  }) : _previewHeight = previewHeight;
+    required this._previewHeight,
+  });
 
   double _previewHeight;
-  // ignore: avoid_setters_without_getters
   set previewHeight(double newValue) {
     if (newValue == _previewHeight) {
       return;
@@ -1372,11 +1374,12 @@ class RenderMessageEditorHeight extends RenderBox
 
   @override
   Size computeDryLayout(BoxConstraints constraints) {
-    messageEditorHeightLog.info('MessageEditorHeight - computeDryLayout()');
-    messageEditorHeightLog.info(' - Constraints: $constraints');
+    messageEditorHeightLog
+      ..info("MessageEditorHeight - computeDryLayout()")
+      ..info(" - Constraints: $constraints");
 
     final ancestorChatScaffold = _findAncestorMessagePageScaffold();
-    messageEditorHeightLog.info(' - Ancestor chat scaffold: $ancestorChatScaffold');
+    messageEditorHeightLog.info(" - Ancestor chat scaffold: $ancestorChatScaffold");
 
     final heightMode = ancestorChatScaffold?.bottomSheetMode;
     if (heightMode == null) {
@@ -1387,13 +1390,13 @@ class RenderMessageEditorHeight extends RenderBox
     }
 
     messageEditorHeightLog.info(
-      ' - Bottom sheet mode from chat scaffold: $heightMode',
+      " - Bottom sheet mode from chat scaffold: $heightMode",
     );
 
     switch (heightMode) {
       case BottomSheetMode.preview:
         // Preview mode imposes a specific height on the bottom sheet.
-        messageEditorHeightLog.info(' - Desired bottom sheet preview height: $_previewHeight');
+        messageEditorHeightLog.info(" - Desired bottom sheet preview height: $_previewHeight");
 
         // We want to be a specific height. Get as close as we can.
         final constrainedHeight = constraints.constrainDimensions(
@@ -1401,7 +1404,7 @@ class RenderMessageEditorHeight extends RenderBox
           _previewHeight,
         );
 
-        messageEditorHeightLog.info(' - Constrained bottom sheet preview height: $constrainedHeight');
+        messageEditorHeightLog.info(" - Constrained bottom sheet preview height: $constrainedHeight");
         return constrainedHeight;
       case BottomSheetMode.dragging:
       case BottomSheetMode.settling:
@@ -1417,30 +1420,31 @@ class RenderMessageEditorHeight extends RenderBox
 
   @override
   void performLayout() {
-    messageEditorHeightLog.info('MessageEditorHeight - performLayout()');
-    messageEditorHeightLog.info(' - Constraints: $constraints');
+    messageEditorHeightLog
+      ..info("MessageEditorHeight - performLayout()")
+      ..info(" - Constraints: $constraints");
 
     final ancestorChatScaffold = _findAncestorMessagePageScaffold();
-    messageEditorHeightLog.info(' - Ancestor chat scaffold: $ancestorChatScaffold');
+    messageEditorHeightLog.info(" - Ancestor chat scaffold: $ancestorChatScaffold");
 
     final heightMode = ancestorChatScaffold?.bottomSheetMode;
     if (heightMode == null) {
       messageEditorHeightLog.info(
         " - Couldn't find an ancestor chat scaffold. Deferring to natural layout.",
       );
-      size = _doIntrinsicLayout(constraints, doDryLayout: true);
-      messageEditorHeightLog.info(' - Our reported size: $size');
+      size = _doIntrinsicLayout(constraints, doDryLayout: false);
+      messageEditorHeightLog.info(" - Our reported size: $size");
       return;
     }
 
     messageEditorHeightLog.info(
-      ' - Bottom sheet mode from chat scaffold: $heightMode',
+      " - Bottom sheet mode from chat scaffold: $heightMode",
     );
 
     switch (heightMode) {
       case BottomSheetMode.preview:
         // Preview mode imposes a specific height on the bottom sheet.
-        messageEditorHeightLog.info(' - Forcing bottom sheet to preview height: $_previewHeight');
+        messageEditorHeightLog.info(" - Forcing bottom sheet to preview height: $_previewHeight");
 
         // We want to be a specific height. Get as close as we can.
         size = constraints.constrainDimensions(
@@ -1448,7 +1452,7 @@ class RenderMessageEditorHeight extends RenderBox
           _previewHeight,
         );
         messageEditorHeightLog.info(
-          ' - Constraints constrained to preview height: $_previewHeight',
+          " - Constraints constrained to preview height: $_previewHeight",
         );
         child?.layout(
           constraints.copyWith(
@@ -1460,7 +1464,7 @@ class RenderMessageEditorHeight extends RenderBox
         );
 
         messageEditorHeightLog.info(
-          ' - Child preview height: ${child?.size.height}',
+          " - Child preview height: ${child?.size.height}",
         );
         return;
       case BottomSheetMode.dragging:
@@ -1468,16 +1472,16 @@ class RenderMessageEditorHeight extends RenderBox
       case BottomSheetMode.expanded:
         // Whether dragging, animating, or fully expanded, these conditions
         // want to stipulate exactly how tall the bottom sheet should be.
-        messageEditorHeightLog.info(' - Mode $heightMode - Filling available height');
+        messageEditorHeightLog.info(" - Mode $heightMode - Filling available height");
         if (!constraints.hasBoundedHeight) {
-          messageEditorHeightLog.info('   - No bounded height was provided. Deferring to child');
+          messageEditorHeightLog.info("   - No bounded height was provided. Deferring to child");
           size = _doIntrinsicLayout(constraints);
-          messageEditorHeightLog.info(' - Our reported size: $size');
+          messageEditorHeightLog.info(" - Our reported size: $size");
           return;
         }
 
         messageEditorHeightLog.info(
-          ' - Using our given bounded height: ${constraints.maxHeight}',
+          " - Using our given bounded height: ${constraints.maxHeight}",
         );
         // The available height is bounded. Fill it.
         size = constraints.biggest;
@@ -1490,12 +1494,12 @@ class RenderMessageEditorHeight extends RenderBox
           parentUsesSize: true,
         );
         messageEditorHeightLog.info(
-          ' - Child filled height: ${child?.size.height}',
+          " - Child filled height: ${child?.size.height}",
         );
         return;
       case BottomSheetMode.intrinsic:
         size = _doIntrinsicLayout(constraints);
-        messageEditorHeightLog.info(' - Our reported size: $size');
+        messageEditorHeightLog.info(" - Our reported size: $size");
         return;
     }
   }
@@ -1504,14 +1508,14 @@ class RenderMessageEditorHeight extends RenderBox
     BoxConstraints constraints, {
     bool doDryLayout = false,
   }) {
-    messageEditorHeightLog.info(' - Measuring child intrinsic height. Constraints: $constraints');
+    messageEditorHeightLog.info(" - Measuring child intrinsic height. Constraints: $constraints");
 
     final child = this.child;
     if (child == null) {
       return constraints.constrain(Size(constraints.constrainWidth(), 0));
     }
 
-    var childConstraints = constraints.copyWith(
+    final childConstraints = constraints.copyWith(
       minWidth: constraints.maxWidth,
       minHeight: 0,
       maxHeight: constraints.maxHeight,
@@ -1525,7 +1529,7 @@ class RenderMessageEditorHeight extends RenderBox
       intrinsicSize = child.size;
     }
 
-    messageEditorHeightLog.info(' - Child intrinsic height: ${intrinsicSize.height}');
+    messageEditorHeightLog.info(" - Child intrinsic height: ${intrinsicSize.height}");
     return constraints.constrain(intrinsicSize);
   }
 
@@ -1538,3 +1542,401 @@ class RenderMessageEditorHeight extends RenderBox
     return ancestor as RenderMessagePageScaffold?;
   }
 }
+
+// flutter: (TO SENTRY) INFO: 15:09:24.810: Initializing SuperKeyboard
+// flutter: (TO SENTRY) FINE: 15:09:24.811: SuperKeyboard - Initializing for iOS
+// flutter: Element - insertRenderObjectChild - RenderFlex#d1e5f NEEDS-LAYOUT NEEDS-PAINT DETACHED, slot: content
+// flutter: Element - insertRenderObjectChild - RenderPadding#5d019 NEEDS-LAYOUT NEEDS-PAINT DETACHED, slot: bottom_sheet
+// flutter: Building floating chat editor sheet
+// flutter: Initializing logger: editorHeight
+// flutter: Building editor sheet with focus node: 588276015
+// flutter: Focus node given to SuperChatEditor: 588276015
+// flutter: Initializing new chat editor...
+// flutter: chat_editor.dart - building with _scrollController: 839385284
+// flutter: Is SuperEditorFocusOnTap waiting for a tap? true
+// flutter: IME interactor - didChangeDependencies
+// flutter: SoftwareKeyboardOpener - initState()
+// flutter: Element - mount() - adding listener to page controller
+// flutter: (24.960) chat.messagePage.editorHeight > INFO: MessageEditorHeight - computeDryLayout()
+// flutter: (24.960) chat.messagePage.editorHeight > INFO:  - Constraints: BoxConstraints(w=281.0, 0.0<=h<=712.0)
+// flutter: (24.960) chat.messagePage.editorHeight > INFO:  - Ancestor chat scaffold: null
+// flutter: (24.960) chat.messagePage.editorHeight > INFO:  - Couldn't find an ancestor chat scaffold. Deferring to natural layout.
+// flutter: (24.961) chat.messagePage.editorHeight > INFO:  - Measuring child intrinsic height. Constraints: BoxConstraints(w=281.0, 0.0<=h<=712.0)
+// flutter: (24.962) chat.messagePage.editorHeight > INFO:  - Child intrinsic height: 35.0
+// flutter: (24.962) chat.messagePage.editorHeight > INFO: MessageEditorHeight - computeDryLayout()
+// flutter: (24.962) chat.messagePage.editorHeight > INFO:  - Constraints: BoxConstraints(w=281.0, 0.0<=h<=Infinity)
+// flutter: (24.963) chat.messagePage.editorHeight > INFO:  - Ancestor chat scaffold: null
+// flutter: (24.963) chat.messagePage.editorHeight > INFO:  - Couldn't find an ancestor chat scaffold. Deferring to natural layout.
+// flutter: (24.963) chat.messagePage.editorHeight > INFO:  - Measuring child intrinsic height. Constraints: BoxConstraints(w=281.0, 0.0<=h<=Infinity)
+// flutter: (24.963) chat.messagePage.editorHeight > INFO:  - Child intrinsic height: 35.0
+// flutter: (24.964) chat.messagePage.editorHeight > INFO: MessageEditorHeight - performLayout()
+// flutter: (24.965) chat.messagePage.editorHeight > INFO:  - Constraints: BoxConstraints(w=281.0, 0.0<=h<=614.0)
+// flutter: (24.965) chat.messagePage.editorHeight > INFO:  - Ancestor chat scaffold: null
+// flutter: (24.965) chat.messagePage.editorHeight > INFO:  - Couldn't find an ancestor chat scaffold. Deferring to natural layout.
+// flutter: (24.965) chat.messagePage.editorHeight > INFO:  - Measuring child intrinsic height. Constraints: BoxConstraints(w=281.0, 0.0<=h<=614.0)
+// flutter: (24.965) chat.messagePage.editorHeight > INFO:  - Child intrinsic height: 35.0
+// flutter: (24.965) chat.messagePage.editorHeight > INFO:  - Our reported size: Size(281.0, 35.0)
+// flutter: SuperEditorImeInteractorState (1045352240) (isImeConnected - 625989379) - init state callback
+// [sentry.flutterError] [error] Exception caught by scheduler library
+//                       'package:flutter/src/rendering/object.dart': Failed assertion: line 5696 pos 14: '!childSemantics.renderObject._needsLayout': is...
+//                       #0      _AssertionError._doThrowNew (dart:core-patch/errors_patch.dart:67:4)
+//                       #1      _AssertionError._throwNew (dart:core-patch/errors_patch.dart:49:5)
+//                       #2      _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5696:14)
+//                       #3      _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #4      _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #5      _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #6      _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #7      _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #8      _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #9      _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #10     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #11     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #12     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #13     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #14     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #15     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #16     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #17     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #18     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #19     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #20     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #21     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #22     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #23     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #24     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #25     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #26     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #27     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #28     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #29     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #30     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #31     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #32     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #33     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #34     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #35     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #36     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #37     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #38     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #39     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #40     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #41     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #42     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #43     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #44     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #45     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #46     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #47     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #48     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #49     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #50     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #51     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #52     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #53     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #54     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #55     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #56     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #57     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #58     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #59     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #60     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #61     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #62     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #63     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #64     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #65     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #66     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #67     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #68     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #69     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #70     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #71     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #72     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #73     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #74     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #75     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #76     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #77     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #78     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #79     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #80     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #81     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #82     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #83     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #84     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #85     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #86     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #87     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #88     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #89     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #90     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #91     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #92     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #93     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #94     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #95     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #96     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #97     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #98     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #99     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #100    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #101    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #102    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #103    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #104    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #105    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #106    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #107    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #108    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #109    _RenderObje
+//
+//
+//
+//                       #189    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #190    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+//                       #191    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+//                       #192    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+//                       #193    PipelineOwner.flushSemantics (package:flutter/src/rendering/object.dart:1470:25)
+//                       #194    PipelineOwner.flushSemantics (package:flutter/src/rendering/object.dart:1514:15)
+//                       #195    RendererBinding.drawFrame (package:flutter/src/rendering/binding.dart:636:25)
+//                       #196    WidgetsBinding.drawFrame (package:flutter/src/widgets/binding.dart:1264:13)
+//                       #197    RendererBinding._handlePersistentFrameCallback (package:flutter/src/rendering/binding.dart:495:5)
+//                       #198    SchedulerBinding._invokeFrameCallback (package:flutter/src/scheduler/binding.dart:1434:15)
+//                       #199    SchedulerBinding.handleDrawFrame (package:flutter/src/scheduler/binding.dart:1347:9)
+//                       #200    SchedulerBinding._handleDrawFrame (package:flutter/src/scheduler/binding.dart:1200:5)
+//                       #201    _rootRun (dart:async/zone.dart:1525:13)
+//                       #202    _CustomZone.run (dart:async/zone.dart:1422:19)
+//                       #203    _CustomZone.runGuarded (dart:async/zone.dart:1321:7)
+//                       #204    _invoke (dart:ui/hooks.dart:358:10)
+//                       #205    PlatformDispatcher._drawFrame (dart:ui/platform_dispatcher.dart:444:5)
+//                       #206    _drawFrame (dart:ui/hooks.dart:328:31)
+// flutter: E| 'package:flutter/src/rendering/object.dart': Failed assertion: line 5696 pos 14: '!childSemantics.renderObject._needsLayout': is not true.
+// flutter: 'package:flutter/src/rendering/object.dart': Failed assertion: line 5696 pos 14: '!childSemantics.renderObject._needsLayout': is not true.
+//
+//
+//
+// flutter: Element - update() - removing listener from previous widget controller
+// flutter: Building floating chat editor sheet
+// flutter: build()'ing editor sheet - is connected to IME: false
+// flutter: Building editor sheet with focus node: 588276015
+// flutter: Focus node given to SuperChatEditor: 588276015
+// flutter: chat_editor.dart - building with _scrollController: 839385284
+// flutter: Is SuperEditorFocusOnTap waiting for a tap? true
+// flutter: IME interactor - didUpdateWidget
+// flutter: Element - update() - adding listener to new widget controller
+// flutter: 15:09:25.196 🟣 [HOSTCONNECT] _addToPushClearSet 88070014694822
+//
+// ======== Exception caught by scheduler library =====================================================
+// The following assertion was thrown during a scheduler callback:
+// 'package:flutter/src/rendering/object.dart': Failed assertion: line 5696 pos 14: '!childSemantics.renderObject._needsLayout': is not true.
+//
+//
+// Either the assertion indicates an error in the framework itself, or we should provide substantially more information in this error message to help you determine and fix the underlying cause.
+// In either case, please report this assertion by filing a bug on GitHub:
+//   https://github.com/flutter/flutter/issues/new?template=02_bug.yml
+//
+// When the exception was thrown, this was the stack:
+// #2      _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5696:14)
+// #3      _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #4      _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #5      _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #6      _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #7      _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #8      _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #9      _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #10     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #11     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #12     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #13     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #14     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #15     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #16     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #17     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #18     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #19     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #20     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #21     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #22     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #23     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #24     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #25     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #26     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #27     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #28     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #29     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #30     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #31     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #32     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #33     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #34     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #35     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #36     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #37     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #38     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #39     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #40     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #41     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #42     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #43     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #44     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #45     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #46     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #47     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #48     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #49     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #50     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #51     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #52     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #53     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #54     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #55     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #56     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #57     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #58     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #59     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #60     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #61     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #62     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #63     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #64     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #65     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #66     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #67     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #68     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #69     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #70     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #71     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #72     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #73     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #74     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #75     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #76     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #77     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #78     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #79     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #80     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #81     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #82     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #83     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #84     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #85     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #86     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #87     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #88     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #89     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #90     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #91     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #92     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #93     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #94     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #95     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #96     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #97     _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #98     _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #99     _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #100    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #101    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #102    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #103    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #104    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #105    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #106    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #107    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #108    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #109    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #110    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #111    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #112    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #113    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #114    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #115    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #116    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #117    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #118    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #119    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #120    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #121    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #122    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #123    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #124    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #125    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #126    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #127    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #128    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #129    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #130    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #131    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #132    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #133    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #134    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #135    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #136    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #137    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #138    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #139    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #140    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #141    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #142    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #143    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #144    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #145    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #146    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #147    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #148    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #149    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #150    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #151    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #152    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #153    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #154    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #155    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #156    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #157    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #158    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #159    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #160    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #161    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #162    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #163    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #164    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #165    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #166    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #167    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #168    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #169    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #170    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #171    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #172    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #173    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #174    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #175    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #176    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #177    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #178    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #179    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #180    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #181    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #182    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #183    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #184    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #185    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #186    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #187    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #188    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #189    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #190    _RenderObjectSemantics._didUpdateParentData (package:flutter/src/rendering/object.dart:5774:5)
+// #191    _RenderObjectSemantics._collectChildMergeUpAndSiblingGroup (package:flutter/src/rendering/object.dart:5697:22)
+// #192    _RenderObjectSemantics.updateChildren (package:flutter/src/rendering/object.dart:5573:50)
+// #193    PipelineOwner.flushSemantics (package:flutter/src/rendering/object.dart:1470:25)
+// #194    PipelineOwner.flushSemantics (package:flutter/src/rendering/object.dart:1514:15)
+// #195    RendererBinding.drawFrame (package:flutter/src/rendering/binding.dart:636:25)
+// #196    WidgetsBinding.drawFrame (package:flutter/src/widgets/binding.dart:1264:13)
+// #197    RendererBinding._handlePersistentFrameCallback (package:flutter/src/rendering/binding.dart:495:5)
+// #198    SchedulerBinding._invokeFrameCallback (package:flutter/src/scheduler/binding.dart:1434:15)
+// #199    SchedulerBinding.handleDrawFrame (package:flutter/src/scheduler/binding.dart:1347:9)
+// #200    SchedulerBinding._handleDrawFrame (package:flutter/src/scheduler/binding.dart:1200:5)
+// #204    _invoke (dart:ui/hooks.dart:358:10)
+// #205    PlatformDispatcher._drawFrame (dart:ui/platform_dispatcher.dart:444:5)
+// #206    _drawFrame (dart:ui/hooks.dart:328:31)
+// (elided 5 frames from class _AssertionError and dart:async)
+// ====================================================================================================

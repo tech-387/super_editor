@@ -1,17 +1,14 @@
-import 'dart:ui' as ui;
+import "dart:ui" as ui;
 
-import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
-
-import '../../../test/super_editor/supereditor_test_tools.dart';
-import '../../../test/test_flutter_extensions.dart';
-import '../../test_tools_goldens.dart';
+import "package:flutter/gestures.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
+import "package:super_editor/super_test.dart";
 
 void main() {
-  group('SuperEditor', () {
+  group("SuperEditor", () {
     group("mobile drag handles", () {
       testGoldensOnAndroid("with caret change colors", (tester) async {
         final testContext = await tester //
@@ -90,10 +87,10 @@ void main() {
       });
     });
 
-    group('mobile selection', () {
-      group('Android', () {
+    group("mobile selection", () {
+      group("Android", () {
         _testParagraphSelection(
-          'single tap text',
+          "single tap text",
           DocumentGestureMode.android,
           "mobile-selection_android_single-tap-text",
           (tester, docKey, _) async {
@@ -106,7 +103,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'drag collapsed handle upstream',
+          "drag collapsed handle upstream",
           DocumentGestureMode.android,
           "mobile-selection_android_drag-collapsed-upstream",
           (tester, docKey, dragLine) async {
@@ -148,7 +145,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'drag collapsed handle downstream',
+          "drag collapsed handle downstream",
           DocumentGestureMode.android,
           "mobile-selection_android_drag-collapsed-downstream",
           (tester, docKey, dragLine) async {
@@ -180,7 +177,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'double tap text',
+          "double tap text",
           DocumentGestureMode.android,
           "mobile-selection_android_double-tap-text",
           (tester, docKey, rootWidget) async {
@@ -208,7 +205,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'triple tap text',
+          "triple tap text",
           DocumentGestureMode.android,
           "mobile-selection_android_trip-tap-text",
           (tester, docKey, _) async {
@@ -236,7 +233,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'drag base handle upstream',
+          "drag base handle upstream",
           DocumentGestureMode.android,
           "mobile-selection_android_drag-base-upstream",
           (tester, docKey, dragLine) async {
@@ -271,7 +268,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'drag extent handle upstream',
+          "drag extent handle upstream",
           DocumentGestureMode.android,
           "mobile-selection_android_drag-extent-upstream",
           (tester, docKey, dragLine) async {
@@ -306,7 +303,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'drag extent handle downstream',
+          "drag extent handle downstream",
           DocumentGestureMode.android,
           "mobile-selection_android_drag-extent-downstream",
           (tester, docKey, dragLine) async {
@@ -345,9 +342,9 @@ void main() {
         );
       });
 
-      group('iOS', () {
+      group("iOS", () {
         _testParagraphSelection(
-          'single tap text',
+          "single tap text",
           DocumentGestureMode.iOS,
           "mobile-selection_ios_single-tap-text",
           (tester, docKey, _) async {
@@ -371,7 +368,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'drag collapsed handle upstream',
+          "drag collapsed handle upstream",
           DocumentGestureMode.iOS,
           "mobile-selection_ios_drag-collapsed-upstream",
           (tester, docKey, dragLine) async {
@@ -405,7 +402,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'drag collapsed handle downstream',
+          "drag collapsed handle downstream",
           DocumentGestureMode.iOS,
           "mobile-selection_ios_drag-collapsed-downstream",
           (tester, docKey, dragLine) async {
@@ -439,7 +436,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'double tap text',
+          "double tap text",
           DocumentGestureMode.iOS,
           "mobile-selection_ios_double-tap-text",
           (tester, docKey, rootWidget) async {
@@ -467,7 +464,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'triple tap text',
+          "triple tap text",
           DocumentGestureMode.iOS,
           "mobile-selection_ios_trip-tap-text",
           (tester, docKey, _) async {
@@ -495,7 +492,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'drag base handle upstream',
+          "drag base handle upstream",
           DocumentGestureMode.iOS,
           "mobile-selection_ios_drag-base-upstream",
           maxPixelMismatchCount: 1,
@@ -531,7 +528,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'drag extent handle upstream',
+          "drag extent handle upstream",
           DocumentGestureMode.iOS,
           "mobile-selection_ios_drag-extent-upstream",
           (tester, docKey, dragLine) async {
@@ -566,7 +563,7 @@ void main() {
         );
 
         _testParagraphSelection(
-          'drag extent handle downstream',
+          "drag extent handle downstream",
           DocumentGestureMode.iOS,
           "mobile-selection_ios_drag-extent-downstream",
           (tester, docKey, dragLine) async {
@@ -719,10 +716,10 @@ Widget _buildScaffold({
   );
 }
 
-TextStyle _textStyleBuilder(attributions) {
+TextStyle _textStyleBuilder(Set<Attribution> attributions) {
   return const TextStyle(
     color: Colors.black,
-    fontFamily: 'Roboto',
+    fontFamily: "Roboto",
     fontSize: 16,
     height: 1.4,
   );
@@ -743,10 +740,9 @@ MutableDocument _createSingleParagraphDoc() {
 
 class _DragLinePaint extends StatelessWidget {
   const _DragLinePaint({
-    Key? key,
     required this.line,
     required this.child,
-  }) : super(key: key);
+  });
 
   final ValueNotifier<_Line?> line;
   final Widget child;
@@ -768,9 +764,8 @@ class _DragLinePaint extends StatelessWidget {
 
 class _DragLinePainter extends CustomPainter {
   _DragLinePainter({
-    required _Line line,
-  })  : _line = line,
-        _paint = Paint();
+    required this._line,
+  })  : _paint = Paint();
 
   final _Line _line;
   final Paint _paint;
@@ -800,8 +795,9 @@ class _DragLinePainter extends CustomPainter {
   }
 }
 
+@immutable
 class _Line {
-  _Line(this.from, this.to);
+  const _Line(this.from, this.to);
 
   final Offset from;
   final Offset to;

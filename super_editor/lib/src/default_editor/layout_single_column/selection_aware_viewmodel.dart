@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:super_editor/src/core/document.dart' show NodeSelection;
-import 'package:super_editor/src/core/styles.dart';
-import 'package:super_editor/src/default_editor/layout_single_column/layout_single_column.dart';
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/core/styles.dart";
+import "package:super_editor/src/default_editor/layout_single_column/layout_single_column.dart";
 
 /// Allows a [SingleColumnLayoutComponentViewModel] to be aware of the selection within its node.
 ///

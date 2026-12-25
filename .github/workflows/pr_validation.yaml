@@ -20,8 +20,6 @@ jobs:
       # Download all the packages that the app uses
       - run: flutter pub get
 
-      # TODO: run static analysis here when we get to zero analysis warnings
-
       # Run all tests
       - run: flutter test
 
@@ -43,8 +41,6 @@ jobs:
       # Download all the packages that the app uses
       - run: flutter pub get
 
-      # TODO: run static analysis here when we get to zero analysis warnings
-
       # Run all tests
       - run: flutter test
 
@@ -65,8 +61,6 @@ jobs:
 
       # Download all the packages that the app uses
       - run: flutter pub get
-
-      # TODO: run static analysis here when we get to zero analysis warnings
 
       # Run all tests
       - run: flutter test
@@ -99,50 +93,6 @@ jobs:
         with:
           name: golden-failures
           path: "**/failures/**/*.png"
-
-  test_super_editor_markdown:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./super_editor_markdown
-    steps:
-      # Checkout the PR branch
-      - uses: actions/checkout@v3
-
-      # Setup Flutter environment
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: "master"
-
-      # Download all the packages that the app uses
-      - run: flutter pub get
-
-      # TODO: Enforce static analysis
-
-      # Run all tests
-      - run: flutter test
-
-  test_super_editor_quill:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./super_editor_quill
-    steps:
-      # Checkout the PR branch
-      - uses: actions/checkout@v3
-
-      # Setup Flutter environment
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: "master"
-
-      # Download all the packages that the app uses
-      - run: flutter pub get
-
-      # TODO: Enforce static analysis
-
-      # Run all tests
-      - run: flutter test
 
   test_super_editor_spellcheck:
     runs-on: ubuntu-latest
@@ -193,6 +143,80 @@ jobs:
           name: golden-failures
           path: "**/failures/**/*.png"
 
+  analyze_super_editor:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./super_editor
+    steps:
+      # Checkout the PR branch
+      - uses: actions/checkout@v3
+
+      # Setup Flutter environment
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: "master"
+
+      # Download all the packages that the app uses. `flutter pub get` only fetches
+      # example/, so fetch the other example apps explicitly.
+      - run: flutter pub get
+      - run: flutter pub get --directory example_chat
+      - run: flutter pub get --directory example_perf
+
+      # Enforce static analysis, one directory at a time. Analyzer plugins, e.g.,
+      # leancode_lint, silently drop their diagnostics when one run spans more than
+      # one directory, or nested packages, like example/. Don't combine these.
+      - run: flutter analyze lib
+      - run: flutter analyze test
+      - run: flutter analyze test_goldens
+      - run: flutter analyze example
+      - run: flutter analyze example_chat
+      - run: flutter analyze example_perf
+
+  analyze_super_editor_clipboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./super_editor_clipboard
+    steps:
+      # Checkout the PR branch
+      - uses: actions/checkout@v3
+
+      # Setup Flutter environment
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: "master"
+
+      # Download all the packages that the app uses
+      - run: flutter pub get
+
+      # Enforce static analysis, one directory at a time. Analyzer plugins, e.g.,
+      # leancode_lint, silently drop their diagnostics when one run spans more than
+      # one directory, or nested packages, like example/. Don't combine these.
+      - run: flutter analyze lib
+      - run: flutter analyze test
+      - run: flutter analyze example
+
+  test_super_editor_clipboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./super_editor_clipboard
+    steps:
+      # Checkout the PR branch
+      - uses: actions/checkout@v3
+
+      # Setup Flutter environment
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: "master"
+
+      # Download all the packages that the app uses
+      - run: flutter pub get
+
+      # Run all tests
+      - run: flutter test
+
   analyze_super_keyboard:
     runs-on: ubuntu-latest
     defaults:
@@ -210,8 +234,13 @@ jobs:
       # Download all the packages that the app uses
       - run: flutter pub get
 
-      # Enforce static analysis
-      - run: flutter analyze
+      # Enforce static analysis, one directory at a time. Analyzer plugins, e.g.,
+      # leancode_lint, silently drop their diagnostics when one run spans more than
+      # one directory, or nested packages, like example/. Don't combine these.
+      - run: flutter analyze lib
+      - run: flutter analyze test
+      - run: flutter analyze test_goldens
+      - run: flutter analyze example
 
   test_super_keyboard:
     runs-on: ubuntu-latest
@@ -232,6 +261,42 @@ jobs:
 
       # Run all tests
       - run: flutter test
+
+  test_super_keyboard_android:
+    runs-on: ubuntu-latest
+    env:
+      # Create the test host app outside of the repository, so that it stays
+      # independent of the repository's own Dart packages.
+      HOST_APP_DIR: ${{ github.workspace }}/../super_keyboard_test_host
+    steps:
+      # Checkout the PR branch
+      - uses: actions/checkout@v3
+
+      # Setup Java for Gradle
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      # Setup Flutter environment
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: "master"
+
+      # The plugin's Android unit tests need a Flutter app to provide the Flutter
+      # embedding. Create a fresh app that depends on super_keyboard, so that the
+      # app's Android setup always matches what the current Flutter version expects.
+      - run: flutter create --platforms=android --project-name super_keyboard_test_host "$HOST_APP_DIR"
+      - run: flutter pub add super_keyboard --path "$GITHUB_WORKSPACE/super_keyboard"
+        working-directory: ${{ env.HOST_APP_DIR }}
+
+      # Generate the Gradle wrapper and local properties that Gradle needs.
+      - run: flutter build apk --config-only
+        working-directory: ${{ env.HOST_APP_DIR }}
+
+      # Run the plugin's Kotlin unit tests
+      - run: ./gradlew :super_keyboard:testDebugUnitTest
+        working-directory: ${{ env.HOST_APP_DIR }}/android
 
   test_goldens_super_keyboard:
     if: ${{ github.base_ref == 'main' }}
@@ -279,8 +344,13 @@ jobs:
       # Download all the packages that the app uses
       - run: flutter pub get
 
-      # Enforce static analysis
-      - run: flutter analyze
+      # Enforce static analysis, one directory at a time. Analyzer plugins, e.g.,
+      # leancode_lint, silently drop their diagnostics when one run spans more than
+      # one directory, or nested packages, like example/. Don't combine these.
+      - run: flutter analyze lib
+      - run: flutter analyze test
+      - run: flutter analyze test_goldens
+      - run: flutter analyze example
 
   test_super_text_layout:
     runs-on: ubuntu-latest

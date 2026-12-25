@@ -1,11 +1,11 @@
-import 'dart:math';
+import "dart:math";
 
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:follow_the_leader/follow_the_leader.dart';
-import 'package:overlord/follow_the_leader.dart';
-import 'package:overlord/overlord.dart';
-import 'package:super_editor/super_editor.dart';
+import "package:flutter/services.dart";
+import "package:follow_the_leader/follow_the_leader.dart";
+import "package:material_ui/material_ui.dart";
+import "package:overlord/follow_the_leader.dart";
+import "package:overlord/overlord.dart";
+import "package:super_editor/super_editor.dart";
 
 /// A popover that displays a list, and responds to key presses to navigate
 /// and select an item from the list.
@@ -53,7 +53,7 @@ class _PopoverListState extends State<PopoverList> {
 
   final _listKey = GlobalKey<ScrollableState>();
   late final ScrollController _scrollController;
-  int _selectedValueIndex = 0;
+  var _selectedValueIndex = 0;
 
   @override
   void initState() {
@@ -160,7 +160,7 @@ class _PopoverListState extends State<PopoverList> {
 
   Widget _buildContent() {
     if (widget.isLoading) {
-      return Center(
+      return const Center(
         child: SizedBox.square(
           dimension: 18,
           child: CircularProgressIndicator(),
@@ -189,7 +189,7 @@ class _PopoverListState extends State<PopoverList> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.account_circle,
                       color: Colors.white,
                       size: 14,
@@ -197,7 +197,7 @@ class _PopoverListState extends State<PopoverList> {
                     const SizedBox(width: 8),
                     Text(
                       widget.listItems[i].label,
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: Colors.white,
                       ),
                     ),

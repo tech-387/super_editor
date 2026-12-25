@@ -1,20 +1,21 @@
-import 'dart:convert';
+import "dart:convert";
 
-import 'package:attributed_text/attributed_text.dart';
-import 'package:collection/collection.dart';
-import 'package:markdown/markdown.dart' as md;
-import 'package:super_editor/src/core/document.dart';
-import 'package:super_editor/src/core/editor.dart';
-import 'package:super_editor/src/default_editor/attributions.dart';
-import 'package:super_editor/src/default_editor/horizontal_rule.dart';
-import 'package:super_editor/src/default_editor/image.dart';
-import 'package:super_editor/src/default_editor/list_items.dart';
-import 'package:super_editor/src/default_editor/paragraph.dart';
-import 'package:super_editor/src/default_editor/tasks.dart';
-import 'package:super_editor/src/infrastructure/serialization/markdown/image_syntax.dart';
-import 'package:super_editor/src/infrastructure/serialization/markdown/markdown_inline_parser.dart';
-import 'package:super_editor/src/infrastructure/serialization/markdown/super_editor_syntax.dart';
-import 'package:super_editor/src/infrastructure/serialization/markdown/table.dart';
+import "package:attributed_text/attributed_text.dart";
+import "package:collection/collection.dart";
+import "package:flutter/foundation.dart";
+import "package:markdown/markdown.dart" as md;
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/editor.dart";
+import "package:super_editor/src/default_editor/attributions.dart";
+import "package:super_editor/src/default_editor/horizontal_rule.dart";
+import "package:super_editor/src/default_editor/image.dart";
+import "package:super_editor/src/default_editor/list_items.dart";
+import "package:super_editor/src/default_editor/paragraph.dart";
+import "package:super_editor/src/default_editor/tasks.dart";
+import "package:super_editor/src/infrastructure/serialization/markdown/image_syntax.dart";
+import "package:super_editor/src/infrastructure/serialization/markdown/markdown_inline_parser.dart";
+import "package:super_editor/src/infrastructure/serialization/markdown/super_editor_syntax.dart";
+import "package:super_editor/src/infrastructure/serialization/markdown/table.dart";
 
 /// Parses the given [markdown] and deserializes it into a [MutableDocument].
 ///
@@ -108,7 +109,9 @@ MutableDocument deserializeMarkdownToDocument(
   final hangingEmptyLines = markdownLines.reversed.takeWhile((line) => _blankLinePattern.hasMatch(line.content));
   if (hangingEmptyLines.isNotEmpty && documentNodes.lastOrNull is ListItemNode) {
     for (var i = 0; i < hangingEmptyLines.length ~/ 2; i++) {
-      documentNodes.add(ParagraphNode(id: Editor.createNodeId(), text: AttributedText()));
+      documentNodes.add(
+        ParagraphNode(id: Editor.createNodeId(), text: AttributedText()),
+      );
     }
   }
 
@@ -156,7 +159,7 @@ class _MarkdownToDocument implements md.NodeVisitor {
   /// We track the item count because when there are sublists, [visitElementBefore] is
   /// called for the sublist item before [visitElementAfter] is called for the
   /// main list item.
-  int _listItemVisitedCount = 0;
+  var _listItemVisitedCount = 0;
 
   /// If `true`, special HTML symbols are encoded with HTML escape codes, otherwise those
   /// symbols are left as-is.
@@ -175,7 +178,7 @@ class _MarkdownToDocument implements md.NodeVisitor {
     }
 
     if (_listItemVisitedCount > 0 &&
-        !const ['li', 'ul', 'ol'].contains(element.tag) &&
+        !const ["li", "ul", "ol"].contains(element.tag) &&
         (element.children == null || element.children!.isEmpty || element.children!.length == 1)) {
       // We are visiting the text content of a list item. Add a list item node to the document.
       _addListItem(
@@ -190,28 +193,36 @@ class _MarkdownToDocument implements md.NodeVisitor {
     //       the block type info and then visitText and visitElementAfter
     //       take the action to create the node (#153)
     switch (element.tag) {
-      case 'h1':
+      case "h1":
         _addHeader(element, level: 1);
-        break;
-      case 'h2':
+      case "h2":
         _addHeader(element, level: 2);
-        break;
-      case 'h3':
+      case "h3":
         _addHeader(element, level: 3);
-        break;
-      case 'h4':
+      case "h4":
         _addHeader(element, level: 4);
-        break;
-      case 'h5':
+      case "h5":
         _addHeader(element, level: 5);
-        break;
-      case 'h6':
+      case "h6":
         _addHeader(element, level: 6);
-        break;
-      case 'p':
-        final blockImage = _maybeParseBlockImage(element.textContent);
-        if (blockImage != null) {
-          _addImage(blockImage);
+      case "p":
+        final mixedContent = syntax == MarkdownSyntax.superEditor
+            ? _parseMixedParagraphContent(element.textContent)
+            : null;
+        if (mixedContent != null) {
+          for (final segment in mixedContent) {
+            if (segment.image != null) {
+              _addImage(segment.image!);
+            } else {
+              final attributedText = parseInlineMarkdown(
+                segment.text!,
+                inlineMarkdownSyntaxes: inlineMarkdownSyntaxes,
+                inlineHtmlSyntaxes: inlineHtmlSyntaxes,
+                encodeHtml: encodeHtml,
+              );
+              _addParagraph(attributedText, element.attributes);
+            }
+          }
         } else {
           final attributedText = parseInlineMarkdown(
             element.textContent,
@@ -222,30 +233,26 @@ class _MarkdownToDocument implements md.NodeVisitor {
           _addParagraph(attributedText, element.attributes);
         }
 
-        break;
-      case 'blockquote':
+      case "blockquote":
         _addBlockquote(element);
 
         // Skip child elements within a blockquote so that we don't
         // add another node for the paragraph that comprises the blockquote
         return false;
-      case 'code':
+      case "code":
         _addCodeBlock(element);
-        break;
-      case 'ul':
+      case "ul":
         // A list just started. Push that list type on top of the list type stack.
         _listItemTypeStack.add(ListItemType.unordered);
-        break;
-      case 'ol':
+      case "ol":
         // A list just started. Push that list type on top of the list type stack.
         _listItemTypeStack.add(ListItemType.ordered);
-        break;
-      case 'li':
+      case "li":
         if (_listItemTypeStack.isEmpty) {
-          throw Exception('Tried to parse a markdown list item but the list item type was null');
+          throw Exception("Tried to parse a markdown list item but the list item type was null");
         }
 
-        if (element.attributes['class'] == 'task-list-item') {
+        if (element.attributes["class"] == "task-list-item") {
           // We handle task deserialization using the built-in `UnorderedListWithCheckboxSyntax`. It's parsed
           // as a list item with a checkbox input element.
           _addTask(element);
@@ -271,12 +278,10 @@ class _MarkdownToDocument implements md.NodeVisitor {
           listItemType: _listItemTypeStack.last,
           indent: _listItemTypeStack.length - 1,
         );
-        break;
 
-      case 'hr':
+      case "hr":
         _addHorizontalRule();
-        break;
-      case 'table':
+      case "table":
         _addTable(element);
 
         // Skip any children because we already processed the whole table.
@@ -289,14 +294,12 @@ class _MarkdownToDocument implements md.NodeVisitor {
   @override
   void visitElementAfter(md.Element element) {
     switch (element.tag) {
-      case 'li':
+      case "li":
         _listItemVisitedCount -= 1;
-        break;
       // A list has ended. Pop the most recent list type from the stack.
-      case 'ul':
-      case 'ol':
+      case "ul":
+      case "ol":
         _listItemTypeStack.removeLast();
-        break;
     }
   }
 
@@ -310,46 +313,39 @@ class _MarkdownToDocument implements md.NodeVisitor {
     switch (level) {
       case 1:
         headerAttribution = header1Attribution;
-        break;
       case 2:
         headerAttribution = header2Attribution;
-        break;
       case 3:
         headerAttribution = header3Attribution;
-        break;
       case 4:
         headerAttribution = header4Attribution;
-        break;
       case 5:
         headerAttribution = header5Attribution;
-        break;
       case 6:
         headerAttribution = header6Attribution;
-        break;
     }
 
-    final textAlign = element.attributes['textAlign'];
     _content.add(
       ParagraphNode(
         id: Editor.createNodeId(),
         text: _parseInlineText(element.textContent),
         metadata: {
-          'blockType': headerAttribution,
-          'textAlign': textAlign,
+          "blockType": headerAttribution,
+          if (element.attributes["textAlign"] != null) //
+            "textAlign": element.attributes["textAlign"],
         },
       ),
     );
   }
 
   void _addParagraph(AttributedText attributedText, Map<String, String> attributes) {
-    final textAlign = attributes['textAlign'];
-
     _content.add(
       ParagraphNode(
         id: Editor.createNodeId(),
         text: attributedText,
         metadata: {
-          'textAlign': textAlign,
+          if (attributes["textAlign"] != null) //
+            "textAlign": attributes["textAlign"],
         },
       ),
     );
@@ -361,7 +357,7 @@ class _MarkdownToDocument implements md.NodeVisitor {
         id: Editor.createNodeId(),
         text: _parseInlineText(element.textContent),
         metadata: const {
-          'blockType': blockquoteAttribution,
+          "blockType": blockquoteAttribution,
         },
       ),
     );
@@ -383,7 +379,7 @@ class _MarkdownToDocument implements md.NodeVisitor {
           element.textContent,
         ),
         metadata: const {
-          'blockType': codeAttribution,
+          "blockType": codeAttribution,
         },
       ),
     );
@@ -394,7 +390,7 @@ class _MarkdownToDocument implements md.NodeVisitor {
       ImageNode(
         id: Editor.createNodeId(),
         imageUrl: image.url,
-        altText: image.altText ?? '',
+        altText: image.altText ?? "",
         expectedBitmapSize: image.width != null || image.height != null
             ? ExpectedSize(
                 image.width != null ? int.tryParse(image.width!) : null,
@@ -439,19 +435,24 @@ class _MarkdownToDocument implements md.NodeVisitor {
   }
 
   void _addTask(md.Element element) {
-    bool checked = false;
-    if (element.children != null && //
-        element.children!.isNotEmpty &&
-        element.children!.first is md.Element &&
-        (element.children!.first as md.Element).tag == 'input') {
-      checked = (element.children!.first as md.Element).attributes['checked'] == 'true';
-    }
+    // In a tight list, the task's checkbox and text are children of the list item.
+    // In a loose list, which has blank lines between its items, the checkbox and
+    // text are wrapped in a paragraph within the list item.
+    final listItemChildren = element.children ?? const <md.Node>[];
+    final taskContent = listItemChildren.length == 1 &&
+            listItemChildren.first is md.Element &&
+            (listItemChildren.first as md.Element).tag == "p"
+        ? (listItemChildren.first as md.Element).children ?? const <md.Node>[]
+        : listItemChildren;
+
+    final checkbox = taskContent.whereType<md.Element>().where((node) => node.tag == "input").firstOrNull;
+    final text = taskContent.where((node) => node != checkbox).map((node) => node.textContent).join();
 
     _content.add(
       TaskNode(
         id: Editor.createNodeId(),
-        text: _parseInlineText(element.textContent),
-        isComplete: checked,
+        text: _parseInlineText(text),
+        isComplete: checkbox?.attributes["checked"] == "true",
       ),
     );
   }
@@ -479,6 +480,53 @@ class _MarkdownToDocument implements md.NodeVisitor {
       markdown,
       syntax: syntax,
     );
+  }
+
+  /// Splits [markdown] (a multi-line paragraph) into an ordered list of
+  /// paragraph-text segments and block images.
+  ///
+  /// Returns `null` if the content contains no block images, in which case the
+  /// caller should treat the whole text as a single paragraph.
+  ///
+  /// When images are present, consecutive non-image lines are grouped into a
+  /// single paragraph segment. For example:
+  ///
+  /// ```markdown
+  /// A caption:
+  /// ![Image 1](url1)
+  /// B caption:
+  /// ![Image 2](url2)
+  /// ```
+  ///
+  /// produces: paragraph("A caption:"), image(url1), paragraph("B caption:"), image(url2).
+  List<_ParagraphOrImage>? _parseMixedParagraphContent(String markdown) {
+    final lines = markdown.split("\n");
+    final segments = <_ParagraphOrImage>[];
+    final textBuffer = StringBuffer();
+    var foundImage = false;
+
+    for (final line in lines) {
+      final image = _maybeParseBlockImage(line);
+      if (image != null) {
+        foundImage = true;
+        if (textBuffer.isNotEmpty) {
+          segments.add(_ParagraphOrImage.paragraph(textBuffer.toString()));
+          textBuffer.clear();
+        }
+        segments.add(_ParagraphOrImage.image(image));
+      } else {
+        if (textBuffer.isNotEmpty) {
+          textBuffer.write("\n");
+        }
+        textBuffer.write(line);
+      }
+    }
+
+    if (textBuffer.isNotEmpty) {
+      segments.add(_ParagraphOrImage.paragraph(textBuffer.toString()));
+    }
+
+    return foundImage ? segments : null;
   }
 }
 
@@ -509,7 +557,7 @@ class UnderlineSyntax extends md.DelimiterSyntax {
   /// https://github.com/dart-lang/markdown/blob/d53feae0760a4f0aae5ffdfb12d8e6acccf14b40/lib/src/inline_syntaxes/delimiter_syntax.dart#L319
   static final _tags = [md.DelimiterTag("u", 1)];
 
-  UnderlineSyntax() : super('¬', requiresDelimiterRun: true, allowIntraWord: true, tags: _tags);
+  UnderlineSyntax() : super("¬", requiresDelimiterRun: true, allowIntraWord: true, tags: _tags);
 
   @override
   Iterable<md.Node>? close(
@@ -519,7 +567,7 @@ class UnderlineSyntax extends md.DelimiterSyntax {
     required List<md.Node> Function() getChildren,
     required String tag,
   }) {
-    final element = md.Element('u', getChildren());
+    final element = md.Element("u", getChildren());
     return [element];
   }
 }
@@ -533,10 +581,10 @@ class UnderlineSyntax extends md.DelimiterSyntax {
 class SingleStrikethroughSyntax extends md.DelimiterSyntax {
   SingleStrikethroughSyntax()
       : super(
-          '~',
+          "~",
           requiresDelimiterRun: true,
           allowIntraWord: true,
-          tags: [md.DelimiterTag('del', 1)],
+          tags: [md.DelimiterTag("del", 1)],
         );
 }
 
@@ -545,7 +593,7 @@ class _ParagraphWithAlignmentSyntax extends _EmptyLinePreservingParagraphSyntax 
   /// This pattern matches the text aligment notation.
   ///
   /// Possible values are `:---`, `:---:`, `---:` and `-::-`.
-  static final _alignmentNotationPattern = RegExp(r'^:-{3}|:-{3}:|-{3}:|-::-$');
+  static final _alignmentNotationPattern = RegExp(r"^:-{3}|:-{3}:|-{3}:|-::-$");
 
   const _ParagraphWithAlignmentSyntax();
 
@@ -588,7 +636,7 @@ class _ParagraphWithAlignmentSyntax extends _EmptyLinePreservingParagraphSyntax 
     final paragraph = super.parse(parser);
 
     if (paragraph is md.Element) {
-      paragraph.attributes.addAll({'textAlign': _convertMarkdownAlignmentTokenToSuperEditorAlignment(match!.input)});
+      paragraph.attributes.addAll({"textAlign": _convertMarkdownAlignmentTokenToSuperEditorAlignment(match!.input)});
     }
 
     return paragraph;
@@ -598,18 +646,18 @@ class _ParagraphWithAlignmentSyntax extends _EmptyLinePreservingParagraphSyntax 
   /// the [ParagraphNode] alignment.
   String _convertMarkdownAlignmentTokenToSuperEditorAlignment(String alignmentToken) {
     switch (alignmentToken) {
-      case ':---':
-        return 'left';
-      case ':---:':
-        return 'center';
-      case '---:':
-        return 'right';
-      case '-::-':
-        return 'justify';
+      case ":---":
+        return "left";
+      case ":---:":
+        return "center";
+      case "---:":
+        return "right";
+      case "-::-":
+        return "justify";
       // As we already check that the input matches the notation,
       // we shouldn't reach this point.
       default:
-        return 'left';
+        return "left";
     }
   }
 }
@@ -621,7 +669,7 @@ class _EmptyLinePreservingParagraphSyntax extends md.BlockSyntax {
   const _EmptyLinePreservingParagraphSyntax();
 
   @override
-  RegExp get pattern => RegExp('');
+  RegExp get pattern => RegExp("");
 
   @override
   bool canEndBlock(md.BlockParser parser) => false;
@@ -682,7 +730,7 @@ class _EmptyLinePreservingParagraphSyntax extends md.BlockSyntax {
 
       // We found a paragraph, and the first line of that paragraph is empty. Add a
       // corresponding empty line to the parsed version of the paragraph.
-      childLines.add('');
+      childLines.add("");
 
       // Check for a hard line break, so we consume the next line if we found one.
       hasHardLineBreak = _endsWithHardLineBreak(parser.current.content);
@@ -709,8 +757,8 @@ class _EmptyLinePreservingParagraphSyntax extends md.BlockSyntax {
 
     // Remove trailing whitespace from each line of the parsed paragraph
     // and join them into a single string, separated by a line breaks.
-    final contents = md.UnparsedContent(childLines.map((e) => _removeTrailingSpaces(e)).join('\n'));
-    return _LineBreakSeparatedElement('p', [contents]);
+    final contents = md.UnparsedContent(childLines.map(_removeTrailingSpaces).join("\n"));
+    return _LineBreakSeparatedElement("p", [contents]);
   }
 
   /// Checks if the current line ends a paragraph by verifying if another
@@ -734,8 +782,8 @@ class _EmptyLinePreservingParagraphSyntax extends md.BlockSyntax {
 
   /// Removes all whitespace characters except `"\n"`.
   String _removeTrailingSpaces(String text) {
-    final pattern = RegExp(r'[\t ]+$');
-    return text.replaceAll(pattern, '');
+    final pattern = RegExp(r"[\t ]+$");
+    return text.replaceAll(pattern, "");
   }
 
   /// Returns `true` if [line] ends with a hard line break.
@@ -746,7 +794,7 @@ class _EmptyLinePreservingParagraphSyntax extends md.BlockSyntax {
   /// A hard line break causes the next line to be part of the
   /// same paragraph, except if it's the beginning of another block element.
   bool _endsWithHardLineBreak(String line) {
-    return line.endsWith('  ');
+    return line.endsWith("  ");
   }
 }
 
@@ -754,11 +802,11 @@ class _EmptyLinePreservingParagraphSyntax extends md.BlockSyntax {
 ///
 /// The default [Element] implementation ignores all line breaks.
 class _LineBreakSeparatedElement extends md.Element {
-  _LineBreakSeparatedElement(String tag, List<md.Node>? children) : super(tag, children);
+  _LineBreakSeparatedElement(super.tag, super.children);
 
   @override
   String get textContent {
-    return (children ?? []).map((md.Node? child) => child!.textContent).join('\n');
+    return (children ?? []).map((md.Node? child) => child!.textContent).join("\n");
   }
 }
 
@@ -771,13 +819,13 @@ class _HeaderWithAlignmentSyntax extends md.BlockSyntax {
   /// This pattern matches the text alignment notation.
   ///
   /// Possible values are `:---`, `:---:`, `---:` and `-::-`.
-  static final _alignmentNotationPattern = RegExp(r'^:-{3}|:-{3}:|-{3}:|-::-$');
+  static final _alignmentNotationPattern = RegExp(r"^:-{3}|:-{3}:|-{3}:|-::-$");
 
   /// Use internal HeaderSyntax.
   final _headerSyntax = const md.HeaderSyntax();
 
   @override
-  RegExp get pattern => RegExp('');
+  RegExp get pattern => RegExp("");
 
   @override
   bool canEndBlock(md.BlockParser parser) => false;
@@ -816,7 +864,7 @@ class _HeaderWithAlignmentSyntax extends md.BlockSyntax {
     final headerNode = _headerSyntax.parse(parser);
 
     if (headerNode is md.Element) {
-      headerNode.attributes.addAll({'textAlign': _convertMarkdownAlignmentTokenToSuperEditorAlignment(match!.input)});
+      headerNode.attributes.addAll({"textAlign": _convertMarkdownAlignmentTokenToSuperEditorAlignment(match!.input)});
     }
 
     return headerNode;
@@ -826,24 +874,34 @@ class _HeaderWithAlignmentSyntax extends md.BlockSyntax {
   /// the [ParagraphNode] alignment.
   String _convertMarkdownAlignmentTokenToSuperEditorAlignment(String alignmentToken) {
     switch (alignmentToken) {
-      case ':---':
-        return 'left';
-      case ':---:':
-        return 'center';
-      case '---:':
-        return 'right';
-      case '-::-':
-        return 'justify';
+      case ":---":
+        return "left";
+      case ":---:":
+        return "center";
+      case "---:":
+        return "right";
+      case "-::-":
+        return "justify";
       // As we already check that the input matches the notation,
       // we shouldn't reach this point.
       default:
-        return 'left';
+        return "left";
     }
   }
 }
 
+/// A segment of a mixed paragraph: either a run of plain text or a block image.
+class _ParagraphOrImage {
+  _ParagraphOrImage.paragraph(String this.text) : image = null;
+  _ParagraphOrImage.image(_MarkdownImage this.image) : text = null;
+
+  final String? text;
+  final _MarkdownImage? image;
+}
+
+@immutable
 class _MarkdownImage {
-  _MarkdownImage({
+  const _MarkdownImage({
     required this.url,
     this.altText,
     this.width,
@@ -932,15 +990,15 @@ class _InlineMarkdownImageVisitor implements md.NodeVisitor {
   String? get height => _height;
   String? _height;
 
-  final List<AttributedText> _textStack = [AttributedText()];
+  final _textStack = <AttributedText>[AttributedText()];
 
   @override
   bool visitElementBefore(md.Element element) {
-    if (element.tag == 'img' && element.attributes.containsKey('src')) {
-      _imageUrl = element.attributes['src']!;
-      _imageAltText = element.attributes['alt'] ?? '';
-      _width = element.attributes['width'];
-      _height = element.attributes['height'];
+    if (element.tag == "img" && element.attributes.containsKey("src")) {
+      _imageUrl = element.attributes["src"];
+      _imageAltText = element.attributes["alt"] ?? "";
+      _width = element.attributes["width"];
+      _height = element.attributes["height"];
       return true;
     }
 
@@ -960,7 +1018,7 @@ class _InlineMarkdownImageVisitor implements md.NodeVisitor {
 }
 
 /// Matches empty lines or lines containing only whitespace.
-final _blankLinePattern = RegExp(r'^(?:[ \t]*)$');
+final _blankLinePattern = RegExp(r"^(?:[ \t]*)$");
 
 const List<md.BlockSyntax> _standardNonParagraphBlockSyntaxes = [
   md.HeaderSyntax(),

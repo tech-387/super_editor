@@ -1,14 +1,13 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_robots/flutter_test_robots.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
+import "package:flutter/services.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_robots/flutter_test_robots.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
+import "package:super_editor/super_text_field_test.dart";
 
-import '../super_textfield/super_textfield_robot.dart';
-import '../test_tools.dart';
-import 'supereditor_test_tools.dart';
+import "../test_tools.dart";
 
 void main() {
   group("SuperEditor selection", () {
@@ -53,9 +52,9 @@ void main() {
               MutableDocument(
                 nodes: [
                   ParagraphNode(
-                    id: '1',
+                    id: "1",
                     text: AttributedText(
-                      'Lorem ipsum dolor',
+                      "Lorem ipsum dolor",
                       AttributedSpans(
                         attributions: [
                           const SpanMarker(
@@ -73,16 +72,133 @@ void main() {
             .pump();
 
         // Double tap to select the word "Lorem".
-        await tester.doubleTapInParagraph('1', 2);
+        await tester.doubleTapInParagraph("1", 2);
 
         // Ensure that the first word is white and the rest is green.
-        final richText = SuperEditorInspector.findRichTextInParagraph('1');
+        final richText = SuperEditorInspector.findRichTextInParagraph("1");
 
         expect(richText.getSpanForPosition(const TextPosition(offset: 0))!.style!.color, Colors.white);
         expect(richText.getSpanForPosition(const TextPosition(offset: 4))!.style!.color, Colors.white);
 
         expect(richText.getSpanForPosition(const TextPosition(offset: 5))!.style!.color, Colors.green);
         expect(richText.getSpanForPosition(const TextPosition(offset: 16))!.style!.color, Colors.green);
+      });
+
+      testWidgetsOnAllPlatforms("chooses each selected text color based on its original color", (tester) async {
+        final stylesheet = defaultStylesheet.copyWith(
+          selectedTextColorStrategy: _colorMappingSelectedTextColorStrategy,
+        );
+
+        // Pump an editor with a paragraph with the following colors:
+        // Lorem ipsum dolor
+        // gggggg-----------
+        // ------yyyyyy-----
+        // ------------ddddd (the default text color)
+        await tester //
+            .createDocument()
+            .withCustomContent(
+              MutableDocument(
+                nodes: [
+                  ParagraphNode(
+                    id: "1",
+                    text: AttributedText(
+                      "Lorem ipsum dolor",
+                      AttributedSpans(
+                        attributions: [
+                          const SpanMarker(
+                              attribution: ColorAttribution(Colors.green), offset: 0, markerType: SpanMarkerType.start),
+                          const SpanMarker(
+                              attribution: ColorAttribution(Colors.green), offset: 5, markerType: SpanMarkerType.end),
+                          const SpanMarker(
+                              attribution: ColorAttribution(Colors.yellow), offset: 6, markerType: SpanMarkerType.start),
+                          const SpanMarker(
+                              attribution: ColorAttribution(Colors.yellow), offset: 11, markerType: SpanMarkerType.end),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+            .useStylesheet(stylesheet)
+            .pump();
+
+        // Triple tap to select the whole paragraph.
+        await tester.tripleTapInParagraph("1", 2);
+
+        // Ensure that each span got the selected color for its original color.
+        final richText = SuperEditorInspector.findRichTextInParagraph("1");
+
+        expect(richText.getSpanForPosition(const TextPosition(offset: 0))!.style!.color, Colors.red);
+        expect(richText.getSpanForPosition(const TextPosition(offset: 5))!.style!.color, Colors.red);
+
+        expect(richText.getSpanForPosition(const TextPosition(offset: 6))!.style!.color, Colors.blue);
+        expect(richText.getSpanForPosition(const TextPosition(offset: 11))!.style!.color, Colors.blue);
+
+        expect(richText.getSpanForPosition(const TextPosition(offset: 12))!.style!.color, Colors.white);
+        expect(richText.getSpanForPosition(const TextPosition(offset: 16))!.style!.color, Colors.white);
+      });
+
+      testWidgetsOnAllPlatforms("only changes the color of the selected part of a colored span", (tester) async {
+        final stylesheet = defaultStylesheet.copyWith(
+          selectedTextColorStrategy: _colorMappingSelectedTextColorStrategy,
+        );
+
+        // Pump an editor with a paragraph whose first two words are green.
+        final testContext = await tester //
+            .createDocument()
+            .withCustomContent(
+              MutableDocument(
+                nodes: [
+                  ParagraphNode(
+                    id: "1",
+                    text: AttributedText(
+                      "Lorem ipsum dolor",
+                      AttributedSpans(
+                        attributions: [
+                          const SpanMarker(
+                              attribution: ColorAttribution(Colors.green), offset: 0, markerType: SpanMarkerType.start),
+                          const SpanMarker(
+                              attribution: ColorAttribution(Colors.green), offset: 10, markerType: SpanMarkerType.end),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+            .useStylesheet(stylesheet)
+            .pump();
+
+        // Select "sum dol", which starts within the green text.
+        testContext.editor.execute([
+          const ChangeSelectionRequest(
+            DocumentSelection(
+              base: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 8)),
+              extent: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 15)),
+            ),
+            SelectionChangeType.expandSelection,
+            SelectionReason.userInteraction,
+          ),
+        ]);
+        await tester.pump();
+
+        final richText = SuperEditorInspector.findRichTextInParagraph("1");
+
+        // Ensure that the unselected green text stayed green.
+        expect(richText.getSpanForPosition(const TextPosition(offset: 7))!.style!.color, Colors.green);
+
+        // Ensure that the selected green text got the selected color for green.
+        expect(richText.getSpanForPosition(const TextPosition(offset: 8))!.style!.color, Colors.red);
+        expect(richText.getSpanForPosition(const TextPosition(offset: 10))!.style!.color, Colors.red);
+
+        // Ensure that the selected text with the default color got the selected color
+        // for the default color.
+        expect(richText.getSpanForPosition(const TextPosition(offset: 11))!.style!.color, Colors.white);
+        expect(richText.getSpanForPosition(const TextPosition(offset: 14))!.style!.color, Colors.white);
+
+        // Ensure that the unselected text kept the default color.
+        expect(richText.getSpanForPosition(const TextPosition(offset: 15))!.style!.color, isNot(Colors.white));
       });
 
       testWidgetsOnAllPlatforms("does not crash when triple tapping on an empty paragraph", (tester) async {
@@ -205,7 +321,7 @@ void main() {
       // Attempt to select from the horizontal rule to the beginning of the first paragraph
       final selection = layout.getDocumentSelectionInRegion(
         tester.getBottomRight(find.byType(Divider)),
-        tester.getTopLeft(find.text('First Paragraph', findRichText: true)),
+        tester.getTopLeft(find.text("First Paragraph", findRichText: true)),
       );
 
       // Ensure we don't select the horizontal rule
@@ -231,7 +347,7 @@ void main() {
 
       // Attempt to select from the end of the second paragraph to the horizontal rule
       final selection = layout.getDocumentSelectionInRegion(
-        tester.getBottomRight(find.text('Second Paragraph', findRichText: true)),
+        tester.getBottomRight(find.text("Second Paragraph", findRichText: true)),
         tester.getTopLeft(find.byType(Divider)),
       );
 
@@ -264,7 +380,7 @@ void main() {
       // Attempt to select from the horizontal rule to the end of the second paragraph
       final selection = layout.getDocumentSelectionInRegion(
         tester.getTopLeft(find.byType(Divider)),
-        tester.getBottomRight(find.text('Second Paragraph', findRichText: true)),
+        tester.getBottomRight(find.text("Second Paragraph", findRichText: true)),
       );
 
       // Ensure we don't select the horizontal rule
@@ -295,7 +411,7 @@ void main() {
 
       // Attempt to select from first paragraph to the horizontal rule
       final selection = layout.getDocumentSelectionInRegion(
-        tester.getTopLeft(find.text('First Paragraph', findRichText: true)),
+        tester.getTopLeft(find.text("First Paragraph", findRichText: true)),
         tester.getBottomRight(find.byType(Divider)),
       );
 
@@ -323,8 +439,8 @@ void main() {
 
       // Attempt to select from the end of the second paragraph to the beginning of the first paragraph
       final selection = layout.getDocumentSelectionInRegion(
-        tester.getBottomRight(find.text('Second Paragraph', findRichText: true)),
-        tester.getTopLeft(find.text('First Paragraph', findRichText: true)),
+        tester.getBottomRight(find.text("Second Paragraph", findRichText: true)),
+        tester.getTopLeft(find.text("First Paragraph", findRichText: true)),
       );
 
       // Ensure we select the whole document
@@ -354,8 +470,8 @@ void main() {
 
       // Attempt to select from the beginning of the first paragraph to the end of the second paragraph
       final selection = layout.getDocumentSelectionInRegion(
-        tester.getTopLeft(find.text('First Paragraph', findRichText: true)),
-        tester.getBottomRight(find.text('Second Paragraph', findRichText: true)),
+        tester.getTopLeft(find.text("First Paragraph", findRichText: true)),
+        tester.getBottomRight(find.text("Second Paragraph", findRichText: true)),
       );
 
       // Ensure we select the whole document
@@ -378,18 +494,18 @@ void main() {
       final document = MutableDocument(
         nodes: [
           TaskNode(
-            id: '1',
-            text: AttributedText('Task 1'),
+            id: "1",
+            text: AttributedText("Task 1"),
             isComplete: false,
           ),
           TaskNode(
-            id: '2',
-            text: AttributedText('Task 2'),
+            id: "2",
+            text: AttributedText("Task 2"),
             isComplete: false,
           ),
           TaskNode(
-            id: '3',
-            text: AttributedText('Task 3'),
+            id: "3",
+            text: AttributedText("Task 3"),
             isComplete: false,
           ),
         ],
@@ -402,13 +518,13 @@ void main() {
           .pump();
 
       // Place the caret at "Tas|k 3" to make it expand.
-      await tester.placeCaretInParagraph('3', 3);
+      await tester.placeCaretInParagraph("3", 3);
       expect(
         SuperEditorInspector.findDocumentSelection(),
         selectionEquivalentTo(
           const DocumentSelection.collapsed(
             position: DocumentPosition(
-              nodeId: '3',
+              nodeId: "3",
               nodePosition: TextNodePosition(offset: 3),
             ),
           ),
@@ -418,14 +534,14 @@ void main() {
       // Start dragging from "Tas|k 3" to the beginning of the document.
       final gesture = await tester.startDocumentDragFromPosition(
         from: const DocumentPosition(
-          nodeId: '3',
+          nodeId: "3",
           nodePosition: TextNodePosition(offset: 3),
         ),
       );
-      addTearDown(() => gesture.removePointer());
+      addTearDown(gesture.removePointer);
 
       // Gradually move up until the beginning of the document.
-      for (int i = 0; i <= 10; i++) {
+      for (var i = 0; i <= 10; i++) {
         await gesture.moveBy(const Offset(0, -30));
         await tester.pump();
       }
@@ -437,11 +553,11 @@ void main() {
         selectionEquivalentTo(
           const DocumentSelection(
             base: DocumentPosition(
-              nodeId: '3',
+              nodeId: "3",
               nodePosition: TextNodePosition(offset: 3),
             ),
             extent: DocumentPosition(
-              nodeId: '1',
+              nodeId: "1",
               nodePosition: TextNodePosition(offset: 0),
             ),
           ),
@@ -868,7 +984,7 @@ Second Paragraph
 
       // Type into the text field.
       await tester.placeCaretInSuperTextField(0);
-      await tester.typeImeText("Hello, world", find.byType(SuperTextField));
+      await tester.typeImeText("Hello, world");
 
       // Ensure the text field received the text.
       expect(textFieldController.text.toPlainText(), "Hello, world");
@@ -899,12 +1015,12 @@ Second Paragraph
           .pump();
 
       // Place caret in the middle of a word.
-      await tester.placeCaretInParagraph('1', 8);
+      await tester.placeCaretInParagraph("1", 8);
       expect(
         SuperEditorInspector.findDocumentSelection(),
         const DocumentSelection.collapsed(
           position: DocumentPosition(
-            nodeId: '1',
+            nodeId: "1",
             nodePosition: TextNodePosition(offset: 8),
           ),
         ),
@@ -926,7 +1042,7 @@ Second Paragraph
         SuperEditorInspector.findDocumentSelection(),
         const DocumentSelection.collapsed(
           position: DocumentPosition(
-            nodeId: '1',
+            nodeId: "1",
             nodePosition: TextNodePosition(offset: 8),
           ),
         ),
@@ -956,12 +1072,12 @@ Second Paragraph
           .pump();
 
       // Place caret in the middle of a word.
-      await tester.placeCaretInParagraph('1', 8);
+      await tester.placeCaretInParagraph("1", 8);
       expect(
         SuperEditorInspector.findDocumentSelection(),
         const DocumentSelection.collapsed(
           position: DocumentPosition(
-            nodeId: '1',
+            nodeId: "1",
             nodePosition: TextNodePosition(offset: 8),
           ),
         ),
@@ -983,7 +1099,7 @@ Second Paragraph
         SuperEditorInspector.findDocumentSelection(),
         const DocumentSelection.collapsed(
           position: DocumentPosition(
-            nodeId: '1',
+            nodeId: "1",
             nodePosition: TextNodePosition(offset: 8),
           ),
         ),
@@ -1017,12 +1133,12 @@ Second Paragraph
           .pump();
 
       // Place caret in the middle of a word.
-      await tester.placeCaretInParagraph('1', 8);
+      await tester.placeCaretInParagraph("1", 8);
       expect(
         SuperEditorInspector.findDocumentSelection(),
         const DocumentSelection.collapsed(
           position: DocumentPosition(
-            nodeId: '1',
+            nodeId: "1",
             nodePosition: TextNodePosition(offset: 8),
           ),
         ),
@@ -1044,7 +1160,7 @@ Second Paragraph
         SuperEditorInspector.findDocumentSelection(),
         const DocumentSelection.collapsed(
           position: DocumentPosition(
-            nodeId: '1',
+            nodeId: "1",
             nodePosition: TextNodePosition(offset: 8),
           ),
         ),
@@ -1078,12 +1194,12 @@ Second Paragraph
           .pump();
 
       // Place caret at the beginning of the text.
-      await tester.placeCaretInParagraph('1', 0);
+      await tester.placeCaretInParagraph("1", 0);
       expect(
         SuperEditorInspector.findDocumentSelection(),
         const DocumentSelection.collapsed(
           position: DocumentPosition(
-            nodeId: '1',
+            nodeId: "1",
             nodePosition: TextNodePosition(offset: 0),
           ),
         ),
@@ -1109,12 +1225,12 @@ Second Paragraph
       expect(SuperEditorInspector.findDocumentSelection(), isNull);
     });
 
-    testWidgetsOnAllPlatforms('retains composer initial selection upon first editor focus', (tester) async {
+    testWidgetsOnAllPlatforms("retains composer initial selection upon first editor focus", (tester) async {
       final focusNode = FocusNode();
 
       const initialSelection = DocumentSelection.collapsed(
         position: DocumentPosition(
-          nodeId: '1',
+          nodeId: "1",
           nodePosition: TextNodePosition(offset: 6),
         ),
       );
@@ -1145,26 +1261,25 @@ Second Paragraph
           .pump();
 
       // Place the caret at the middle of the first word.
-      await tester.placeCaretInParagraph('1', 2);
+      await tester.placeCaretInParagraph("1", 2);
 
-      final text = SuperEditorInspector.findTextInComponent('1').toPlainText();
+      final text = SuperEditorInspector.findTextInComponent("1").toPlainText();
 
       await tester.ime.sendDeltas(
         [
           TextEditingDeltaNonTextUpdate(
-            oldText: '. $text',
+            oldText: ". $text",
             selection: const TextSelection.collapsed(offset: 8),
             composing: const TextSelection.collapsed(offset: 8),
           )
         ],
-        getter: imeClientGetter,
       );
 
       expect(
         SuperEditorInspector.findDocumentSelection(),
         const DocumentSelection.collapsed(
           position: DocumentPosition(
-            nodeId: '1',
+            nodeId: "1",
             nodePosition: TextNodePosition(offset: 6),
           ),
         ),
@@ -1186,11 +1301,11 @@ Second Paragraph
       final doc = context.findEditContext().document;
       final composer = context.findEditContext().composer;
 
-      int selectionNotificationCount = 0;
+      var selectionNotificationCount = 0;
       composer.selectionNotifier.addListener(() {
         selectionNotificationCount += 1;
       });
-      int selectionChangeCount = 0;
+      var selectionChangeCount = 0;
       composer.selectionChanges.listen((event) {
         selectionChangeCount += 1;
       });
@@ -1273,9 +1388,8 @@ class _UnselectableHrComponentBuilder implements ComponentBuilder {
 
 class _UnselectableHorizontalRuleComponent extends StatelessWidget {
   const _UnselectableHorizontalRuleComponent({
-    Key? key,
     required this.componentKey,
-  }) : super(key: key);
+  });
 
   final GlobalKey componentKey;
 
@@ -1294,4 +1408,19 @@ class _UnselectableHorizontalRuleComponent extends StatelessWidget {
 
 Finder _caretFinder() {
   return find.byKey(DocumentKeys.caret);
+}
+
+/// A [SelectedTextColorStrategy] that turns green text red, yellow text blue,
+/// and all other text white.
+Color _colorMappingSelectedTextColorStrategy({
+  required Color originalTextColor,
+  required Color selectionHighlightColor,
+}) {
+  if (originalTextColor == Colors.green) {
+    return Colors.red;
+  }
+  if (originalTextColor == Colors.yellow) {
+    return Colors.blue;
+  }
+  return Colors.white;
 }

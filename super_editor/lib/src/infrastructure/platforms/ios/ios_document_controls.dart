@@ -1,35 +1,35 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:follow_the_leader/follow_the_leader.dart';
-import 'package:overlord/follow_the_leader.dart';
-import 'package:super_editor/src/core/document.dart';
-import 'package:super_editor/src/core/document_composer.dart';
-import 'package:super_editor/src/core/document_layout.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/default_editor/document_gestures_touch_ios.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/content_layers.dart';
-import 'package:super_editor/src/infrastructure/documents/document_layers.dart';
-import 'package:super_editor/src/infrastructure/documents/selection_leader_document_layer.dart';
-import 'package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart';
-import 'package:super_editor/src/infrastructure/multi_listenable_builder.dart';
-import 'package:super_editor/src/infrastructure/platforms/ios/selection_handles.dart';
-import 'package:super_editor/src/infrastructure/platforms/mobile_documents.dart';
-import 'package:super_editor/src/infrastructure/render_sliver_ext.dart';
-import 'package:super_editor/src/infrastructure/touch_controls.dart';
-import 'package:super_text_layout/super_text_layout.dart';
+import "package:flutter/foundation.dart";
+import "package:flutter/rendering.dart";
+import "package:follow_the_leader/follow_the_leader.dart";
+import "package:material_ui/material_ui.dart";
+import "package:overlord/follow_the_leader.dart";
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/document_composer.dart";
+import "package:super_editor/src/core/document_layout.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/default_editor/document_gestures_touch_ios.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/documents/document_layers.dart";
+import "package:super_editor/src/infrastructure/documents/selection_leader_document_layer.dart";
+import "package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart";
+import "package:super_editor/src/infrastructure/multi_listenable_builder.dart";
+import "package:super_editor/src/infrastructure/platforms/ios/floating_cursor.dart";
+import "package:super_editor/src/infrastructure/platforms/ios/selection_handles.dart";
+import "package:super_editor/src/infrastructure/platforms/mobile_documents.dart";
+import "package:super_editor/src/infrastructure/render_sliver_ext.dart";
+import "package:super_editor/src/infrastructure/touch_controls.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
 /// An application overlay that displays an iOS-style toolbar.
 class IosFloatingToolbarOverlay extends StatefulWidget {
   const IosFloatingToolbarOverlay({
-    Key? key,
+    super.key,
     required this.shouldShowToolbar,
     required this.toolbarFocalPoint,
     required this.floatingToolbarBuilder,
     this.createOverlayControlsClipper,
     this.showDebugPaint = false,
-  }) : super(key: key);
+  });
 
   final ValueListenable<bool> shouldShowToolbar;
 
@@ -62,7 +62,7 @@ class IosFloatingToolbarOverlay extends StatefulWidget {
 }
 
 class _IosFloatingToolbarOverlayState extends State<IosFloatingToolbarOverlay> with SingleTickerProviderStateMixin {
-  final _boundsKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _boundsKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
@@ -76,13 +76,11 @@ class _IosFloatingToolbarOverlayState extends State<IosFloatingToolbarOverlay> w
           padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
           child: ClipRect(
             clipper: widget.createOverlayControlsClipper?.call(context),
-            child: SizedBox(
+            child: SizedBox.expand(
               // ^ SizedBox tries to be as large as possible, because
               // a Stack will collapse into nothing unless something
               // expands it.
               key: _boundsKey,
-              width: double.infinity,
-              height: double.infinity,
               child: Stack(
                 children: [
                   // Build the editing toolbar
@@ -132,6 +130,7 @@ class _IosFloatingToolbarOverlayState extends State<IosFloatingToolbarOverlay> w
 /// handles.
 class IosDocumentGestureEditingController extends GestureEditingController {
   IosDocumentGestureEditingController({
+    @Deprecated("This parameter isn't used. It will be removed in a future release.")
     required LayerLink documentLayoutLink,
     required super.selectionLinks,
     required super.magnifierFocalPointLink,
@@ -161,7 +160,7 @@ class IosDocumentGestureEditingController extends GestureEditingController {
     Offset? top,
     double? height,
   }) {
-    bool changed = false;
+    var changed = false;
     if (top != null) {
       _caretTop = top;
       changed = true;
@@ -336,12 +335,10 @@ class FloatingCursorController {
 
 class FloatingCursorListener {
   FloatingCursorListener({
-    VoidCallback? onStart,
-    void Function(Offset?)? onMove,
-    VoidCallback? onStop,
-  })  : _onStart = onStart,
-        _onMove = onMove,
-        _onStop = onStop;
+    this._onStart,
+    this._onMove,
+    this._onStop,
+  });
 
   final VoidCallback? _onStart;
   final void Function(Offset?)? _onMove;
@@ -361,12 +358,12 @@ class FloatingCursorListener {
 /// [SuperEditorIosControlsScope].
 class IosToolbarFocalPointDocumentLayer extends DocumentLayoutLayerStatefulWidget {
   const IosToolbarFocalPointDocumentLayer({
-    Key? key,
+    super.key,
     required this.document,
     required this.selection,
     required this.toolbarFocalPointLink,
     this.showDebugLeaderBounds = false,
-  }) : super(key: key);
+  });
 
   /// The editor's [Document], which is used to find the start and end of
   /// the user's expanded selection.
@@ -385,7 +382,8 @@ class IosToolbarFocalPointDocumentLayer extends DocumentLayoutLayerStatefulWidge
   final bool showDebugLeaderBounds;
 
   @override
-  DocumentLayoutLayerState<ContentLayerStatefulWidget, Rect> createState() => _IosToolbarFocalPointDocumentLayerState();
+  DocumentLayoutLayerState<IosToolbarFocalPointDocumentLayer, Rect> createState() =>
+      _IosToolbarFocalPointDocumentLayerState();
 }
 
 class _IosToolbarFocalPointDocumentLayerState extends DocumentLayoutLayerState<IosToolbarFocalPointDocumentLayer, Rect>
@@ -503,7 +501,9 @@ class IosHandlesDocumentLayer extends DocumentLayoutLayerStatefulWidget {
     this.caretWidth = 2,
     this.handleBallDiameter = defaultIosHandleBallDiameter,
     required this.shouldCaretBlink,
+    this.animateCaretBlink = false,
     this.floatingCursorController,
+    this.caretDragOffset,
     this.showDebugPaint = false,
   });
 
@@ -535,21 +535,38 @@ class IosHandlesDocumentLayer extends DocumentLayoutLayerStatefulWidget {
   /// Whether the caret should blink, whenever the caret is visible.
   final ValueListenable<bool> shouldCaretBlink;
 
+  /// Whether the caret fades smoothly in and out when blinking.
+  ///
+  /// When `false`, the caret snaps between fully opaque and fully transparent.
+  /// Defaults to `false`.
+  final bool animateCaretBlink;
+
   /// Floating cursor state, used to determine when the floating cursor is active,
   /// during which the regular caret is either hidden, or is displayed as a gray
   /// caret when the floating cursor is far away from its nearest text.
   final FloatingCursorController? floatingCursorController;
 
+  /// Reports the offset where the user is dragging the caret, in document space.
+  ///
+  /// When non-null, the caret slides smoothly along the x-axis to match this offset
+  /// rather than snapping to discrete character boundaries. If the caret is not being
+  /// dragged, this value is `null`.
+  final ValueListenable<Offset?>? caretDragOffset;
+
   final bool showDebugPaint;
 
   @override
-  DocumentLayoutLayerState<IosHandlesDocumentLayer, DocumentSelectionLayout> createState() =>
+  DocumentLayoutLayerState<IosHandlesDocumentLayer, IosDocumentSelectionLayout> createState() =>
       IosControlsDocumentLayerState();
 }
 
 @visibleForTesting
-class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesDocumentLayer, DocumentSelectionLayout>
-    with SingleTickerProviderStateMixin {
+class IosControlsDocumentLayerState
+    extends DocumentLayoutLayerState<IosHandlesDocumentLayer, IosDocumentSelectionLayout>
+    with TickerProviderStateMixin {
+  static const _caretReleaseAnimationDuration = Duration(milliseconds: 100);
+  static const _ghostCaretFadeDuration = Duration(milliseconds: 150);
+
   // These global keys are assigned to each draggable handle to
   // prevent a strange dragging issue.
   //
@@ -563,21 +580,41 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
   // somehow getting switched out, or assigned to a different widget, and
   // that was somehow disrupting the callback series. For now, these keys
   // seem to solve the problem.
-  final _collapsedHandleKey = GlobalKey();
-  final _upstreamHandleKey = GlobalKey();
-  final _downstreamHandleKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _collapsedHandleKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _upstreamHandleKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _downstreamHandleKey = GlobalKey();
 
   late BlinkController _caretBlinkController;
+
+  /// The most recent caret offset in document space while the user was dragging it.
+  ///
+  /// Retained when the user releases the drag so the primary caret can animate from
+  /// the release offset to the nearest legal document position.
+  Offset? _latestCaretDragOffset;
+
+  /// Animates the primary caret from [_latestCaretDragOffset] to the snapped document
+  /// selection position when the user releases a caret drag.
+  late AnimationController _caretReleaseAnimationController;
 
   @override
   void initState() {
     super.initState();
-    _caretBlinkController = BlinkController.withTimer();
+    _caretBlinkController = BlinkController.withTimer(
+      tickerProvider: this,
+      animate: widget.animateCaretBlink,
+    );
+    _caretReleaseAnimationController = AnimationController(
+      duration: _caretReleaseAnimationDuration,
+      vsync: this,
+    )
+      ..addListener(_onCaretAnimationChange)
+      ..addStatusListener(_onCaretAnimationStatusChange);
 
     widget.selection.addListener(_onSelectionChange);
     widget.shouldCaretBlink.addListener(_onBlinkModeChange);
     widget.floatingCursorController?.isActive.addListener(_onFloatingCursorActivationChange);
     widget.handleBeingDragged?.addListener(_onDragChanged);
+    widget.caretDragOffset?.addListener(_onCaretDragOffsetChange);
 
     _onBlinkModeChange();
   }
@@ -585,6 +622,10 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
   @override
   void didUpdateWidget(IosHandlesDocumentLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
+
+    if (widget.animateCaretBlink != oldWidget.animateCaretBlink) {
+      _caretBlinkController.animate = widget.animateCaretBlink;
+    }
 
     if (widget.selection != oldWidget.selection) {
       oldWidget.selection.removeListener(_onSelectionChange);
@@ -605,6 +646,11 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
       oldWidget.handleBeingDragged?.removeListener(_onDragChanged);
       widget.handleBeingDragged?.addListener(_onDragChanged);
     }
+
+    if (widget.caretDragOffset != oldWidget.caretDragOffset) {
+      oldWidget.caretDragOffset?.removeListener(_onCaretDragOffsetChange);
+      widget.caretDragOffset?.addListener(_onCaretDragOffsetChange);
+    }
   }
 
   @override
@@ -613,13 +659,24 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
     widget.shouldCaretBlink.removeListener(_onBlinkModeChange);
     widget.floatingCursorController?.isActive.removeListener(_onFloatingCursorActivationChange);
     widget.handleBeingDragged?.removeListener(_onDragChanged);
+    widget.caretDragOffset?.removeListener(_onCaretDragOffsetChange);
 
+    _caretReleaseAnimationController.dispose();
     _caretBlinkController.dispose();
     super.dispose();
   }
 
   @visibleForTesting
   Rect? get caret => layoutData?.caret;
+
+  @visibleForTesting
+  Rect? get ghostCaret => layoutData?.ghostCaret;
+
+  @visibleForTesting
+  bool get isGhostCaretVisible => layoutData?.shouldShowGhostCaret ?? false;
+
+  @visibleForTesting
+  bool get isAnimatingCaretRelease => _caretReleaseAnimationController.isAnimating;
 
   @visibleForTesting
   Color get caretColor => widget.handleColor;
@@ -631,7 +688,13 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
   bool get isCaretVisible => _caretBlinkController.opacity == 1.0 && isCaretDisplayed;
 
   @visibleForTesting
+  double get caretOpacity => isCaretDisplayed ? _caretBlinkController.opacity : 0.0;
+
+  @visibleForTesting
   Duration get caretFlashPeriod => _caretBlinkController.flashPeriod;
+
+  @visibleForTesting
+  Duration get caretFadeDuration => _caretBlinkController.fadeDuration;
 
   @visibleForTesting
   bool get isUpstreamHandleDisplayed => layoutData?.upstream != null;
@@ -650,6 +713,43 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
     setState(() {
       // Schedule a new layout computation because we might need to hide/show the handle ball.
     });
+  }
+
+  void _onCaretDragOffsetChange() {
+    final newDragOffset = widget.caretDragOffset?.value;
+    if (newDragOffset == null) {
+      if (_latestCaretDragOffset != null) {
+        // The user released the dragged caret. Animate the caret from where the
+        // finger released it to the nearest legal document selection position.
+        _caretReleaseAnimationController
+          ..reset()
+          ..forward();
+      }
+      setState(() {});
+      return;
+    }
+
+    if (_caretReleaseAnimationController.isAnimating) {
+      _caretReleaseAnimationController.stop();
+    }
+
+    // Schedule a new layout computation because the dragged caret moved.
+    setState(() {
+      _latestCaretDragOffset = newDragOffset;
+    });
+  }
+
+  void _onCaretAnimationChange() {
+    // Schedule a new layout to position the caret according to the release animation.
+    setState(() {});
+  }
+
+  void _onCaretAnimationStatusChange(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      setState(() {
+        _latestCaretDragOffset = null;
+      });
+    }
   }
 
   void _updateCaretFlash() {
@@ -703,8 +803,9 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
 
     // Check if we have a position to the right of the current position within the same node.
     NodePosition? extentNodePosition = component.movePositionRight(position.nodePosition);
-    bool isExtentDownstream = extentNodePosition != null;
+    final isExtentDownstream = extentNodePosition != null;
 
+    // ignore: prefer_conditional_assignment
     if (extentNodePosition == null) {
       // Couldn't find a valid position to the right. Look for a position to the left
       // of the current position within the same node.
@@ -736,10 +837,18 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
   }
 
   @override
-  DocumentSelectionLayout? computeLayoutDataWithDocumentLayout(
+  IosDocumentSelectionLayout? computeLayoutDataWithDocumentLayout(
       BuildContext contentLayersContext, BuildContext documentContext, DocumentLayout documentLayout) {
     final selection = widget.selection.value;
     if (selection == null) {
+      return null;
+    }
+
+    if (documentLayout.getComponentByNodeId(selection.base.nodeId) == null ||
+        documentLayout.getComponentByNodeId(selection.extent.nodeId) == null) {
+      // The layout doesn't currently display the selected content, e.g., a style phase
+      // removed those components, or the layout hasn't been rebuilt since the selection
+      // changed. There's nothing to position the controls around.
       return null;
     }
 
@@ -749,7 +858,7 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
     }
 
     if (selection.isCollapsed) {
-      Rect caretRect = documentLayout.getEdgeForPosition(selection.extent)!;
+      Rect snappedCaretRect = documentLayout.getEdgeForPosition(selection.extent)!;
 
       // Default caret width used by IOSCollapsedHandle.
       const caretWidth = 2;
@@ -766,24 +875,61 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
       // The computeLayoutData method is called during the layer's build, which means that the
       // layer's RenderBox is outdated, because it wasn't laid out yet for the current frame.
       // Use the content's RenderBox, which was already laid out for the current frame.
-      final contentBox = documentContext.findRenderObject() as RenderSliver?;
-      if (contentBox != null && contentBox.hasSize && caretRect.left + caretWidth >= contentBox.size.width) {
-        // Ajust the caret position to make it entirely visible because it's currently placed
-        // partially or entirely outside of the layers' bounds. This can happen for downstream selections
-        // of block components that take all the available width.
-        caretRect = Rect.fromLTWH(
-          contentBox.size.width - caretWidth,
-          caretRect.top,
-          caretRect.width,
-          caretRect.height,
-        );
+      final contentBox = documentContext.findRenderObject();
+      if (contentBox != null) {
+        double? contentWidth;
+        if (contentBox is RenderSliver &&
+            contentBox.hasSize &&
+            snappedCaretRect.left + caretWidth >= contentBox.size.width) {
+          contentWidth = contentBox.size.width;
+        } else if (contentBox is RenderBox &&
+            contentBox.hasSize &&
+            snappedCaretRect.left + caretWidth >= contentBox.size.width) {
+          contentWidth = contentBox.size.width;
+        }
+
+        if (contentWidth != null) {
+          // Adjust the caret position to make it entirely visible because it's currently placed
+          // partially or entirely outside of the layers' bounds. This can happen for downstream selections
+          // of block components that take all the available width.
+          snappedCaretRect = Rect.fromLTWH(
+            contentWidth - caretWidth,
+            snappedCaretRect.top,
+            snappedCaretRect.width,
+            snappedCaretRect.height,
+          );
+        }
       }
 
-      return DocumentSelectionLayout(
+      var caretRect = snappedCaretRect;
+      var shouldShowGhostCaret = false;
+
+      final caretDragOffset = widget.caretDragOffset?.value;
+      if (caretDragOffset != null) {
+        // The user is dragging the caret. Snap it vertically to the current line while
+        // letting it glide smoothly along the x-axis.
+        caretRect = Offset(caretDragOffset.dx, snappedCaretRect.top) & snappedCaretRect.size;
+        final horizontalDistance = (caretRect.left - snappedCaretRect.left).abs();
+        shouldShowGhostCaret = horizontalDistance > FloatingCursorPolicies.maximumDistanceToBeNearText;
+      } else if (_caretReleaseAnimationController.isAnimating && _latestCaretDragOffset != null) {
+        // The user released the dragged caret. Smoothly animate from the release x-offset
+        // back to the snapped legal document position.
+        final caretReleaseOffset = Offset(_latestCaretDragOffset!.dx, snappedCaretRect.top);
+        caretRect = Offset.lerp(
+              caretReleaseOffset,
+              snappedCaretRect.topLeft,
+              Curves.easeInOut.transform(_caretReleaseAnimationController.value),
+            )! &
+            snappedCaretRect.size;
+      }
+
+      return IosDocumentSelectionLayout(
         caret: caretRect,
+        ghostCaret: snappedCaretRect,
+        shouldShowGhostCaret: shouldShowGhostCaret,
       );
     } else {
-      return DocumentSelectionLayout(
+      return IosDocumentSelectionLayout(
         upstream: _computeRectForExpandedHandle(
           widget.document.selectUpstreamPosition(selection.base, selection.extent),
         ),
@@ -799,7 +945,7 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
   }
 
   @override
-  Widget doBuild(BuildContext context, DocumentSelectionLayout? layoutData) {
+  Widget doBuild(BuildContext context, IosDocumentSelectionLayout? layoutData) {
     return IgnorePointer(
       child: SizedBox.expand(
         child: layoutData != null //
@@ -809,7 +955,7 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
     );
   }
 
-  Widget _buildHandles(DocumentSelectionLayout layoutData) {
+  Widget _buildHandles(IosDocumentSelectionLayout layoutData) {
     if (widget.selection.value == null) {
       editorGesturesLog.finer("Not building overlay handles because there's no selection.");
       return const SizedBox.shrink();
@@ -818,6 +964,11 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
     return Stack(
       clipBehavior: Clip.none,
       children: [
+        if (layoutData.ghostCaret != null) //
+          _buildGhostCaret(
+            caret: layoutData.ghostCaret!,
+            isVisible: layoutData.shouldShowGhostCaret,
+          ),
         if (layoutData.caret != null) //
           _buildCollapsedHandle(caret: layoutData.caret!),
         if (layoutData.upstream != null && layoutData.downstream != null) ...[
@@ -857,14 +1008,47 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
             return const SizedBox();
           }
 
-          return IOSCollapsedHandle(
-            key: DocumentKeys.caret,
-            controller: _caretBlinkController,
-            color: isShowingFloatingCursor ? Colors.grey : widget.handleColor,
-            caretHeight: caret.height,
-            caretWidth: widget.caretWidth,
+          final isDraggingCaret = widget.caretDragOffset?.value != null || _caretReleaseAnimationController.isAnimating;
+
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              boxShadow: [
+                if (isDraggingCaret)
+                  BoxShadow(
+                    blurRadius: 4,
+                    offset: const Offset(0.0, 4.0),
+                    color: Colors.black.withValues(alpha: 0.25),
+                  ),
+              ],
+            ),
+            child: IOSCollapsedHandle(
+              key: DocumentKeys.caret,
+              controller: _caretBlinkController,
+              color: isShowingFloatingCursor ? Colors.grey : widget.handleColor,
+              caretHeight: caret.height,
+              caretWidth: widget.caretWidth,
+            ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildGhostCaret({
+    required Rect caret,
+    required bool isVisible,
+  }) {
+    return Positioned(
+      left: caret.left,
+      top: caret.top,
+      child: AnimatedOpacity(
+        opacity: isVisible ? 1.0 : 0.0,
+        duration: _ghostCaretFadeDuration,
+        child: Container(
+          width: widget.caretWidth,
+          height: caret.height,
+          color: Colors.grey,
+        ),
       ),
     );
   }
@@ -922,4 +1106,25 @@ class IosControlsDocumentLayerState extends DocumentLayoutLayerState<IosHandlesD
       ),
     );
   }
+}
+
+/// Visual layout bounds for iOS selection controls, extending [DocumentSelectionLayout]
+/// with iOS-specific ghost caret geometry shown when dragging the caret away from text.
+class IosDocumentSelectionLayout extends DocumentSelectionLayout {
+  IosDocumentSelectionLayout({
+    super.caret,
+    this.ghostCaret,
+    this.shouldShowGhostCaret = false,
+    super.upstream,
+    super.downstream,
+    super.expandedSelectionBounds,
+  });
+
+  /// The snapped caret bounds at the nearest legal document position, where a faint
+  /// gray ghost caret is displayed if the user drags the primary caret away from text.
+  final Rect? ghostCaret;
+
+  /// Whether [ghostCaret] should be faded in (visible) because the dragged caret is
+  /// beyond the near-text threshold.
+  final bool shouldShowGhostCaret;
 }

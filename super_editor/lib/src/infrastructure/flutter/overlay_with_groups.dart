@@ -1,5 +1,5 @@
-import 'package:collection/collection.dart';
-import 'package:flutter/widgets.dart';
+import "package:collection/collection.dart";
+import "package:flutter/widgets.dart";
 
 /// An [OverlayPortalController], which re-orders itself with all other [GroupedOverlayPortalController]s
 /// such that each controller's [displayPriority] is honored by their z-indices.
@@ -16,7 +16,7 @@ class GroupedOverlayPortalController extends OverlayPortalController {
   static final _visibleControllers =
       PriorityQueue<GroupedOverlayPortalController>((a, b) => a.displayPriority.compareTo(b.displayPriority));
 
-  static bool _isReworkingOrder = false;
+  static var _isReworkingOrder = false;
 
   static void _show(GroupedOverlayPortalController controller) {
     if (_isReworkingOrder) {
@@ -25,6 +25,15 @@ class GroupedOverlayPortalController extends OverlayPortalController {
 
     if (controller.isShowing) {
       return;
+    }
+
+    // A listed controller that isn't showing was detached from its OverlayPortal without being
+    // hidden, e.g., because the OverlayPortal left the tree. Drop it, so that we don't show it
+    // again below.
+    for (final listedController in _visibleControllers.toUnorderedList()) {
+      if (!listedController.isShowing) {
+        _visibleControllers.remove(listedController);
+      }
     }
 
     if (!_visibleControllers.contains(controller)) {

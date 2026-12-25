@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:super_editor/super_editor.dart';
-
-import '../../test/super_textfield/super_textfield_robot.dart';
-import '../test_tools_goldens.dart';
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_test.dart";
+import "package:super_editor/super_text_field_test.dart";
 
 void main() {
   group("SuperTextField > iOS > overlay controls >", () {
@@ -16,7 +15,7 @@ void main() {
       addTearDown(() => tester.platformDispatcher.clearAllTestValues());
 
       final controller = AttributedTextEditingController(
-        text: AttributedText('Lorem ipsum dolor sit amet'),
+        text: AttributedText("Lorem ipsum dolor sit amet"),
       );
 
       await tester.pumpWidget(
@@ -31,7 +30,7 @@ void main() {
                   textStyleBuilder: (_) => const TextStyle(
                     color: Colors.black,
                     // Use Roboto so that goldens show real text
-                    fontFamily: 'Roboto',
+                    fontFamily: "Roboto",
                   ),
                 ),
               ),

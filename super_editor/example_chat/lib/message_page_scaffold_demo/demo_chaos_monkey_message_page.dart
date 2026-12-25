@@ -1,9 +1,9 @@
-import 'dart:async';
+import "dart:async";
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:super_editor/super_editor.dart';
+import "package:cupertino_ui/cupertino_ui.dart";
+import "package:flutter/services.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
 
 /// A chat experience, which includes a simulated list of comments, as well as
 /// a bottom-mounted message editor.
@@ -45,7 +45,7 @@ class _ChaosMonkeyMessagePageDemoState extends State<ChaosMonkeyMessagePageDemo>
                 right: 0,
                 top: 0,
                 bottom: bottomSpacing,
-                child: _ChatThread(),
+                child: const _ChatThread(),
               ),
             ],
           ),
@@ -102,11 +102,11 @@ class _EditorBottomSheet extends StatefulWidget {
 }
 
 class _EditorBottomSheetState extends State<_EditorBottomSheet> {
-  final _dragIndicatorKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _dragIndicatorKey = GlobalKey();
 
   final _scrollController = ScrollController();
 
-  final _editorSheetKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _editorSheetKey = GlobalKey();
 
   @override
   void initState() {
@@ -163,7 +163,7 @@ class _EditorBottomSheetState extends State<_EditorBottomSheet> {
       key: _editorSheetKey,
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.5),
-        border: Border(top: BorderSide(color: Colors.grey)),
+        border: const Border(top: BorderSide(color: Colors.grey)),
       ),
       child: KeyboardScaffoldSafeArea(
         child: Column(
@@ -196,31 +196,29 @@ class _EditorBottomSheetState extends State<_EditorBottomSheet> {
   }
 
   Widget _buildDragHandle() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        GestureDetector(
-          onVerticalDragStart: _onVerticalDragStart,
-          onVerticalDragUpdate: _onVerticalDragUpdate,
-          onVerticalDragEnd: _onVerticalDragEnd,
-          onVerticalDragCancel: _onVerticalDragCancel,
-          behavior: HitTestBehavior.opaque,
-          // ^ Opaque to handle tough events in our invisible padding.
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            // ^ Expand the hit area with invisible padding.
-            child: Container(
-              key: _dragIndicatorKey,
-              width: 32,
-              height: 5,
-              decoration: BoxDecoration(
-                color: Colors.grey,
-                borderRadius: BorderRadius.circular(3),
-              ),
+    return Center(
+      heightFactor: 1,
+      child: GestureDetector(
+        onVerticalDragStart: _onVerticalDragStart,
+        onVerticalDragUpdate: _onVerticalDragUpdate,
+        onVerticalDragEnd: _onVerticalDragEnd,
+        onVerticalDragCancel: _onVerticalDragCancel,
+        behavior: HitTestBehavior.opaque,
+        // ^ Opaque to handle tough events in our invisible padding.
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          // ^ Expand the hit area with invisible padding.
+          child: Container(
+            key: _dragIndicatorKey,
+            width: 32,
+            height: 5,
+            decoration: BoxDecoration(
+              color: Colors.grey,
+              borderRadius: BorderRadius.circular(3),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -242,7 +240,7 @@ class _ChatEditorState extends State<_ChatEditor> with SingleTickerProviderState
 
   late final KeyboardPanelController<_Panel> _keyboardPanelController;
   late final SoftwareKeyboardController _softwareKeyboardController;
-  final _isImeConnected = ValueNotifier(false);
+  final ValueNotifier<bool> _isImeConnected = ValueNotifier(false);
 
   late final AnimationController _chaosMonkeyAnimation;
   Timer? _chaosPauseTimer;
@@ -272,8 +270,8 @@ class _ChatEditorState extends State<_ChatEditor> with SingleTickerProviderState
       upperBound: 750,
       duration: const Duration(seconds: 3),
     )
-      ..addStatusListener(_onAnimationStatusChange)
-      ..forward();
+      ..addStatusListener(_onAnimationStatusChange);
+    _chaosMonkeyAnimation.forward();
 
     _onImeConnectionChange();
     _isImeConnected.addListener(_onImeConnectionChange);
@@ -352,13 +350,13 @@ class _ChatEditorState extends State<_ChatEditor> with SingleTickerProviderState
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
-              Spacer(),
+              const Spacer(),
               GestureDetector(
                 onTap: () {
                   _softwareKeyboardController.open(viewId: View.of(context).viewId);
                   _isImeConnected.value = true;
                 },
-                child: Icon(Icons.keyboard_alt_rounded),
+                child: const Icon(Icons.keyboard_alt_rounded),
               ),
               const SizedBox(width: 16),
               GestureDetector(
@@ -366,14 +364,14 @@ class _ChatEditorState extends State<_ChatEditor> with SingleTickerProviderState
                   _softwareKeyboardController.close();
                   _isImeConnected.value = false;
                 },
-                child: Icon(Icons.keyboard_hide_outlined),
+                child: const Icon(Icons.keyboard_hide_outlined),
               ),
             ],
           ),
         );
       },
       keyboardPanelBuilder: (BuildContext context, _Panel? openPanel) {
-        return SizedBox();
+        return const SizedBox();
       },
       contentBuilder: (BuildContext context, _Panel? openPanel) {
         return AnimatedBuilder(
@@ -387,7 +385,7 @@ class _ChatEditorState extends State<_ChatEditor> with SingleTickerProviderState
                 controller: _scrollController,
                 child: Container(
                   height: _chaosMonkeyAnimation.value,
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       colors: [Colors.purpleAccent, Colors.deepPurple],
                       begin: Alignment.topLeft,
@@ -405,6 +403,8 @@ class _ChatEditorState extends State<_ChatEditor> with SingleTickerProviderState
 }
 
 enum _Panel {
+  // Placeholder: this demo doesn't open custom keyboard panels.
+  // ignore: unused_field
   thePanel;
 }
 
@@ -418,7 +418,6 @@ class _DoNothingSoftwareKeyboardControllerDelegate implements SoftwareKeyboardCo
   void open({
     required int viewId,
   }) {
-    print("ATTACHING TO TEXT INPUT CLIENT");
     _textInputConnection = TextInput.attach(
       _InvisibleTextInputClient(),
       TextInputConfiguration(viewId: viewId),
@@ -427,7 +426,7 @@ class _DoNothingSoftwareKeyboardControllerDelegate implements SoftwareKeyboardCo
 
   @override
   void hide() {
-    SystemChannels.textInput.invokeListMethod("TextInput.hide");
+    unawaited(SystemChannels.textInput.invokeListMethod("TextInput.hide"));
   }
 
   @override
@@ -448,7 +447,7 @@ class _InvisibleTextInputClient implements TextInputClient {
   AutofillScope? get currentAutofillScope => throw UnimplementedError();
 
   @override
-  TextEditingValue? get currentTextEditingValue => TextEditingValue();
+  TextEditingValue? get currentTextEditingValue => TextEditingValue.empty;
 
   @override
   void didChangeInputControl(TextInputControl? oldControl, TextInputControl? newControl) {
@@ -503,5 +502,11 @@ class _InvisibleTextInputClient implements TextInputClient {
   @override
   void updateFloatingCursor(RawFloatingCursorPoint point) {
     // TODO: implement updateFloatingCursor
+  }
+
+  @override
+  bool onFocusReceived() {
+    // TODO: implement onFocusReceived
+    throw UnimplementedError();
   }
 }

@@ -1,7 +1,6 @@
-import 'package:example_perf/demos/long_doc_demo.dart';
-import 'package:example_perf/demos/rebuild_demo.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import "package:example_perf/demos/long_doc_demo.dart";
+import "package:example_perf/demos/rebuild_demo.dart";
+import "package:material_ui/material_ui.dart";
 
 void main() {
   runApp(const SuperEditorPerfDemoApp());
@@ -13,20 +12,16 @@ class SuperEditorPerfDemoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Super Editor Performance Demo App',
+      title: "Super Editor Performance Demo App",
       theme: ThemeData(
         primarySwatch: Colors.red,
       ),
       home: const HomeScreen(),
       supportedLocales: const [
-        Locale('en', ''),
-        Locale('es', ''),
+        Locale("en", ""),
+        Locale("es", ""),
       ],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
     );
   }
@@ -157,18 +152,18 @@ class _HomeScreenState extends State<HomeScreen> {
 // Demo options that are shown in the `HomeScreen` drawer.
 final _menu = <_MenuGroup>[
   _MenuGroup(
-    title: 'Super Editor',
+    title: "Super Editor",
     items: [
       _MenuItem(
         icon: Icons.description,
-        title: 'Rebuild Count Demo',
+        title: "Rebuild Count Demo",
         pageBuilder: (context) {
           return const RebuildCountDemo();
         },
       ),
       _MenuItem(
         icon: Icons.description,
-        title: 'Long Doc Demo',
+        title: "Long Doc Demo",
         pageBuilder: (context) {
           return const LongDocDemo();
         },

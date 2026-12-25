@@ -1,26 +1,27 @@
-import 'dart:io';
+import "dart:async";
+import "dart:io";
+import "dart:ui" show TextRange;
 
-import 'package:attributed_text/attributed_text.dart';
-import 'package:characters/characters.dart';
-import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
-import 'package:linkify/linkify.dart';
-import 'package:super_editor/src/core/document.dart';
-import 'package:super_editor/src/core/document_composer.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/core/editor.dart';
-import 'package:super_editor/src/default_editor/attributions.dart';
-import 'package:super_editor/src/default_editor/horizontal_rule.dart';
-import 'package:super_editor/src/default_editor/image.dart';
-import 'package:super_editor/src/default_editor/list_items.dart';
-import 'package:super_editor/src/default_editor/paragraph.dart';
-import 'package:super_editor/src/default_editor/tasks.dart';
-import 'package:super_editor/src/default_editor/text.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/strings.dart';
-
-import 'multi_node_editing.dart';
+import "package:attributed_text/attributed_text.dart";
+import "package:characters/characters.dart";
+import "package:collection/collection.dart";
+import "package:flutter/foundation.dart";
+import "package:http/http.dart" as http;
+import "package:linkify/linkify.dart";
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/document_composer.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/core/editor.dart";
+import "package:super_editor/src/default_editor/attributions.dart";
+import "package:super_editor/src/default_editor/horizontal_rule.dart";
+import "package:super_editor/src/default_editor/image.dart";
+import "package:super_editor/src/default_editor/list_items.dart";
+import "package:super_editor/src/default_editor/multi_node_editing.dart";
+import "package:super_editor/src/default_editor/paragraph.dart";
+import "package:super_editor/src/default_editor/tasks.dart";
+import "package:super_editor/src/default_editor/text.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/strings.dart";
 
 /// Converts a [ParagraphNode] from a regular paragraph to a header when the
 /// user types "# " (or similar) at the start of the paragraph.
@@ -71,7 +72,7 @@ class HeaderConversionReaction extends ParagraphPrefixConversionReaction {
     String match,
   ) {
     final prefixLength = match.length - 1; // -1 for the space on the end
-    late Attribution headerAttribution = _getHeaderAttributionForLevel(prefixLength);
+    late final Attribution headerAttribution = _getHeaderAttributionForLevel(prefixLength);
 
     final paragraphPatternSelection = DocumentSelection(
       base: DocumentPosition(
@@ -118,12 +119,19 @@ typedef HeaderAttributionMapping = Attribution Function(int level);
 /// Converts a [ParagraphNode] to an [UnorderedListItemNode] when the
 /// user types "* " (or similar) at the start of the paragraph.
 class UnorderedListItemConversionReaction extends ParagraphPrefixConversionReaction {
-  static final _unorderedListItemPattern = RegExp(r'^\s*[*-]\s+$');
+  static final _unorderedListItemInEmptyParagraphPattern = RegExp(r"^\s*[*•-]\s+$");
+  static final _unorderedListItemInNonEmptyParagraphPattern = RegExp(r"^\s*[*•-]\s+");
 
-  const UnorderedListItemConversionReaction();
+  const UnorderedListItemConversionReaction({
+    this.allowConversionOfNonEmptyParagraphs = true,
+  });
+
+  final bool allowConversionOfNonEmptyParagraphs;
 
   @override
-  RegExp get pattern => _unorderedListItemPattern;
+  RegExp get pattern => allowConversionOfNonEmptyParagraphs
+      ? _unorderedListItemInNonEmptyParagraphPattern
+      : _unorderedListItemInEmptyParagraphPattern;
 
   @override
   void onPrefixMatched(
@@ -140,7 +148,10 @@ class UnorderedListItemConversionReaction extends ParagraphPrefixConversionReact
         existingNodeId: paragraph.id,
         newNode: ListItemNode.unordered(
           id: paragraph.id,
-          text: AttributedText(),
+          text: paragraph.text.copy().removeRegion(
+                startOffset: 0, //
+                endOffset: match.length,
+              ),
         ),
       ),
       ChangeSelectionRequest(
@@ -161,15 +172,25 @@ class UnorderedListItemConversionReaction extends ParagraphPrefixConversionReact
 /// user types " 1. " (or similar) at the start of the paragraph.
 class OrderedListItemConversionReaction extends ParagraphPrefixConversionReaction {
   /// Matches strings like ` 1. `, ` 2. `, ` 1) `, ` 2) `, etc.
-  static final _orderedListPattern = RegExp(r'^\s*\d+[.)]\s+$');
+  static final _orderedListPatternInEmptyParagraph = RegExp(r"^\s*\d+[.)]\s+$");
+  static final _orderedListPatternInNonEmptyParagraph = RegExp(r"^\s*\d+[.)]\s+");
 
   /// Matches one or more numbers.
-  static final _numberRegex = RegExp(r'\d+');
+  static final _numberRegex = RegExp(r"\d+");
 
-  const OrderedListItemConversionReaction();
+  const OrderedListItemConversionReaction({
+    this.allowConversionOfNonEmptyParagraphs = true,
+    this.continuationStrategy,
+  });
+
+  final bool allowConversionOfNonEmptyParagraphs;
+
+  final OrderedListContinuationStrategy? continuationStrategy;
 
   @override
-  RegExp get pattern => _orderedListPattern;
+  RegExp get pattern => allowConversionOfNonEmptyParagraphs
+      ? _orderedListPatternInNonEmptyParagraph
+      : _orderedListPatternInEmptyParagraph;
 
   @override
   void onPrefixMatched(
@@ -183,37 +204,26 @@ class OrderedListItemConversionReaction extends ParagraphPrefixConversionReactio
     final numberMatch = _numberRegex.firstMatch(match)!;
     final numberTyped = int.parse(match.substring(numberMatch.start, numberMatch.end));
 
-    if (numberTyped > 1) {
-      // Check if the user typed a number that continues the sequence of an upstream
-      // ordered list item. For example, the list has the items 1, 2, 3 and 4,
-      // and the user types " 5. ".
-
-      final document = editContext.document;
-
-      final upstreamNode = document.getNodeBefore(paragraph);
-      if (upstreamNode == null || upstreamNode is! ListItemNode || upstreamNode.type != ListItemType.ordered) {
-        // There isn't an ordered list item immediately before this paragraph. Fizzle.
-        return;
-      }
-
-      // The node immediately before this paragraph is an ordered list item. Compute its ordinal value,
-      // so we can check if the user typed the next number in the sequence.
-      int upstreamListItemOrdinalValue = computeListItemOrdinalValue(upstreamNode, document);
-      if (numberTyped != upstreamListItemOrdinalValue + 1) {
-        // The user typed a number that doesn't continue the sequence of the upstream ordered list item.
-        return;
-      }
+    final nextOrderedListItem = numberTyped == 1
+        ? const NextOrderedListItem()
+        : _maybeContinueList(editContext.document, paragraph, numberTyped);
+    if (nextOrderedListItem == null) {
+      return;
     }
 
     // The user started a paragraph with an ordered list item pattern.
     // Convert the paragraph to an unordered list item.
+    final continuingListItemNode = createNextListItemNode(
+      paragraph,
+      match: match,
+      numberTyped: numberTyped,
+      indent: nextOrderedListItem.indent,
+    );
+
     requestDispatcher.execute([
       ReplaceNodeRequest(
         existingNodeId: paragraph.id,
-        newNode: ListItemNode.ordered(
-          id: paragraph.id,
-          text: AttributedText(),
-        ),
+        newNode: continuingListItemNode,
       ),
       ChangeSelectionRequest(
         DocumentSelection.collapsed(
@@ -227,12 +237,91 @@ class OrderedListItemConversionReaction extends ParagraphPrefixConversionReactio
       ),
     ]);
   }
+
+  /// Checks if the [numberTyped] at the start of the [paragraph] should continue an
+  /// existing list, and returns the configuration of that new ordered list item, or returns
+  /// `null` if no list continuation is desired.
+  NextOrderedListItem? _maybeContinueList(Document document, ParagraphNode paragraph, int numberTyped) {
+    if (continuationStrategy != null) {
+      return continuationStrategy!.call(document, paragraph, numberTyped);
+    }
+
+    // Check if the user typed a number that continues the sequence of an upstream
+    // ordered list item. For example, the list has the items 1, 2, 3 and 4,
+    // and the user types " 5. ".
+    final upstreamNode = document.getNodeBeforeById(paragraph.id);
+    if (upstreamNode == null || upstreamNode is! ListItemNode || upstreamNode.type != ListItemType.ordered) {
+      // There isn't an ordered list item immediately before this paragraph. Fizzle.
+      return null;
+    }
+
+    // The node immediately before this paragraph is an ordered list item. Compute its ordinal value,
+    // so we can check if the user typed the next number in the sequence.
+    final int upstreamListItemOrdinalValue = computeListItemOrdinalValue(upstreamNode, document);
+    if (numberTyped != upstreamListItemOrdinalValue + 1) {
+      // The user typed a number that doesn't continue the sequence of the upstream ordered list item.
+      return null;
+    }
+
+    return NextOrderedListItem(
+      // In this implementation, we don't care about the ordinal value
+      // because it's auto-computed when laying out the document UI.
+      indent: upstreamNode.indent,
+    );
+  }
+
+  /// Creates the [ListItemNode] that will replace the paragraph with the typed
+  /// prefix.
+  ///
+  /// This method is protected so that client apps can choose their own implementation
+  /// of list items, if needed.
+  @protected
+  ListItemNode createNextListItemNode(
+    ParagraphNode paragraph, {
+    required String match,
+    required int numberTyped,
+    required int indent,
+  }) {
+    return ListItemNode.ordered(
+      id: paragraph.id,
+      text: paragraph.text.copy().removeRegion(
+            startOffset: 0,
+            endOffset: match.length,
+          ),
+      indent: indent,
+    );
+  }
+}
+
+/// Strategy for deciding whether a typed prefix number should continue an existing list,
+/// and if so, what the next number should be.
+///
+/// Contract:
+///  * Returns `null` if no continuation is desired.
+///  * Returns a non-null [NextOrderedListItem.ordinalValue], if the app cares about explicit
+///    ordinal values per list item, or a `null` [NextOrderedListItem.ordinalValue] if the app
+///    auto-increments list items as the document UI is built.
+///  * Returns the desired indent of the new list item in [NextOrderedListItem.indent].
+typedef OrderedListContinuationStrategy = NextOrderedListItem? Function(
+    Document document, ParagraphNode paragraph, int typedOrdinal);
+
+/// Data structure that reports the configuration for a new ordered list item that
+/// should be created due to an automatic prefix conversion, e.g., typing "1. ".
+class NextOrderedListItem {
+  const NextOrderedListItem({
+    this.ordinalValue,
+    this.indent = 0,
+  })  : assert(ordinalValue == null || ordinalValue >= 0, "ordinalValue must be null or >= 0, but it was $ordinalValue"),
+        assert(indent >= 0, "indent must be >= 0, but it was $indent");
+
+  final int? ordinalValue;
+  final int indent;
 }
 
 /// Adjusts a [ParagraphNode] to use a blockquote block attribution when a
 /// user types " > " (or similar) at the start of the paragraph.
 class BlockquoteConversionReaction extends ParagraphPrefixConversionReaction {
-  static final _blockquotePattern = RegExp(r'^>\s$');
+  static final _blockquotePattern = RegExp(r"^>\s$");
 
   const BlockquoteConversionReaction();
 
@@ -255,7 +344,7 @@ class BlockquoteConversionReaction extends ParagraphPrefixConversionReaction {
         newNode: ParagraphNode(
           id: paragraph.id,
           text: AttributedText(),
-          metadata: {
+          metadata: const {
             "blockType": blockquoteAttribution,
           },
         ),
@@ -284,7 +373,7 @@ class BlockquoteConversionReaction extends ParagraphPrefixConversionReaction {
 class HorizontalRuleConversionReaction extends EditReaction {
   // Matches "---" or "—-" (an em-dash followed by a regular dash) at the beginning of a line,
   // followed by a space.
-  static final _hrPattern = RegExp(r'^(---|—-)\s');
+  static final _hrPattern = RegExp(r"^(---|—-)\s");
 
   const HorizontalRuleConversionReaction();
 
@@ -314,7 +403,7 @@ class HorizontalRuleConversionReaction extends EditReaction {
     }
 
     final textInsertionEvent = edit.change as TextInsertionEvent;
-    final paragraph = document.getNodeById(textInsertionEvent.nodeId) as TextNode;
+    final paragraph = document.getNodeById(textInsertionEvent.nodeId)! as TextNode;
     final match = _hrPattern.firstMatch(paragraph.text.toPlainText())?.group(0);
     if (match == null) {
       return;
@@ -355,8 +444,8 @@ class HorizontalRuleConversionReaction extends EditReaction {
 /// the beginning of a paragraph, which matches a given [RegExp].
 abstract class ParagraphPrefixConversionReaction extends EditReaction {
   const ParagraphPrefixConversionReaction({
-    bool requireSpaceInsertion = true,
-  }) : _requireSpaceInsertion = requireSpaceInsertion;
+    this._requireSpaceInsertion = true,
+  });
 
   /// Whether the [_prefixPattern] requires a trailing space.
   ///
@@ -370,8 +459,8 @@ abstract class ParagraphPrefixConversionReaction extends EditReaction {
   RegExp get pattern;
 
   @override
-  void react(EditContext editContext, RequestDispatcher requestDispatcher, List<EditEvent> changeList) {
-    final document = editContext.document;
+  void react(EditContext editorContext, RequestDispatcher requestDispatcher, List<EditEvent> changeList) {
+    final document = editorContext.document;
     final typedText = EditInspector.findLastTextUserTyped(document, changeList);
     if (typedText == null) {
       return;
@@ -392,7 +481,7 @@ abstract class ParagraphPrefixConversionReaction extends EditReaction {
 
     // The user started a paragraph with the desired pattern. Delegate to the subclass
     // to do whatever it wants.
-    onPrefixMatched(editContext, requestDispatcher, changeList, paragraph, match);
+    onPrefixMatched(editorContext, requestDispatcher, changeList, paragraph, match);
   }
 
   /// Hook, called by the superclass, when the user starts the given [paragraph] with
@@ -413,7 +502,7 @@ class ImageUrlConversionReaction extends EditReaction {
   const ImageUrlConversionReaction();
 
   @override
-  void react(EditContext editContext, RequestDispatcher requestDispatcher, List<EditEvent> changeList) {
+  void react(EditContext editorContext, RequestDispatcher requestDispatcher, List<EditEvent> changeList) {
     if (changeList.isEmpty) {
       return;
     }
@@ -434,7 +523,7 @@ class ImageUrlConversionReaction extends EditReaction {
       return;
     }
 
-    final document = editContext.document;
+    final document = editorContext.document;
     final previousNode = document.getNodeById(selectionChange.oldSelection!.extent.nodeId);
     if (previousNode is! ParagraphNode) {
       // The intention indicated that the user pressed "enter" from a paragraph
@@ -472,22 +561,22 @@ class ImageUrlConversionReaction extends EditReaction {
     // an image.
     // TODO: move the URL lookup into a behavior within the node. We don't want async reaction behaviors.
     final originalText = previousNode.text.toPlainText();
-    _isImageUrl(url).then((isImage) {
+    unawaited(_isImageUrl(url).then((isImage) {
       if (!isImage) {
         editorOpsLog.finer("Checked URL, but it's not an image");
         return;
       }
 
       // The URL is an image. Convert the node.
-      editorOpsLog.finer('The URL is an image. Converting the ParagraphNode to an ImageNode.');
+      editorOpsLog.finer("The URL is an image. Converting the ParagraphNode to an ImageNode.");
       final node = document.getNodeById(previousNode.id);
       if (node is! ParagraphNode) {
-        editorOpsLog.finer('The node has become something other than a ParagraphNode ($node). Can\'t convert node.');
+        editorOpsLog.finer("The node has become something other than a ParagraphNode ($node). Can't convert node.");
         return;
       }
       final currentText = node.text.toPlainText();
       if (currentText.trim() != originalText.trim()) {
-        editorOpsLog.finer('The node content changed in a non-trivial way. Aborting node conversion.');
+        editorOpsLog.finer("The node content changed in a non-trivial way. Aborting node conversion.");
         return;
       }
 
@@ -502,7 +591,7 @@ class ImageUrlConversionReaction extends EditReaction {
           newNode: imageNode,
         ),
       ]);
-    });
+    }));
   }
 
   Future<bool> _isImageUrl(String url) async {
@@ -517,22 +606,22 @@ class ImageUrlConversionReaction extends EditReaction {
     try {
       response = await http.get(Uri.parse(url));
     } on SocketException catch (e) {
-      editorOpsLog.fine('Failed to load URL: ${e.message}');
+      editorOpsLog.fine("Failed to load URL: ${e.message}");
       return false;
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      editorOpsLog.fine('Failed to load URL: ${response.statusCode} - ${response.reasonPhrase}');
+      editorOpsLog.fine("Failed to load URL: ${response.statusCode} - ${response.reasonPhrase}");
       return false;
     }
 
-    final contentType = response.headers['content-type'];
+    final contentType = response.headers["content-type"];
     if (contentType == null) {
-      editorOpsLog.fine('Failed to determine URL content type.');
+      editorOpsLog.fine("Failed to determine URL content type.");
       return false;
     }
-    if (!contentType.startsWith('image/')) {
-      editorOpsLog.fine('URL is not an image. Ignoring');
+    if (!contentType.startsWith("image/")) {
+      editorOpsLog.fine("URL is not an image. Ignoring");
       return false;
     }
 
@@ -561,16 +650,16 @@ class LinkifyReaction extends EditReaction {
   final LinkUpdatePolicy updatePolicy;
 
   @override
-  void react(EditContext editContext, RequestDispatcher requestDispatcher, List<EditEvent> edits) {
-    final document = editContext.document;
-    final composer = editContext.find<MutableDocumentComposer>(Editor.composerKey);
+  void react(EditContext editorContext, RequestDispatcher requestDispatcher, List<EditEvent> changeList) {
+    final document = editorContext.document;
+    final composer = editorContext.find<MutableDocumentComposer>(Editor.composerKey);
     final selection = composer.selection;
 
-    bool didInsertSpace = false;
+    var didInsertSpace = false;
 
     TextInsertionEvent? linkifyCandidate;
-    for (int i = 0; i < edits.length; i++) {
-      final edit = edits[i];
+    for (var i = 0; i < changeList.length; i++) {
+      final edit = changeList[i];
       if (edit is DocumentEdit) {
         final change = edit.change;
         if (change is TextInsertionEvent && change.text.toPlainText() == " ") {
@@ -614,7 +703,7 @@ class LinkifyReaction extends EditReaction {
 
         // The caret sits directly after an inserted space. Get the word before
         // the space from the document, and linkify, if it fits a schema.
-        final textNode = document.getNodeById(linkifyCandidate.nodeId) as TextNode;
+        final textNode = document.getNodeById(linkifyCandidate.nodeId)! as TextNode;
         _extractUpstreamWordAndLinkify(textNode.text, linkifyCandidate.offset);
       } else if ((edit is SubmitParagraphIntention && edit.isStart) ||
           (edit is SplitParagraphIntention && edit.isStart) ||
@@ -623,13 +712,13 @@ class LinkifyReaction extends EditReaction {
         // The user is splitting a node or submit a paragraph. For example, by pressing ENTER.
         // Get the nodeId on the next change to try to linkify the text.
 
-        if (i >= edits.length - 1) {
+        if (i >= changeList.length - 1) {
           // The current edit is the last on the list.
           // We can't get the node id.
           continue;
         }
 
-        final nextEdit = edits[i + 1];
+        final nextEdit = changeList[i + 1];
         if (nextEdit is DocumentEdit && nextEdit.change is NodeChangeEvent) {
           final editedNode = document.getNodeById((nextEdit.change as NodeChangeEvent).nodeId);
           if (editedNode is TextNode) {
@@ -641,7 +730,7 @@ class LinkifyReaction extends EditReaction {
 
     if (!didInsertSpace) {
       // We didn't linkify any text. Check if we need to update an URL.
-      _tryUpdateLinkAttribution(requestDispatcher, document, composer, edits);
+      _tryUpdateLinkAttribution(requestDispatcher, document, composer, changeList);
     }
   }
 
@@ -663,16 +752,16 @@ class LinkifyReaction extends EditReaction {
     }
 
     // Try to linkify.
-    final uri = tryToParseUrl(word);
-    if (uri == null) {
+    final url = tryToFindUrlInWord(word);
+    if (url == null) {
       // No link in the word. Fizzle.
       return;
     }
 
     // We found a link. Attribute it.
     text.addAttribution(
-      LinkAttribution.fromUri(uri),
-      SpanRange(wordStartOffset, endOffset - 1),
+      LinkAttribution.fromUri(url.uri),
+      SpanRange(wordStartOffset + url.range.start, wordStartOffset + url.range.end - 1),
     );
   }
 
@@ -758,7 +847,7 @@ class LinkifyReaction extends EditReaction {
     // altered text.
 
     final changedNodeId = insertionOrDeletionEvent.nodeId;
-    final changedNodeText = (document.getNodeById(changedNodeId) as TextNode).text;
+    final changedNodeText = (document.getNodeById(changedNodeId)! as TextNode).text;
 
     AttributionSpan? upstreamLinkAttribution;
     AttributionSpan? downstreamLinkAttribution;
@@ -910,7 +999,17 @@ class LinkifyReaction extends EditReaction {
 // TODO: Make this private again. It was private, but we have some split linkification between the reaction
 //       and the paste behavior in common_editor_operations. Once we create a way for reactions to identify
 //       paste behaviors, move the paste linkification into the linkify reaction and make this private again.
-Uri? tryToParseUrl(String word) {
+Uri? tryToParseUrl(String word) => tryToFindUrlInWord(word)?.uri;
+
+/// Finds a URL, or an email, within the given [word], returning the parsed [Uri]
+/// along with the [TextRange] of the URL within [word].
+///
+/// For an email, the range covers only the email, plus any "mailto:" prefix, so that
+/// surrounding characters, e.g., the brackets in `<ben@example.com>`, aren't linked.
+/// For any other URL, the range covers the whole [word].
+({Uri uri, TextRange range})? tryToFindUrlInWord(String word) {
+  final wholeWord = TextRange(start: 0, end: word.length);
+
   // First, try extracting emails.
   final extractedEmails = linkify(
     word,
@@ -925,10 +1024,30 @@ Uri? tryToParseUrl(String word) {
   final int emailCount = extractedEmails.fold(0, (value, element) => element is EmailElement ? value + 1 : value);
   if (emailCount == 1) {
     // Found exactly one email. Create and return a link attribution.
-    final emailElement = extractedEmails.first as EmailElement;
-    return Uri(
+    // The email isn't necessarily the first element, e.g., "<ben@example.com>"
+    // starts with a text element for "<".
+    final emailIndex = extractedEmails.indexWhere((element) => element is EmailElement);
+    final emailElement = extractedEmails[emailIndex] as EmailElement;
+    final uri = Uri(
       scheme: "mailto",
       path: emailElement.emailAddress,
+    );
+
+    // Find the email within the word. The elements before the email are text elements,
+    // which hold the original text, so their lengths add up to the email's start offset.
+    // linkify removes any "mailto:" prefix from the email element, so search for the
+    // email address from that offset, and include anything in between, i.e., "mailto:".
+    final emailStart = extractedEmails.take(emailIndex).fold(0, (offset, element) => offset + element.text.length);
+    final addressStart = word.indexOf(emailElement.emailAddress, emailStart);
+    if (addressStart < 0) {
+      // We couldn't find the email in the word. This shouldn't happen, but if it does,
+      // link the whole word, rather than risk linking the wrong characters.
+      return (uri: uri, range: wholeWord);
+    }
+
+    return (
+      uri: uri,
+      range: TextRange(start: emailStart, end: addressStart + emailElement.emailAddress.length),
     );
   }
 
@@ -951,11 +1070,11 @@ Uri? tryToParseUrl(String word) {
       final uri = Uri.parse(word);
       if (uri.hasScheme) {
         // URL is fully specified. Return it.
-        return uri;
+        return (uri: uri, range: wholeWord);
       }
 
       // The URL is missing a scheme. Add "https:" and re-parse.
-      return Uri.parse("https://$word");
+      return (uri: Uri.parse("https://$word"), range: wholeWord);
     } catch (exception) {
       // Something went wrong parsing the link. Fizzle.
       return null;
@@ -964,7 +1083,8 @@ Uri? tryToParseUrl(String word) {
 
   // Third, try directly parsing a non-http URL.
   if (word.contains("://")) {
-    return Uri.tryParse(word);
+    final uri = Uri.tryParse(word);
+    return uri != null ? (uri: uri, range: wholeWord) : null;
   }
 
   // Didn't find a URL in the given text.
@@ -1034,9 +1154,9 @@ class DashConversionReaction extends EditReaction {
       return;
     }
 
-    final insertionNode = document.getNodeById(dashInsertionEvent.nodeId) as TextNode;
+    final insertionNode = document.getNodeById(dashInsertionEvent.nodeId)! as TextNode;
     final upstreamCharacter = insertionNode.text.toPlainText()[dashInsertionEvent.offset - 1];
-    if (upstreamCharacter != '-') {
+    if (upstreamCharacter != "-") {
       return;
     }
 
@@ -1075,7 +1195,7 @@ class DashConversionReaction extends EditReaction {
   }
 }
 
-class EditInspector {
+abstract final class EditInspector {
   /// Returns `true` if the given [edits] end with the user typing a space anywhere
   /// within a [TextNode], e.g., typing a " " between two words in a paragraph.
   static bool didTypeSpace(Document document, List<EditEvent> edits) {
@@ -1177,8 +1297,6 @@ class EditInspector {
       textInsertionEvent.text,
     );
   }
-
-  EditInspector._();
 }
 
 class UserTypedText {

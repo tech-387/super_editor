@@ -1,17 +1,15 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_robots/flutter_test_robots.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:follow_the_leader/follow_the_leader.dart';
-import 'package:super_editor/src/infrastructure/platforms/android/selection_handles.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
-import 'package:super_keyboard/test/keyboard_simulator.dart';
-import 'package:super_text_layout/super_text_layout.dart';
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_robots/flutter_test_robots.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:follow_the_leader/follow_the_leader.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/infrastructure/platforms/android/selection_handles.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
+import "package:super_keyboard/test/keyboard_simulator.dart";
 
-import '../../test_runners.dart';
-import '../../test_tools.dart';
-import '../supereditor_test_tools.dart';
+import "../../test_runners.dart";
+import "../../test_tools.dart";
 
 void main() {
   group("SuperEditor > Android > overlay controls >", () {
@@ -34,7 +32,7 @@ void main() {
 
       // Press and drag the caret somewhere else in the paragraph.
       final gesture = await tester.tapDownInParagraph("1", 200);
-      for (int i = 0; i < 5; i += 1) {
+      for (var i = 0; i < 5; i += 1) {
         await gesture.moveBy(const Offset(24, 0));
         await tester.pump();
       }
@@ -56,7 +54,7 @@ void main() {
 
       // Press and drag the caret somewhere else in the paragraph.
       final gesture = await tester.pressDownOnCollapsedMobileHandle();
-      for (int i = 0; i < 5; i += 1) {
+      for (var i = 0; i < 5; i += 1) {
         await gesture.moveBy(const Offset(24, 0));
         await tester.pump();
       }
@@ -70,7 +68,31 @@ void main() {
       await tester.pump(kTapMinTime);
     });
 
-    testWidgetsOnAndroid("shows and hides toolbar upon tap on collapsed handle", (tester) async {
+    testWidgetsOnAndroid("toggles toolbar upon tap on caret (with software keyboard)", (tester) async {
+      await _pumpSingleParagraphApp(tester);
+
+      // Place the caret at the beginning of the document.
+      await tester.tapInParagraph("1", 0);
+
+      // Ensure the toolbar isn't visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+
+      // Tap the caret to show the toolbar.
+      await tester.tapInParagraph("1", 0);
+      await tester.pump();
+
+      // Ensure the toolbar is visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isTrue);
+
+      // Tap the caret to hide the toolbar.
+      await tester.tapOnCollapsedMobileHandle();
+      await tester.pump();
+
+      // Ensure the toolbar isn't visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+    });
+
+    testWidgetsOnAndroid("toggles toolbar upon tap on collapsed handle (with software keyboard)", (tester) async {
       await _pumpSingleParagraphApp(tester);
 
       // Place the caret at the beginning of the document.
@@ -91,6 +113,110 @@ void main() {
       await tester.pump();
 
       // Ensure the toolbar isn't visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+    });
+
+    testWidgetsOnAndroid("hides toolbar when the IME connection closes (with software keyboard)", (tester) async {
+      await _pumpSingleParagraphApp(tester);
+
+      // Place the caret at the beginning of the document.
+      await tester.tapInParagraph("1", 0);
+
+      // Ensure the toolbar isn't visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+
+      // Tap the caret to show the toolbar.
+      await tester.tapInParagraph("1", 0);
+      await tester.pump();
+
+      // Ensure the toolbar is visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isTrue);
+
+      // Take the IME connection away from Super Editor. The best we can do to
+      // simulate this is to move the focus somewhere else. In practice, this is
+      // how it actually occurs. It's not obvious under which circumstances the OS
+      // forcibly reclaims the IME, or how we should simulate that in tests.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await tester.pump();
+
+      // Ensure that the toolbar is hidden.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+    });
+
+    testWidgetsOnAndroid("toggles toolbar upon tap on caret (with hardware keyboard)", (tester) async {
+      await _pumpSingleParagraphApp(tester, simulateSoftwareKeyboardAppearance: false);
+
+      // Place the caret at the beginning of the document.
+      await tester.tapInParagraph("1", 0);
+
+      // Ensure the toolbar isn't visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+
+      // Tap the caret to show the toolbar.
+      await tester.tapInParagraph("1", 0);
+      await tester.pump();
+
+      // Ensure the toolbar is visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isTrue);
+
+      // Tap the caret to hide the toolbar.
+      await tester.tapOnCollapsedMobileHandle();
+      await tester.pump();
+
+      // Ensure the toolbar isn't visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+    });
+
+    testWidgetsOnAndroid("toggles toolbar upon tap on collapsed handle (with hardware keyboard)", (tester) async {
+      await _pumpSingleParagraphApp(tester, simulateSoftwareKeyboardAppearance: false);
+
+      // Place the caret at the beginning of the document.
+      await tester.placeCaretInParagraph("1", 0);
+
+      // Ensure the toolbar isn't visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+
+      // Tap the drag handle to show the toolbar.
+      await tester.tapOnCollapsedMobileHandle();
+      await tester.pump();
+
+      // Ensure the toolbar is visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isTrue);
+
+      // Tap the drag handle to hide the toolbar.
+      await tester.tapOnCollapsedMobileHandle();
+      await tester.pump();
+
+      // Ensure the toolbar isn't visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+    });
+
+    testWidgetsOnAndroid("hides toolbar when the IME connection closes (with hardware keyboard)", (tester) async {
+      await _pumpSingleParagraphApp(tester, simulateSoftwareKeyboardAppearance: false);
+
+      // Place the caret at the beginning of the document.
+      await tester.tapInParagraph("1", 0);
+
+      // Ensure the toolbar isn't visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
+
+      // Tap the caret to show the toolbar.
+      await tester.tapInParagraph("1", 0);
+      await tester.pump();
+
+      // Ensure the toolbar is visible.
+      expect(SuperEditorInspector.isMobileToolbarVisible(), isTrue);
+
+      // Take the IME connection away from Super Editor. The best we can do to
+      // simulate this is to move the focus somewhere else. In practice, this is
+      // how it actually occurs. It's not obvious under which circumstances the OS
+      // forcibly reclaims the IME, or how we should simulate that in tests.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await tester.pump();
+
+      // Ensure that the toolbar is hidden.
       expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
     });
 
@@ -182,14 +308,14 @@ void main() {
 
       // The decision about showing the toolbar depends on the keyboard visibility.
       // Simulate the keyboard being visible immediately after the IME is connected.
-      TestSuperKeyboard.install(id: '1', tester, keyboardAnimationTime: Duration.zero);
-      addTearDown(() => TestSuperKeyboard.uninstall('1'));
+      TestSuperKeyboard.install(id: "1", vsync: tester, keyboardAnimationTime: Duration.zero);
+      addTearDown(() => TestSuperKeyboard.uninstall("1"));
 
       // Ensure the toolbar is not visible.
       expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
 
       // Long press to show the toolbar.
-      final gesture = await tester.longPressDownInParagraph('1', 0);
+      final gesture = await tester.longPressDownInParagraph("1", 0);
 
       // Ensure the toolbar is visible.
       expect(SuperEditorInspector.isMobileToolbarVisible(), isTrue);
@@ -202,7 +328,7 @@ void main() {
       expect(SuperEditorInspector.isMobileToolbarVisible(), isTrue);
 
       // Type a character to hide the toolbar.
-      await tester.typeImeText('a');
+      await tester.typeImeText("a");
 
       // Ensure the toolbar is not visible.
       expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
@@ -216,7 +342,7 @@ void main() {
 
       // Press and drag upstream handle
       final gesture = await tester.pressDownOnUpstreamMobileHandle();
-      for (int i = 0; i < 5; i += 1) {
+      for (var i = 0; i < 5; i += 1) {
         await gesture.moveBy(const Offset(-24, 0));
         await tester.pump();
       }
@@ -234,11 +360,11 @@ void main() {
       await _pumpSingleParagraphApp(tester);
 
       // Select the word "Lorem".
-      await tester.doubleTapInParagraph('1', 1);
+      await tester.doubleTapInParagraph("1", 1);
 
       // Press the upstream drag handle and drag it downstream until "Lorem|" to collapse the selection.
       final gesture = await tester.pressDownOnUpstreamMobileHandle();
-      await gesture.moveBy(SuperEditorInspector.findDeltaBetweenCharactersInTextNode('1', 0, 5));
+      await gesture.moveBy(SuperEditorInspector.findDeltaBetweenCharactersInTextNode("1", 0, 5));
       await tester.pump();
 
       // Ensure that the selection collapsed.
@@ -246,7 +372,7 @@ void main() {
         SuperEditorInspector.findDocumentSelection(),
         selectionEquivalentTo(
           const DocumentSelection.collapsed(
-            position: DocumentPosition(nodeId: '1', nodePosition: TextNodePosition(offset: 5)),
+            position: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 5)),
           ),
         ),
       );
@@ -254,7 +380,7 @@ void main() {
       // Find the rectangle for the selected character.
       final documentLayout = SuperEditorInspector.findDocumentLayout();
       final selectedPositionRect = documentLayout.getRectForPosition(
-        const DocumentPosition(nodeId: '1', nodePosition: TextNodePosition(offset: 5)),
+        const DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 5)),
       )!;
 
       // Ensure that the drag handles are visible and in the correct location.
@@ -318,7 +444,7 @@ void main() {
       expect(SuperEditorInspector.findMobileExpandedDragHandles(), findsNWidgets(2));
 
       // Press backspace to delete the word "Lorem" while the expanded handles are visible.
-      await tester.ime.backspace(getter: imeClientGetter);
+      await tester.ime.backspace();
 
       // Ensure the toolbar and the drag handles were hidden.
       expect(SuperEditorInspector.isMobileToolbarVisible(), isFalse);
@@ -373,7 +499,7 @@ void main() {
       ).pump();
 
       // Place the caret at the beginning of the document to show the collapsed handle.
-      await tester.placeCaretInParagraph('1', 0);
+      await tester.placeCaretInParagraph("1", 0);
 
       // Ensure the custom handle is used.
       expect(find.byKey(collapsedFinderKey), findsOneWidget);
@@ -423,15 +549,15 @@ void main() {
       ).pump();
 
       // Double tap to select the first word and show the expanded handles.
-      await tester.doubleTapInParagraph('1', 0);
+      await tester.doubleTapInParagraph("1", 0);
 
       // Ensure the custom handles are used.
       expect(find.byKey(upstreamFinderKey), findsOneWidget);
       expect(find.byKey(downstreamFinderKey), findsOneWidget);
     });
 
-    group('shows magnifier above the caret when dragging the collapsed handle', () {
-      testWidgetsOnAndroid('with an ancestor scrollable', (tester) async {
+    group("shows magnifier above the caret when dragging the collapsed handle", () {
+      testWidgetsOnAndroid("with an ancestor scrollable", (tester) async {
         final scrollController = ScrollController();
 
         // Pump the editor inside a CustomScrollView with a number of widgets
@@ -451,7 +577,7 @@ void main() {
                       slivers: [
                         SliverList(
                           delegate: SliverChildBuilderDelegate(
-                            (BuildContext context, int index) => Text('$index'),
+                            (BuildContext context, int index) => Text("$index"),
                             childCount: 50,
                           ),
                         ),
@@ -476,7 +602,7 @@ void main() {
 
         // Press and drag the caret somewhere else in the paragraph.
         final gesture = await tester.pressDownOnCollapsedMobileHandle();
-        for (int i = 0; i < 5; i += 1) {
+        for (var i = 0; i < 5; i += 1) {
           await gesture.moveBy(const Offset(24, 0));
           await tester.pump();
         }
@@ -500,7 +626,7 @@ void main() {
         await tester.pump(kTapMinTime);
       });
 
-      testWidgetsOnAndroid('without an ancestor scrollable', (tester) async {
+      testWidgetsOnAndroid("without an ancestor scrollable", (tester) async {
         final scrollController = ScrollController();
 
         await tester //
@@ -523,7 +649,7 @@ void main() {
 
         // Press and drag the caret somewhere else in the paragraph.
         final gesture = await tester.pressDownOnCollapsedMobileHandle();
-        for (int i = 0; i < 5; i += 1) {
+        for (var i = 0; i < 5; i += 1) {
           await gesture.moveBy(const Offset(24, 0));
           await tester.pump();
         }
@@ -547,7 +673,7 @@ void main() {
         await tester.pump(kTapMinTime);
       });
 
-      testWidgetsOnAndroid('without an ancestor scrollable having widgets above the editor', (tester) async {
+      testWidgetsOnAndroid("without an ancestor scrollable having widgets above the editor", (tester) async {
         final scrollController = ScrollController();
 
         // Pump a tree with another widget above the editor,
@@ -588,7 +714,7 @@ void main() {
 
         // Press and drag the caret somewhere else in the paragraph.
         final gesture = await tester.pressDownOnCollapsedMobileHandle();
-        for (int i = 0; i < 5; i += 1) {
+        for (var i = 0; i < 5; i += 1) {
           await gesture.moveBy(const Offset(24, 0));
           await tester.pump();
         }
@@ -651,7 +777,7 @@ void main() {
         await _pumpSingleParagraphApp(tester);
 
         final gesture = await tester.longPressDownInParagraph("1", 1);
-        for (int i = 0; i < 5; i += 1) {
+        for (var i = 0; i < 5; i += 1) {
           await gesture.moveBy(const Offset(-24, 0));
           await tester.pump();
         }
@@ -686,7 +812,7 @@ void main() {
 
         // Long press and drag so that the magnifier appears.
         final gesture = await tester.longPressDownInParagraph("1", 1);
-        for (int i = 0; i < 5; i += 1) {
+        for (var i = 0; i < 5; i += 1) {
           await gesture.moveBy(const Offset(-24, 0));
           await tester.pump();
         }
@@ -717,10 +843,14 @@ void main() {
   });
 }
 
-Future<TestDocumentContext> _pumpSingleParagraphApp(WidgetTester tester) async {
+Future<TestDocumentContext> _pumpSingleParagraphApp(
+  WidgetTester tester, {
+  bool simulateSoftwareKeyboardAppearance = true,
+}) async {
   return await tester
       .createDocument()
       // Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor...
       .withSingleParagraph()
+      .simulateSoftwareKeyboardInsets(simulateSoftwareKeyboardAppearance)
       .pump();
 }

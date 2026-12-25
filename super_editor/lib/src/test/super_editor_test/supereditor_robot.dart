@@ -1,15 +1,37 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_robots/flutter_test_robots.dart';
-import 'package:super_editor/src/test/ime.dart';
-import 'package:super_editor/super_editor.dart';
+import "package:flutter/foundation.dart";
+import "package:flutter/gestures.dart";
+import "package:flutter/services.dart";
+import "package:flutter/widgets.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_robots/flutter_test_robots.dart";
+import "package:super_editor/super_editor.dart";
 
 /// Extensions on [WidgetTester] for interacting with a [SuperEditor] the way
 /// a user would.
 extension SuperEditorRobot on WidgetTester {
+  Future<void> placeCaretInComponent(
+    String nodeId,
+    NodePosition nodePosition, {
+    Finder? superEditorFinder,
+    bool settle = true,
+  }) async {
+    // Calculate the global tap position for the node position.
+    final globalTapOffset = _findGlobalOffsetForPosition(nodeId, nodePosition);
+
+    // TODO: check that the tap offset is visible within the viewport. Add option to
+    // auto-scroll, or throw exception when it's not tappable.
+
+    // Tap the desired number of times in SuperEditor at the given position.
+    await tapAt(globalTapOffset);
+
+    // Pump long enough to prevent the next tap from being seen as a sequence on top of these taps.
+    await pump(kTapTimeout);
+
+    if (settle) {
+      await pumpAndSettle();
+    }
+  }
+
   /// Place the caret at the given [offset] in a paragraph with the given [nodeId],
   /// by simulating a user gesture.
   ///
@@ -148,7 +170,7 @@ extension SuperEditorRobot on WidgetTester {
     // auto-scroll, or throw exception when it's not tappable.
 
     // Tap the desired number of times in SuperEditor at the given position.
-    for (int i = 0; i < tapCount; i += 1) {
+    for (var i = 0; i < tapCount; i += 1) {
       await tapAt(globalTapOffset);
       await pump(kTapMinTime + const Duration(milliseconds: 1));
     }
@@ -181,6 +203,29 @@ extension SuperEditorRobot on WidgetTester {
     await tapAt(globalTapOffset);
     await pump(kTapMinTime);
     await tapAt(globalTapOffset);
+  }
+
+  /// Double-taps at the offset that's between the center of [position1] and [position2],
+  /// placed between them at the given [alignment] (defaults to center).
+  ///
+  /// {@macro supereditor_finder}
+  Future<void> doubleTapBetweenDocumentPositions(
+    DocumentPosition position1,
+    DocumentPosition position2, [
+    Alignment alignment = Alignment.center,
+    Finder? superEditorFinder,
+  ]) async {
+    final documentLayout = _findDocumentLayout(superEditorFinder);
+
+    final caret1 = documentLayout.getCaretForPosition(position1);
+    final caret2 = documentLayout.getCaretForPosition(position2);
+    final rect = Rect.fromLTRB(caret1.x, caret1.top, caret2.x, caret1.bottom);
+
+    final tapOffset = alignment.withinRect(rect);
+
+    await tapAt(tapOffset);
+    await pump(kTapMinTime);
+    await tapAt(tapOffset);
   }
 
   /// Triple-taps at the center of the content at the given [position] within a [SuperEditor].
@@ -317,7 +362,7 @@ extension SuperEditorRobot on WidgetTester {
   Future<TestGesture> pressDownOnCollapsedMobileHandle() async {
     final handleElement = find.byKey(DocumentKeys.androidCaretHandle).evaluate().firstOrNull;
     assert(handleElement != null, "Tried to press down on Android collapsed handle but no handle was found.");
-    final renderHandle = handleElement!.renderObject as RenderBox;
+    final renderHandle = handleElement!.renderObject! as RenderBox;
     final handleCenter = renderHandle.localToGlobal(renderHandle.size.center(Offset.zero));
 
     final gesture = await startGesture(handleCenter);
@@ -327,7 +372,7 @@ extension SuperEditorRobot on WidgetTester {
   Future<void> tapOnCollapsedMobileHandle() async {
     final handleElement = find.byKey(DocumentKeys.androidCaretHandle).evaluate().firstOrNull;
     assert(handleElement != null, "Tried to press down on Android collapsed handle but no handle was found.");
-    final renderHandle = handleElement!.renderObject as RenderBox;
+    final renderHandle = handleElement!.renderObject! as RenderBox;
     final handleCenter = renderHandle.localToGlobal(renderHandle.size.center(Offset.zero));
 
     await tapAt(handleCenter);
@@ -336,7 +381,7 @@ extension SuperEditorRobot on WidgetTester {
   Future<TestGesture> pressDownOnUpstreamMobileHandle() async {
     final handleElement = find.byKey(DocumentKeys.upstreamHandle).evaluate().firstOrNull;
     assert(handleElement != null, "Tried to press down on upstream handle but no handle was found.");
-    final renderHandle = handleElement!.renderObject as RenderBox;
+    final renderHandle = handleElement!.renderObject! as RenderBox;
     final handleCenter = renderHandle.localToGlobal(renderHandle.size.center(Offset.zero));
 
     final gesture = await startGesture(handleCenter);
@@ -346,7 +391,7 @@ extension SuperEditorRobot on WidgetTester {
   Future<TestGesture> pressDownOnDownstreamMobileHandle() async {
     final handleElement = find.byKey(DocumentKeys.downstreamHandle).evaluate().firstOrNull;
     assert(handleElement != null, "Tried to press down on upstream handle but no handle was found.");
-    final renderHandle = handleElement!.renderObject as RenderBox;
+    final renderHandle = handleElement!.renderObject! as RenderBox;
     final handleCenter = renderHandle.localToGlobal(renderHandle.size.center(Offset.zero));
 
     final gesture = await startGesture(handleCenter);
@@ -356,9 +401,14 @@ extension SuperEditorRobot on WidgetTester {
   /// Simulates typing [text], either as keyboard keys, or as insertion deltas of
   /// a software keyboard.
   ///
-  /// Provide an [imeOwnerFinder] if there are multiple [ImeOwner]s in the current
-  /// widget tree.
-  Future<void> typeTextAdaptive(String text, [Finder? imeOwnerFinder]) async {
+  /// The currently focused editor or text field receives the typed text.
+  Future<void> typeTextAdaptive(
+    String text, [
+    @Deprecated(
+      "The focused editor or text field receives the text automatically. Focus the target widget before typing.",
+    )
+    Finder? imeOwnerFinder,
+  ]) async {
     if (!testTextInput.hasAnyClients) {
       // There isn't any IME connections.
       // Type using the hardware keyboard.
@@ -366,16 +416,19 @@ extension SuperEditorRobot on WidgetTester {
       return;
     }
 
-    await ime.typeText(text, getter: () => imeClientGetter(imeOwnerFinder));
+    await ime.typeText(text);
   }
 
-  /// Types the given [text] into a [SuperEditor] by simulating IME text deltas from
-  /// the platform.
-  ///
-  /// Provide an [imeOwnerFinder] if there are multiple [ImeOwner]s in the current
-  /// widget tree.
-  Future<void> typeImeText(String text, [Finder? imeOwnerFinder]) async {
-    await ime.typeText(text, getter: () => imeClientGetter(imeOwnerFinder));
+  /// Types the given [text] into the currently focused editor or text field by
+  /// simulating IME text deltas from the platform.
+  Future<void> typeImeText(
+    String text, [
+    @Deprecated(
+      "The focused editor or text field receives the text automatically. Focus the target widget before typing.",
+    )
+    Finder? imeOwnerFinder,
+  ]) async {
+    await ime.typeText(text);
   }
 
   /// Simulates the user holding the spacebar and starting the floating cursor gesture.
@@ -401,14 +454,26 @@ extension SuperEditorRobot on WidgetTester {
     await _updateFloatingCursor(action: "FloatingCursorDragState.end", offset: Offset.zero);
   }
 
+  Offset _findGlobalOffsetForPosition(
+    String nodeId,
+    NodePosition position, [
+    Finder? superEditorFinder,
+  ]) {
+    final component = _findComponentForNode(nodeId, superEditorFinder);
+    final componentBox = component.context.findRenderObject()! as RenderBox;
+
+    final localTapOffset = _findOffsetInComponentForPosition(nodeId, position, superEditorFinder);
+    return componentBox.localToGlobal(localTapOffset);
+  }
+
   Offset _findGlobalOffsetForTextPosition(
     String nodeId,
     int offset,
     TextAffinity affinity, [
     Finder? superEditorFinder,
   ]) {
-    final textComponentKey = _findComponentKeyForTextNode(nodeId, superEditorFinder);
-    final textRenderBox = textComponentKey.currentContext!.findRenderObject() as RenderBox;
+    final textComponent = _findComponentForNode(nodeId, superEditorFinder);
+    final textRenderBox = textComponent.context.findRenderObject()! as RenderBox;
 
     final localTapOffset = _findLocalOffsetForTextPosition(nodeId, offset, affinity, superEditorFinder);
     return localTapOffset + textRenderBox.localToGlobal(Offset.zero);
@@ -420,8 +485,8 @@ extension SuperEditorRobot on WidgetTester {
     TextAffinity affinity, [
     Finder? superEditorFinder,
   ]) {
-    final textComponentKey = _findComponentKeyForTextNode(nodeId, superEditorFinder);
-    final textLayout = (textComponentKey.currentState as TextComponentState).textLayout;
+    final textComponent = _findComponentForNode(nodeId, superEditorFinder) as TextComponentState;
+    final textLayout = textComponent.textLayout;
 
     // Calculate the global tap position based on the TextLayout and desired
     // TextPosition.
@@ -443,41 +508,41 @@ extension SuperEditorRobot on WidgetTester {
       [Finder? superEditorFinder]) {
     final component = documentLayout.getComponentByNodeId(position.nodeId);
     if (component == null) {
-      throw Exception('No component found for node ID: ${position.nodeId}');
+      throw Exception("No component found for node ID: ${position.nodeId}");
     }
 
-    if (component.getBeginningPosition() is UpstreamDownstreamNodePosition) {
-      // The component is a block component. Compute the rect manually, because
-      // `getRectForPosition` returns always the rect of the whole block.
-      // The returned rect will be half of the width of the component.
-      final componentBox = component.context.findRenderObject() as RenderBox;
-      final edge = component.getEdgeForPosition(position.nodePosition);
-
-      final positionRect = position.nodePosition == const UpstreamDownstreamNodePosition.upstream()
-          // For upstream position, the edge is a zero width rect starting from the left.
-          ? Rect.fromLTWH(
-              edge.left,
-              edge.top,
-              componentBox.size.width / 2,
-              componentBox.size.height,
-            )
-          // For downstream position, the edge is a zero width rect starting at the right.
-          // Subtract half of the width to make it start from the center.
-          : Rect.fromLTWH(
-              edge.left - componentBox.size.width / 2,
-              edge.top,
-              componentBox.size.width / 2,
-              componentBox.size.height,
-            );
-
-      // Translate the rect to global coordinates.
-      final documentLayoutElement = _findDocumentLayoutElement(superEditorFinder);
-      final docOffset = componentBox.localToGlobal(Offset.zero, ancestor: documentLayoutElement.findRenderObject());
-      return positionRect.translate(docOffset.dx, docOffset.dy);
+    if (component.getBeginningPosition() is! UpstreamDownstreamNodePosition) {
+      // The component isn't a block node. Use the default implementation for getRectForPosition.
+      return documentLayout.getRectForPosition(position)!;
     }
 
-    // The component isn't a block node. Use the default implementation for getRectForPosition.
-    return documentLayout.getRectForPosition(position)!;
+    // The component is a block component. Compute the rect manually, because
+    // `getRectForPosition` returns always the rect of the whole block.
+    // The returned rect will be half of the width of the component.
+    final componentBox = component.context.findRenderObject()! as RenderBox;
+    final edge = component.getEdgeForPosition(position.nodePosition);
+
+    final positionRect = position.nodePosition == const UpstreamDownstreamNodePosition.upstream()
+        // For upstream position, the edge is a zero width rect starting from the left.
+        ? Rect.fromLTWH(
+            edge.left,
+            edge.top,
+            componentBox.size.width / 2,
+            componentBox.size.height,
+          )
+        // For downstream position, the edge is a zero width rect starting at the right.
+        // Subtract half of the width to make it start from the center.
+        : Rect.fromLTWH(
+            edge.left - componentBox.size.width / 2,
+            edge.top,
+            componentBox.size.width / 2,
+            componentBox.size.height,
+          );
+
+    // Translate the rect to global coordinates.
+    final documentLayoutElement = _findDocumentLayoutElement(superEditorFinder);
+    final docOffset = componentBox.localToGlobal(Offset.zero, ancestor: documentLayoutElement.findRenderObject());
+    return positionRect.translate(docOffset.dx, docOffset.dy);
   }
 
   /// Finds and returns the [DocumentLayout] within the only [SuperEditor] in the
@@ -499,19 +564,21 @@ extension SuperEditorRobot on WidgetTester {
     return layoutFinder.evaluate().single as StatefulElement;
   }
 
-  /// Finds the [GlobalKey] that's attached to the [TextComponent], which presents the
-  /// given [nodeId].
-  ///
-  /// The given [nodeId] must refer to a [TextNode] or subclass.
-  GlobalKey _findComponentKeyForTextNode(String nodeId, [Finder? superEditorFinder]) {
+  /// Finds the [DocumentComponent] for the given [nodeId], unwrapping a proxy
+  /// component to return its child.
+  DocumentComponent _findComponentForNode(String nodeId, [Finder? superEditorFinder]) {
     final documentLayout = _findDocumentLayout(superEditorFinder);
+    final component = documentLayout.getComponentByNodeId(nodeId);
+    return component is ProxyDocumentComponent ? component.childDocumentComponent! : component!;
+  }
 
-    final componentState = documentLayout.getComponentByNodeId(nodeId) as State;
-    if (componentState is ProxyDocumentComponent) {
-      return componentState.childDocumentComponentKey;
-    } else {
-      return componentState.widget.key as GlobalKey;
-    }
+  Offset _findOffsetInComponentForPosition(
+    String nodeId,
+    NodePosition position, [
+    Finder? superEditorFinder,
+  ]) {
+    final componentLayout = _findComponentForNode(nodeId, superEditorFinder);
+    return componentLayout.getOffsetForPosition(position);
   }
 
   Future<void> _updateFloatingCursor({required String action, required Offset offset}) async {

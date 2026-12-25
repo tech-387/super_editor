@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_robots/flutter_test_robots.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
+import "package:flutter/services.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_robots/flutter_test_robots.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
 
 void main() {
   group("Super Editor upstream Markdown reaction >", () {
@@ -46,13 +46,13 @@ void main() {
         // Simulate an insertion containing a composing region.
         await tester.ime.sendDeltas([
           const TextEditingDeltaInsertion(
-            oldText: '. ~strikethrough',
-            textInserted: '~',
+            oldText: ". ~strikethrough",
+            textInserted: "~",
             insertionOffset: 16,
             selection: TextSelection.collapsed(offset: 16),
             composing: TextRange.collapsed(16),
           )
-        ], getter: imeClientGetter);
+        ]);
         await tester.pump();
 
         expect(SuperEditorInspector.findTextInComponent(nodeId).toPlainText(), "strikethrough");
@@ -72,13 +72,13 @@ void main() {
         // Simulate an insertion containing a composing region.
         await tester.ime.sendDeltas([
           const TextEditingDeltaInsertion(
-            oldText: '. `code',
-            textInserted: '`',
+            oldText: ". `code",
+            textInserted: "`",
             insertionOffset: 7,
             selection: TextSelection.collapsed(offset: 7),
             composing: TextRange.collapsed(7),
           )
-        ], getter: imeClientGetter);
+        ]);
         await tester.pump();
 
         expect(SuperEditorInspector.findTextInComponent(nodeId).toPlainText(), "code");
@@ -537,6 +537,113 @@ void main() {
         );
       });
     });
+
+    group("with inline placeholders >", () {
+      testWidgets("inserts a placeholder after styled text", (tester) async {
+        final (document, editor) = await _pumpScaffold(tester, "**Hello**");
+
+        final nodeId = document.first.id;
+        await tester.placeCaretInParagraph(nodeId, 5);
+
+        // Insert a placeholder after the bold text.
+        editor.execute([
+          const InsertInlinePlaceholderAtCaretRequest(_TestPlaceholder()),
+        ]);
+        await tester.pump();
+
+        // Ensure the placeholder was inserted, and the bold text didn't change.
+        expect(
+          SuperEditorInspector.findTextInComponent(nodeId),
+          AttributedText(
+            "Hello",
+            AttributedSpans(attributions: [
+              const SpanMarker(attribution: boldAttribution, offset: 0, markerType: SpanMarkerType.start),
+              const SpanMarker(attribution: boldAttribution, offset: 4, markerType: SpanMarkerType.end),
+            ]),
+            {5: const _TestPlaceholder()},
+          ),
+        );
+      });
+
+      testWidgets("parses style syntax that follows a placeholder", (tester) async {
+        final (document, editor) = await _pumpScaffold(tester);
+
+        final nodeId = document.first.id;
+        await tester.placeCaretInParagraph(nodeId, 0);
+
+        // Insert a placeholder, then type bold syntax after it. Style syntax must
+        // follow a space, so type a space between them.
+        editor.execute([
+          const InsertInlinePlaceholderAtCaretRequest(_TestPlaceholder()),
+        ]);
+        await tester.typeImeText(" **bold**");
+
+        // Ensure the syntax was replaced with bold text, and the placeholder stayed.
+        expect(
+          SuperEditorInspector.findTextInComponent(nodeId),
+          AttributedText(
+            " bold",
+            AttributedSpans(attributions: [
+              const SpanMarker(attribution: boldAttribution, offset: 2, markerType: SpanMarkerType.start),
+              const SpanMarker(attribution: boldAttribution, offset: 5, markerType: SpanMarkerType.end),
+            ]),
+            {0: const _TestPlaceholder()},
+          ),
+        );
+      });
+
+      testWidgets("parses style syntax that contains a placeholder", (tester) async {
+        final (document, editor) = await _pumpScaffold(tester);
+
+        final nodeId = document.first.id;
+        await tester.placeCaretInParagraph(nodeId, 0);
+
+        // Type bold syntax with a placeholder in the middle of its content.
+        await tester.typeImeText("**a");
+        editor.execute([
+          const InsertInlinePlaceholderAtCaretRequest(_TestPlaceholder()),
+        ]);
+        await tester.typeImeText("b**");
+
+        // Ensure the syntax was replaced with bold content, which includes the placeholder.
+        expect(
+          SuperEditorInspector.findTextInComponent(nodeId),
+          AttributedText(
+            "ab",
+            AttributedSpans(attributions: [
+              const SpanMarker(attribution: boldAttribution, offset: 0, markerType: SpanMarkerType.start),
+              const SpanMarker(attribution: boldAttribution, offset: 2, markerType: SpanMarkerType.end),
+            ]),
+            {1: const _TestPlaceholder()},
+          ),
+        );
+      });
+
+      testWidgets("parses link syntax that follows a placeholder", (tester) async {
+        final (document, editor) = await _pumpScaffold(tester);
+
+        final nodeId = document.first.id;
+        await tester.placeCaretInParagraph(nodeId, 0);
+
+        // Insert a placeholder, then type link syntax after it.
+        editor.execute([
+          const InsertInlinePlaceholderAtCaretRequest(_TestPlaceholder()),
+        ]);
+        await tester.typeImeText("[google](www.google.com) ");
+
+        // Ensure the syntax was replaced with a link after the placeholder.
+        final text = SuperEditorInspector.findTextInComponent(nodeId);
+        expect(text.toPlainText(includePlaceholders: false), "google ");
+        expect(text.placeholders, {0: const _TestPlaceholder()});
+        expect(text.getAttributionSpansByFilter((a) => true), {
+          const AttributionSpan(
+            attribution: LinkAttribution("www.google.com"),
+            start: 1,
+            end: 6,
+          ),
+        });
+      });
+    });
   });
 }
 
@@ -559,4 +666,8 @@ Future<(Document, Editor)> _pumpScaffold(WidgetTester tester, [String initialMar
   );
 
   return (document, editor);
+}
+
+class _TestPlaceholder {
+  const _TestPlaceholder();
 }

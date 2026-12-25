@@ -1,8 +1,8 @@
-import 'dart:ui';
+import "dart:ui";
 
-import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart';
-import 'package:super_editor/super_editor.dart';
+import "package:collection/collection.dart";
+import "package:flutter/foundation.dart";
+import "package:super_editor/super_editor.dart";
 
 /// Spelling error correction suggestions for all mis-spelled words within
 /// a [Document].
@@ -75,6 +75,18 @@ class SpellingErrorSuggestions with ChangeNotifier implements Editable {
     notifyListeners();
   }
 
+  /// Returns all spelling suggestions for the node with the given [nodeId],
+  /// keyed by the text range of each mis-spelled word (empty if there are none).
+  ///
+  /// The returned map is a copy; mutate the cache with [putSuggestions].
+  Map<TextRange, SpellingError> getSuggestionsForNode(String nodeId) {
+    final nodeSuggestions = _suggestions[nodeId];
+    if (nodeSuggestions == null) {
+      return const {};
+    }
+    return Map<TextRange, SpellingError>.of(nodeSuggestions);
+  }
+
   /// Clears all spelling suggestions for all text in the document.
   void clear() {
     if (_suggestions.isEmpty) {
@@ -97,6 +109,7 @@ class SpellingErrorSuggestions with ChangeNotifier implements Editable {
   }
 }
 
+@immutable
 class SpellingError {
   const SpellingError({
     required this.word,
@@ -117,6 +130,19 @@ class SpellingError {
           nodePosition: TextNodePosition(offset: range.end - 1),
           // -1 because range is exclusive and doc positions are inclusive
         ),
+      );
+
+  SpellingError copyWith({
+    String? word,
+    String? nodeId,
+    TextRange? range,
+    List<String>? suggestions,
+  }) =>
+      SpellingError(
+        word: word ?? this.word,
+        nodeId: nodeId ?? this.nodeId,
+        range: range ?? this.range,
+        suggestions: suggestions ?? this.suggestions,
       );
 
   @override
