@@ -1,20 +1,19 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_robots/flutter_test_robots.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
+import "package:flutter/services.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_robots/flutter_test_robots.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
 
-import '../test_runners.dart';
-import '../test_tools.dart';
-import 'supereditor_test_tools.dart';
-import 'test_documents.dart';
+import "../test_runners.dart";
+import "../test_tools.dart";
+import "test_documents.dart";
 
 void main() {
-  group('SuperEditor keyboard', () {
-    group('on any desktop', () {
-      group('moves caret', () {
+  group("SuperEditor keyboard", () {
+    group("on any desktop", () {
+      group("moves caret", () {
         testAllInputsOnDesktop("left by one character when LEFT_ARROW is pressed", (
           tester, {
           required TextInputSource inputSource,
@@ -156,7 +155,7 @@ void main() {
         }) async {
           final nodeId = await _pumpSingleLineWithCaret(tester, offset: 10, inputSource: inputSource);
 
-          await tester.pressCtlLeftArrow();
+          await tester.pressCtrlLeftArrow();
 
           expect(SuperEditorInspector.findDocumentSelection(), _caretInParagraph(nodeId, 8));
         });
@@ -167,7 +166,7 @@ void main() {
         }) async {
           final nodeId = await _pumpSingleLineWithCaret(tester, offset: 10, inputSource: inputSource);
 
-          await tester.pressShiftCtlLeftArrow();
+          await tester.pressShiftCtrlLeftArrow();
 
           expect(SuperEditorInspector.findDocumentSelection(), _selectionInParagraph(nodeId, from: 10, to: 8));
         });
@@ -178,7 +177,7 @@ void main() {
         }) async {
           final nodeId = await _pumpSingleLineWithCaret(tester, offset: 10, inputSource: inputSource);
 
-          await tester.pressCtlRightArrow();
+          await tester.pressCtrlRightArrow();
 
           expect(SuperEditorInspector.findDocumentSelection(), _caretInParagraph(nodeId, 12));
         });
@@ -189,7 +188,7 @@ void main() {
         }) async {
           final nodeId = await _pumpSingleLineWithCaret(tester, offset: 10, inputSource: inputSource);
 
-          await tester.pressShiftCtlRightArrow();
+          await tester.pressShiftCtrlRightArrow();
 
           expect(SuperEditorInspector.findDocumentSelection(), _selectionInParagraph(nodeId, from: 10, to: 12));
         });
@@ -282,6 +281,123 @@ void main() {
           expect(SuperEditorInspector.findDocumentSelection(), _selectionInParagraph(nodeId, from: 41, to: 58));
         });
       });
+
+      group("reports selection change type", () {
+        testAllInputsOnDesktop("push caret when UP_ARROW moves the caret", (
+          tester, {
+          required TextInputSource inputSource,
+        }) async {
+          final (_, selectionChanges) = await _pumpDoubleLineAndCollectSelectionChanges(
+            tester,
+            caretOffset: 41,
+            inputSource: inputSource,
+          );
+
+          await tester.pressUpArrow();
+
+          expect(selectionChanges.map((event) => event.changeType), [SelectionChangeType.pushCaret]);
+        });
+
+        testAllInputsOnDesktop("push caret when DOWN_ARROW moves the caret", (
+          tester, {
+          required TextInputSource inputSource,
+        }) async {
+          final (_, selectionChanges) = await _pumpDoubleLineAndCollectSelectionChanges(
+            tester,
+            caretOffset: 12,
+            inputSource: inputSource,
+          );
+
+          await tester.pressDownArrow();
+
+          expect(selectionChanges.map((event) => event.changeType), [SelectionChangeType.pushCaret]);
+        });
+
+        testAllInputsOnDesktop("push caret when UP_ARROW moves the caret to the beginning of the document", (
+          tester, {
+          required TextInputSource inputSource,
+        }) async {
+          final (_, selectionChanges) = await _pumpDoubleLineAndCollectSelectionChanges(
+            tester,
+            caretOffset: 12,
+            inputSource: inputSource,
+          );
+
+          await tester.pressUpArrow();
+
+          expect(selectionChanges.map((event) => event.changeType), [SelectionChangeType.pushCaret]);
+        });
+
+        testAllInputsOnDesktop("push extent when SHIFT + UP_ARROW expands the selection", (
+          tester, {
+          required TextInputSource inputSource,
+        }) async {
+          final (_, selectionChanges) = await _pumpDoubleLineAndCollectSelectionChanges(
+            tester,
+            caretOffset: 41,
+            inputSource: inputSource,
+          );
+
+          await tester.pressShiftUpArrow();
+
+          expect(selectionChanges.map((event) => event.changeType), [SelectionChangeType.pushExtent]);
+        });
+
+        testAllInputsOnDesktop("push extent when SHIFT + DOWN_ARROW expands the selection", (
+          tester, {
+          required TextInputSource inputSource,
+        }) async {
+          final (_, selectionChanges) = await _pumpDoubleLineAndCollectSelectionChanges(
+            tester,
+            caretOffset: 12,
+            inputSource: inputSource,
+          );
+
+          await tester.pressShiftDownArrow();
+
+          expect(selectionChanges.map((event) => event.changeType), [SelectionChangeType.pushExtent]);
+        });
+
+        testAllInputsOnDesktop("collapse selection when UP_ARROW collapses an expanded selection", (
+          tester, {
+          required TextInputSource inputSource,
+        }) async {
+          final (nodeId, selectionChanges) = await _pumpDoubleLineAndCollectSelectionChanges(
+            tester,
+            caretOffset: 41,
+            inputSource: inputSource,
+          );
+
+          // Expand the selection, and then only collect the change that collapses it.
+          await tester.pressShiftLeftArrow();
+          expect(SuperEditorInspector.findDocumentSelection(), _selectionInParagraph(nodeId, from: 41, to: 40));
+          selectionChanges.clear();
+
+          await tester.pressUpArrow();
+
+          expect(selectionChanges.map((event) => event.changeType), [SelectionChangeType.collapseSelection]);
+        });
+
+        testAllInputsOnDesktop("collapse selection when DOWN_ARROW collapses an expanded selection", (
+          tester, {
+          required TextInputSource inputSource,
+        }) async {
+          final (nodeId, selectionChanges) = await _pumpDoubleLineAndCollectSelectionChanges(
+            tester,
+            caretOffset: 12,
+            inputSource: inputSource,
+          );
+
+          // Expand the selection, and then only collect the change that collapses it.
+          await tester.pressShiftRightArrow();
+          expect(SuperEditorInspector.findDocumentSelection(), _selectionInParagraph(nodeId, from: 12, to: 13));
+          selectionChanges.clear();
+
+          await tester.pressDownArrow();
+
+          expect(selectionChanges.map((event) => event.changeType), [SelectionChangeType.collapseSelection]);
+        });
+      });
     });
 
     testWidgetsOnMacWeb("on web moves caret to beginning of line when CMD + LEFT_ARROW is pressed", (tester) async {
@@ -291,16 +407,16 @@ void main() {
       // the selection to the beginning of the line.
       await tester.ime.sendDeltas([
         const TextEditingDeltaNonTextUpdate(
-          oldText: '. This is some testing text.',
+          oldText: ". This is some testing text.",
           selection: TextSelection.collapsed(offset: 12),
           composing: TextRange.empty,
         ),
         const TextEditingDeltaNonTextUpdate(
-          oldText: '. This is some testing text.',
+          oldText: ". This is some testing text.",
           selection: TextSelection.collapsed(offset: 0),
           composing: TextRange.collapsed(0),
         ),
-      ], getter: imeClientGetter);
+      ]);
 
       // Ensure the selection and composing region were updated.
       expect(
@@ -316,7 +432,7 @@ void main() {
       );
     });
 
-    testAllInputsOnAllPlatforms('does nothing without primary focus', (
+    testAllInputsOnAllPlatforms("does nothing without primary focus", (
       tester, {
       required TextInputSource inputSource,
     }) async {
@@ -325,7 +441,7 @@ void main() {
       final textFieldFocusNode = FocusNode();
       final overlayController = OverlayPortalController();
 
-      bool keyHandlerCalled = false;
+      var keyHandlerCalled = false;
 
       // Pump a tree with an OverlayPortal that displays a SuperTextField.
       // The textfield shares focus with SuperEditor, simulating a popover toolbar.
@@ -361,7 +477,7 @@ void main() {
           .pump();
 
       // Double tap to select the word "Lorem".
-      await tester.doubleTapInParagraph('1', 0);
+      await tester.doubleTapInParagraph("1", 0);
 
       // Show the popover and request focus to the textfield.
       overlayController.show();
@@ -393,7 +509,7 @@ void main() {
 
       // Ensure the document doesn't change.
       expect(
-        SuperEditorInspector.findTextInComponent('1').toPlainText(),
+        SuperEditorInspector.findTextInComponent("1").toPlainText(),
         (singleParagraphDoc().first as TextNode).text.toPlainText(),
       );
       expect(
@@ -401,11 +517,11 @@ void main() {
         selectionEquivalentTo(
           const DocumentSelection(
             base: DocumentPosition(
-              nodeId: '1',
+              nodeId: "1",
               nodePosition: TextNodePosition(offset: 0),
             ),
             extent: DocumentPosition(
-              nodeId: '1',
+              nodeId: "1",
               nodePosition: TextNodePosition(offset: 5),
             ),
           ),
@@ -414,9 +530,9 @@ void main() {
     });
   });
 
-  group('SuperEditor software keyboard', () {
-    group('in automatic control mode', () {
-      testWidgetsOnAndroid('clears selection when it closes', (tester) async {
+  group("SuperEditor software keyboard", () {
+    group("in automatic control mode", () {
+      testWidgetsOnAndroid("clears selection when it closes", (tester) async {
         final keyboardController = SoftwareKeyboardController();
         final testContext = await tester //
             .createDocument()
@@ -467,7 +583,7 @@ void main() {
         expect(SuperEditorInspector.findDocumentSelection(), null);
       });
 
-      testWidgetsOnAndroid('re-opens when selection changes', (tester) async {
+      testWidgetsOnAndroid("re-opens when selection changes", (tester) async {
         final keyboardController = SoftwareKeyboardController();
         final testContext = await tester //
             .createDocument()
@@ -540,8 +656,8 @@ void main() {
       });
     });
 
-    group('in manual control mode', () {
-      testWidgetsOnAndroid('leaves selection active when it closes', (tester) async {
+    group("in manual control mode", () {
+      testWidgetsOnAndroid("leaves selection active when it closes", (tester) async {
         final keyboardController = SoftwareKeyboardController();
         final testContext = await tester //
             .createDocument()
@@ -596,7 +712,7 @@ void main() {
         expect(SuperEditorInspector.findDocumentSelection(), selectionBefore);
       });
 
-      testWidgetsOnAndroid('stays closed when changing selection', (tester) async {
+      testWidgetsOnAndroid("stays closed when changing selection", (tester) async {
         final keyboardController = SoftwareKeyboardController();
         final testContext = await tester //
             .createDocument()
@@ -671,7 +787,7 @@ void main() {
         expect(keyboardController.isConnectedToIme, isFalse);
       });
 
-      testWidgetsOnAndroid('opens when requested after previously closing', (tester) async {
+      testWidgetsOnAndroid("opens when requested after previously closing", (tester) async {
         final keyboardController = SoftwareKeyboardController();
         final testContext = await tester //
             .createDocument()
@@ -733,7 +849,7 @@ void main() {
         expect(SuperEditorInspector.findDocumentSelection(), selectionBefore);
       });
 
-      testWidgetsOnAndroid('closes when requested before navigation', (tester) async {
+      testWidgetsOnAndroid("closes when requested before navigation", (tester) async {
         final keyboardController = SoftwareKeyboardController();
         final navigationKey = GlobalKey<NavigatorState>();
         final firstPageKey = GlobalKey();
@@ -816,7 +932,7 @@ void main() {
       });
     });
 
-    testWidgetsOnIos('tab indents list item', (tester) async {
+    testWidgetsOnIos("tab indents list item", (tester) async {
       final context = await _pumpUnorderedList(tester);
       final document = context.document;
 
@@ -843,12 +959,12 @@ void main() {
       );
 
       // Ensure the content of the list item didn't change.
-      expect(document.first.asListItem.text.toPlainText(), 'list item 1');
+      expect(document.first.asListItem.text.toPlainText(), "list item 1");
     });
   });
 
-  group('SuperEditor inputSource', () {
-    testWidgetsOnAllPlatforms('configures for IME input by default', (tester) async {
+  group("SuperEditor inputSource", () {
+    testWidgetsOnAllPlatforms("configures for IME input by default", (tester) async {
       await tester //
           .createDocument()
           .withSingleEmptyParagraph()
@@ -910,15 +1026,41 @@ Future<String> _pumpDoubleLineWithCaret(WidgetTester tester,
   return nodeId;
 }
 
+/// Pumps a [SuperEditor] with the same paragraph as [_pumpDoubleLineWithCaret], places the
+/// caret at [caretOffset], and then collects every [SelectionChangeEvent] that follows.
+///
+/// Returns the paragraph's node ID, and the list that collects the events.
+Future<(String, List<SelectionChangeEvent>)> _pumpDoubleLineAndCollectSelectionChanges(
+  WidgetTester tester, {
+  required int caretOffset,
+  required TextInputSource inputSource,
+}) async {
+  final testContext = await tester //
+      .createDocument()
+      .fromMarkdown("This is the first paragraph.\nThis is the second paragraph.")
+      .withInputSource(inputSource)
+      .pump();
+
+  final nodeId = testContext.findEditContext().document.first.id;
+  await tester.placeCaretInParagraph(nodeId, caretOffset);
+
+  final selectionChanges = <SelectionChangeEvent>[];
+  testContext.editor.addListener(
+    FunctionalEditListener((changeList) => selectionChanges.addAll(changeList.whereType<SelectionChangeEvent>())),
+  );
+
+  return (nodeId, selectionChanges);
+}
+
 /// Pumps a [SuperEditor] configure with IME input, containing 2 unordered list items.
 ///
 /// Both items have one level of indentation.
 Future<TestDocumentContext> _pumpUnorderedList(WidgetTester tester) async {
-  const markdown = '''
+  const markdown = """
  * list item 1
  * list item 2
 
-''';
+""";
 
   final testContext = await tester //
       .createDocument()
@@ -954,10 +1096,9 @@ DocumentSelection _selectionInParagraph(
 /// Super Editor experience goes out of existence, such as navigation.
 class _CloseKeyboardOnDispose extends StatefulWidget {
   const _CloseKeyboardOnDispose({
-    Key? key,
     required this.keyboardController,
     required this.child,
-  }) : super(key: key);
+  });
 
   final SoftwareKeyboardController keyboardController;
   final Widget child;

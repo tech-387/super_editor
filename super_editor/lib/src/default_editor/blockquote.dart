@@ -1,20 +1,19 @@
-import 'package:attributed_text/attributed_text.dart';
-import 'package:flutter/material.dart';
-import 'package:super_editor/src/core/styles.dart';
-import 'package:super_editor/src/default_editor/attributions.dart';
-import 'package:super_editor/src/default_editor/blocks/indentation.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/attributed_text_styles.dart';
-import 'package:super_text_layout/super_text_layout.dart';
-
-import '../core/document.dart';
-import 'layout_single_column/layout_single_column.dart';
-import 'paragraph.dart';
-import 'text.dart';
-import 'text_tools.dart';
+import "package:attributed_text/attributed_text.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/styles.dart";
+import "package:super_editor/src/default_editor/attributions.dart";
+import "package:super_editor/src/default_editor/blocks/indentation.dart";
+import "package:super_editor/src/default_editor/layout_single_column/layout_single_column.dart";
+import "package:super_editor/src/default_editor/paragraph.dart";
+import "package:super_editor/src/default_editor/text.dart";
+import "package:super_editor/src/default_editor/text_tools.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/attributed_text_styles.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
 // ignore: unused_element
-final _log = Logger(scope: 'blockquote.dart');
+final _log = Logger(scope: "blockquote.dart");
 
 class BlockquoteComponentBuilder implements ComponentBuilder {
   const BlockquoteComponentBuilder();
@@ -24,32 +23,28 @@ class BlockquoteComponentBuilder implements ComponentBuilder {
     if (node is! ParagraphNode) {
       return null;
     }
-    if (node.getMetadataValue('blockType') != blockquoteAttribution) {
+    if (node.getMetadataValue("blockType") != blockquoteAttribution) {
       return null;
     }
 
     final textDirection = getParagraphDirection(node.text.toPlainText());
 
     TextAlign textAlign = (textDirection == TextDirection.ltr) ? TextAlign.left : TextAlign.right;
-    final textAlignName = node.getMetadataValue('textAlign');
+    final textAlignName = node.getMetadataValue("textAlign");
     switch (textAlignName) {
-      case 'left':
+      case "left":
         textAlign = TextAlign.left;
-        break;
-      case 'center':
+      case "center":
         textAlign = TextAlign.center;
-        break;
-      case 'right':
+      case "right":
         textAlign = TextAlign.right;
-        break;
-      case 'justify':
+      case "justify":
         textAlign = TextAlign.justify;
-        break;
     }
 
     return BlockquoteComponentViewModel(
       nodeId: node.id,
-      createdAt: node.metadata["createdAt"],
+      createdAt: node.metadata["createdAt"] as DateTime?,
       text: node.text,
       textStyleBuilder: noStyleBuilder,
       indent: node.indent,
@@ -96,6 +91,8 @@ class BlockquoteComponentViewModel extends SingleColumnLayoutComponentViewModel 
     this.inlineWidgetBuilders = const [],
     this.textDirection = TextDirection.ltr,
     this.textAlignment = TextAlign.left,
+    this.maxLines,
+    this.overflow = TextOverflow.clip,
     this.indent = 0,
     this.indentCalculator = defaultParagraphIndentCalculator,
     required this.backgroundColor,
@@ -130,6 +127,10 @@ class BlockquoteComponentViewModel extends SingleColumnLayoutComponentViewModel 
   TextDirection textDirection;
   @override
   TextAlign textAlignment;
+  @override
+  int? maxLines;
+  @override
+  TextOverflow overflow;
 
   int indent;
   TextBlockIndentCalculator indentCalculator;
@@ -147,8 +148,8 @@ class BlockquoteComponentViewModel extends SingleColumnLayoutComponentViewModel 
   @override
   void applyStyles(Map<String, dynamic> styles) {
     super.applyStyles(styles);
-    backgroundColor = styles[Styles.backgroundColor] ?? Colors.transparent;
-    borderRadius = styles[Styles.borderRadius] ?? BorderRadius.zero;
+    backgroundColor = (styles[Styles.backgroundColor] ?? Colors.transparent) as Color;
+    borderRadius = (styles[Styles.borderRadius] ?? BorderRadius.zero) as BorderRadius;
   }
 
   @override
@@ -168,19 +169,18 @@ class BlockquoteComponentViewModel extends SingleColumnLayoutComponentViewModel 
   }
 
   @override
-  BlockquoteComponentViewModel internalCopy(BlockquoteComponentViewModel viewModel) {
-    final copy = super.internalCopy(viewModel) as BlockquoteComponentViewModel;
-
-    copy
+  BlockquoteComponentViewModel internalCopy(BlockquoteComponentViewModel subclassInstance) {
+    final copy = super.internalCopy(subclassInstance) as BlockquoteComponentViewModel
       ..indent = indent
-      ..indentCalculator = indentCalculator
-      ..backgroundColor = backgroundColor
-      ..borderRadius = borderRadius;
+        ..indentCalculator = indentCalculator
+        ..backgroundColor = backgroundColor
+        ..borderRadius = borderRadius;
 
     return copy;
   }
 
   @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
   bool operator ==(Object other) =>
       identical(this, other) ||
       super == other &&
@@ -192,6 +192,7 @@ class BlockquoteComponentViewModel extends SingleColumnLayoutComponentViewModel 
           borderRadius == other.borderRadius;
 
   @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
   int get hashCode =>
       super.hashCode ^ textViewModelHashCode ^ indent.hashCode ^ backgroundColor.hashCode ^ borderRadius.hashCode;
 }
@@ -199,9 +200,11 @@ class BlockquoteComponentViewModel extends SingleColumnLayoutComponentViewModel 
 /// Displays a blockquote in a document.
 class BlockquoteComponent extends StatelessWidget {
   const BlockquoteComponent({
-    Key? key,
+    super.key,
     required this.textKey,
     required this.text,
+    this.maxLines,
+    this.overflow = TextOverflow.clip,
     required this.styleBuilder,
     this.inlineWidgetBuilders = const [],
     this.textSelection,
@@ -213,10 +216,12 @@ class BlockquoteComponent extends StatelessWidget {
     this.highlightWhenEmpty = false,
     this.underlines = const [],
     this.showDebugPaint = false,
-  }) : super(key: key);
+  });
 
   final GlobalKey textKey;
   final AttributedText text;
+  final int? maxLines;
+  final TextOverflow overflow;
   final AttributionStyleBuilder styleBuilder;
   final InlineWidgetBuilderChain inlineWidgetBuilders;
   final TextSelection? textSelection;
@@ -252,6 +257,8 @@ class BlockquoteComponent extends StatelessWidget {
               child: TextComponent(
                 key: textKey,
                 text: text,
+                maxLines: maxLines,
+                overflow: overflow,
                 textStyleBuilder: styleBuilder,
                 inlineWidgetBuilders: inlineWidgetBuilders,
                 textSelection: textSelection,

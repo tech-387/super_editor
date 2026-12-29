@@ -1,19 +1,17 @@
-import 'package:flutter/material.dart' hide SelectableText;
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_robots/flutter_test_robots.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/super_editor.dart';
-
-import 'super_textfield_inspector.dart';
-import 'super_textfield_robot.dart';
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_robots/flutter_test_robots.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:material_ui/material_ui.dart" hide SelectableText;
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_text_field_test.dart";
 
 void main() {
-  group('SuperTextField with keyboard', () {
-    group('containing only one emoji', () {
+  group("SuperTextField with keyboard", () {
+    group("containing only one emoji", () {
       testWidgetsOnAllPlatforms("moves caret upstream around the emoji", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
-          text: '🐢',
+          text: "🐢",
         );
 
         // TODO: placing caret on the right side of the emoji at the end of the text isn't working correctly
@@ -39,7 +37,7 @@ void main() {
       testWidgetsOnAllPlatforms("expands selection upstream around the emoji", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
-          text: '🐢',
+          text: "🐢",
         );
 
         // TODO: placing caret on the right side of the emoji at the end of the text isn't working correctly
@@ -71,7 +69,7 @@ void main() {
       testWidgetsOnAllPlatforms("moves caret downstream around the emoji", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
-          text: '🐢',
+          text: "🐢",
         );
 
         // Place caret before the emoji
@@ -96,7 +94,7 @@ void main() {
       testWidgetsOnAllPlatforms("expands selection downstream around the emoji", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
-          text: '🐢',
+          text: "🐢",
         );
 
         // Place caret before the emoji
@@ -124,7 +122,7 @@ void main() {
       testWidgetsOnAllPlatforms("selects the emoji on double tap", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
-          text: '🐢',
+          text: "🐢",
         );
 
         await tester.doubleTapAtSuperTextField(0);
@@ -140,11 +138,11 @@ void main() {
       });
     });
 
-    group('containing only two consecutive emojis', () {
+    group("containing only two consecutive emojis", () {
       testWidgetsOnAllPlatforms("moves caret upstream around the emoji", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
-          text: '🐢🐢',
+          text: "🐢🐢",
         );
 
         // TODO: placing caret on the right side of the emoji at the end of the text isn't working correctly
@@ -181,7 +179,7 @@ void main() {
       testWidgetsOnAllPlatforms("expands selection upstream around the emoji", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
-          text: '🐢🐢',
+          text: "🐢🐢",
         );
 
         // TODO: placing caret on the right side of the emoji at the end of the text isn't working correctly
@@ -227,7 +225,7 @@ void main() {
       testWidgetsOnAllPlatforms("moves caret downstream around the emoji", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
-          text: '🐢🐢',
+          text: "🐢🐢",
         );
 
         // Place caret before the first emoji
@@ -261,7 +259,7 @@ void main() {
       testWidgetsOnAllPlatforms("expands selection downstream around the emoji", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
-          text: '🐢🐢',
+          text: "🐢🐢",
         );
 
         // Place caret before the first emoji
@@ -299,11 +297,11 @@ void main() {
       });
     });
 
-    group('containing emojis and non-emojis', () {
+    group("containing emojis and non-emojis", () {
       testWidgetsOnAllPlatforms("moves caret upstream around the text", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
-          text: 'a🐢b',
+          text: "a🐢b",
         );
 
         // Place caret at |b
@@ -334,7 +332,7 @@ void main() {
       testWidgetsOnAllPlatforms("expands selection upstream around the text", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
-          text: 'a🐢b',
+          text: "a🐢b",
         );
 
         // Place caret at |b
@@ -374,7 +372,7 @@ void main() {
       testWidgetsOnAllPlatforms("moves caret downstream around the text", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
-          text: 'a🐢b',
+          text: "a🐢b",
         );
 
         // Place caret at the beginning of the text
@@ -408,7 +406,7 @@ void main() {
       testWidgetsOnAllPlatforms("expands selection downstream around the text", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
-          text: 'a🐢b',
+          text: "a🐢b",
         );
 
         // Place caret at the beginning of the text
@@ -445,11 +443,11 @@ void main() {
         );
       });
 
-      testWidgetsOnAndroid('deletes emojis with BACKSPACE', (tester) async {
+      testWidgetsOnAndroid("deletes emojis with BACKSPACE", (tester) async {
         await _pumpSuperTextFieldEmojiTest(
           tester,
           configuration: SuperTextFieldPlatformConfiguration.android,
-          text: 'This is a text with an emoji 🐢',
+          text: "This is a text with an emoji 🐢",
         );
 
         // Place the caret at the end of the text field.
@@ -459,7 +457,7 @@ void main() {
         await tester.pressBackspace();
 
         // Ensure the emoji is deleted.
-        expect(SuperTextFieldInspector.findText().toPlainText(), 'This is a text with an emoji ');
+        expect(SuperTextFieldInspector.findText().toPlainText(), "This is a text with an emoji ");
       });
     });
   });

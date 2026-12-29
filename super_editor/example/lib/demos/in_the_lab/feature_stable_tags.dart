@@ -1,9 +1,9 @@
-import 'package:example/demos/in_the_lab/in_the_lab_scaffold.dart';
-import 'package:flutter/material.dart' hide ListenableBuilder;
-import 'package:follow_the_leader/follow_the_leader.dart';
-import 'package:super_editor/super_editor.dart';
-
-import 'popover_list.dart';
+import "dart:async";
+import "package:example/demos/in_the_lab/in_the_lab_scaffold.dart";
+import "package:example/demos/in_the_lab/popover_list.dart";
+import "package:follow_the_leader/follow_the_leader.dart";
+import "package:material_ui/material_ui.dart" hide ListenableBuilder;
+import "package:super_editor/super_editor.dart";
 
 class UserTagsFeatureDemo extends StatefulWidget {
   const UserTagsFeatureDemo({super.key});
@@ -92,7 +92,7 @@ class _UserTagsFeatureDemoState extends State<UserTagsFeatureDemo> {
         if (_userTagPlugin.tagIndex.composingStableTag.value != null)
           Follower.withOffset(
             link: _composingLink,
-            offset: Offset(0, 16),
+            offset: const Offset(0, 16),
             leaderAnchor: Alignment.bottomCenter,
             followerAnchor: Alignment.topCenter,
             showWhenUnlinked: false,
@@ -145,7 +145,7 @@ class _UserTagsFeatureDemoState extends State<UserTagsFeatureDemo> {
           },
         ),
         DefaultCaretOverlayBuilder(
-          caretStyle: CaretStyle().copyWith(color: Colors.redAccent),
+          caretStyle: const CaretStyle().copyWith(color: Colors.redAccent),
         ),
       ],
       plugins: {
@@ -179,11 +179,11 @@ final _composingLink = LeaderLink();
 
 class UserSelectionPopover extends StatefulWidget {
   const UserSelectionPopover({
-    Key? key,
+    super.key,
     required this.editor,
     required this.userTagPlugin,
     required this.editorFocusNode,
-  }) : super(key: key);
+  });
 
   final Editor editor;
   final StableTagPlugin userTagPlugin;
@@ -205,7 +205,7 @@ class _UserSelectionPopoverState extends State<UserSelectionPopover> {
   ];
   final _matchingUsers = <String>[];
 
-  bool _isLoadingMatches = false;
+  var _isLoadingMatches = false;
 
   @override
   void initState() {
@@ -213,7 +213,7 @@ class _UserSelectionPopoverState extends State<UserSelectionPopover> {
 
     widget.userTagPlugin.tagIndex.composingStableTag.addListener(_onComposingTokenChange);
 
-    _onComposingTokenChange();
+    unawaited(_onComposingTokenChange());
   }
 
   @override
@@ -238,9 +238,7 @@ class _UserSelectionPopoverState extends State<UserSelectionPopover> {
     if (composingTag == null) {
       // The user isn't composing a tag. Therefore, this popover shouldn't
       // have focus.
-      setState(() {
-        _matchingUsers.clear();
-      });
+      setState(_matchingUsers.clear);
       return;
     }
 

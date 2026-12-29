@@ -1,9 +1,12 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
-import 'package:super_keyboard/src/keyboard.dart';
-import 'package:super_keyboard/src/logging.dart';
-import 'package:super_keyboard/src/super_keyboard_android.dart';
-import 'package:super_keyboard/src/super_keyboard_ios.dart';
+import "dart:convert";
+
+import "package:flutter/foundation.dart";
+import "package:flutter/widgets.dart";
+import "package:super_keyboard/src/keyboard.dart";
+import "package:super_keyboard/src/keyboard_info.dart";
+import "package:super_keyboard/src/logging.dart";
+import "package:super_keyboard/src/super_keyboard_android.dart";
+import "package:super_keyboard/src/super_keyboard_ios.dart";
 
 /// A widget that rebuilds whenever the window geometry changes in a way that's
 /// relevant to the software keyboard.
@@ -50,6 +53,8 @@ class _SuperKeyboardBuilderState extends State<SuperKeyboardBuilder> {
 /// A unified API for tracking the software keyboard status, regardless of platform.
 class SuperKeyboard {
   static SuperKeyboard? _instance;
+  // A getter over a nullable field, rather than a constructor, so that tests can swap the instance.
+  // ignore: prefer_constructors_over_static_methods
   static SuperKeyboard get instance {
     _instance ??= SuperKeyboard._();
     return _instance!;
@@ -92,6 +97,44 @@ class SuperKeyboard {
       } else {
         await SuperKeyboardAndroid.instance.disablePlatformLogging();
       }
+    }
+  }
+
+  /// Returns a one-line summary of the device's keyboards, for logs and error reports,
+  /// e.g., "platform=ios language=en-US physical_keyboard=none".
+  ///
+  /// On Android, the summary includes the active software keyboard, its version and
+  /// language, and every connected physical keyboard. On iOS, which doesn't identify
+  /// the active software keyboard, the summary includes the keyboard's language, and
+  /// the connected physical keyboard, if any. Other platforms report that they're
+  /// unsupported.
+  ///
+  /// The summary includes device names, e.g., of Bluetooth keyboards, which may contain
+  /// personal information. Apps that need to keep personal information out of their
+  /// logs should remove it before logging this summary.
+  ///
+  /// Never throws. If the keyboard information can't be collected, the summary
+  /// describes the error instead.
+  Future<String> findKeyboardInfo() async {
+    if (kIsWeb) {
+      return "platform=web unsupported";
+    }
+
+    final platform = defaultTargetPlatform.name.toLowerCase();
+    try {
+      switch (defaultTargetPlatform) {
+        case TargetPlatform.android:
+          return androidKeyboardInfo(await SuperKeyboardAndroid.instance.getKeyboardSnapshot());
+        case TargetPlatform.iOS:
+          return iosKeyboardInfo(await SuperKeyboardIOS.instance.getKeyboardSnapshot());
+        case TargetPlatform.fuchsia:
+        case TargetPlatform.linux:
+        case TargetPlatform.macOS:
+        case TargetPlatform.windows:
+          return "platform=$platform unsupported";
+      }
+    } catch (error) {
+      return "platform=$platform error=${jsonEncode(error.toString())}";
     }
   }
 

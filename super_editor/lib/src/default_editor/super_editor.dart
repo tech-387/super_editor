@@ -1,60 +1,58 @@
-import 'package:attributed_text/attributed_text.dart';
-import 'package:flutter/foundation.dart' show ValueListenable, defaultTargetPlatform;
-import 'package:flutter/material.dart' hide SelectableText;
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
-import 'package:follow_the_leader/follow_the_leader.dart';
-import 'package:super_editor/src/core/document.dart';
-import 'package:super_editor/src/core/document_composer.dart';
-import 'package:super_editor/src/core/document_debug_paint.dart';
-import 'package:super_editor/src/core/document_interaction.dart';
-import 'package:super_editor/src/core/document_layout.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/core/edit_context.dart';
-import 'package:super_editor/src/core/editor.dart';
-import 'package:super_editor/src/core/styles.dart';
-import 'package:super_editor/src/default_editor/common_editor_operations.dart';
-import 'package:super_editor/src/default_editor/debug_visualization.dart';
-import 'package:super_editor/src/default_editor/document_gestures_touch_android.dart';
-import 'package:super_editor/src/default_editor/document_gestures_touch_ios.dart';
-import 'package:super_editor/src/default_editor/document_ime/shared_ime.dart';
-import 'package:super_editor/src/default_editor/document_scrollable.dart';
-import 'package:super_editor/src/default_editor/layout_single_column/_styler_composing_region.dart';
-import 'package:super_editor/src/default_editor/list_items.dart';
-import 'package:super_editor/src/default_editor/tap_handlers/tap_handlers.dart';
-import 'package:super_editor/src/default_editor/tasks.dart';
-import 'package:super_editor/src/default_editor/text/custom_underlines.dart';
-import 'package:super_editor/src/infrastructure/content_layers.dart';
-import 'package:super_editor/src/infrastructure/documents/document_scaffold.dart';
-import 'package:super_editor/src/infrastructure/documents/document_scroller.dart';
-import 'package:super_editor/src/infrastructure/documents/selection_leader_document_layer.dart';
-import 'package:super_editor/src/infrastructure/flutter/build_context.dart';
-import 'package:super_editor/src/infrastructure/platforms/android/toolbar.dart';
-import 'package:super_editor/src/infrastructure/platforms/ios/toolbar.dart';
-import 'package:super_editor/src/infrastructure/platforms/mac/mac_ime.dart';
-import 'package:super_editor/src/infrastructure/platforms/platform.dart';
-import 'package:super_editor/src/infrastructure/render_sliver_ext.dart';
-import 'package:super_editor/src/infrastructure/signal_notifier.dart';
-import 'package:super_editor/src/infrastructure/text_input.dart';
-import 'package:super_editor/src/undo_redo.dart';
-import 'package:super_text_layout/super_text_layout.dart';
-
-import '../infrastructure/document_gestures_interaction_overrides.dart';
-import '../infrastructure/platforms/ios/ios_system_context_menu.dart';
-import '../infrastructure/platforms/mobile_documents.dart';
-import 'attributions.dart';
-import 'blockquote.dart';
-import 'document_caret_overlay.dart';
-import 'document_focus_and_selection_policies.dart';
-import 'document_gestures_mouse.dart';
-import 'document_hardware_keyboard/document_input_keyboard.dart';
-import 'document_ime/document_input_ime.dart';
-import 'horizontal_rule.dart';
-import 'image.dart';
-import 'layout_single_column/layout_single_column.dart';
-import 'paragraph.dart';
-import 'text.dart';
-import 'unknown_component.dart';
+import "package:attributed_text/attributed_text.dart";
+import "package:flutter/foundation.dart" show ValueListenable, defaultTargetPlatform;
+import "package:flutter/rendering.dart";
+import "package:flutter/services.dart";
+import "package:follow_the_leader/follow_the_leader.dart";
+import "package:material_ui/material_ui.dart" hide SelectableText;
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/document_composer.dart";
+import "package:super_editor/src/core/document_debug_paint.dart";
+import "package:super_editor/src/core/document_interaction.dart";
+import "package:super_editor/src/core/document_layout.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/core/edit_context.dart";
+import "package:super_editor/src/core/editor.dart";
+import "package:super_editor/src/core/styles.dart";
+import "package:super_editor/src/default_editor/attributions.dart";
+import "package:super_editor/src/default_editor/blockquote.dart";
+import "package:super_editor/src/default_editor/common_editor_operations.dart";
+import "package:super_editor/src/default_editor/debug_visualization.dart";
+import "package:super_editor/src/default_editor/document_caret_overlay.dart";
+import "package:super_editor/src/default_editor/document_focus_and_selection_policies.dart";
+import "package:super_editor/src/default_editor/document_gestures_mouse.dart";
+import "package:super_editor/src/default_editor/document_gestures_touch_android.dart";
+import "package:super_editor/src/default_editor/document_gestures_touch_ios.dart";
+import "package:super_editor/src/default_editor/document_hardware_keyboard/document_input_keyboard.dart";
+import "package:super_editor/src/default_editor/document_ime/document_input_ime.dart";
+import "package:super_editor/src/default_editor/document_scrollable.dart";
+import "package:super_editor/src/default_editor/horizontal_rule.dart";
+import "package:super_editor/src/default_editor/image.dart";
+import "package:super_editor/src/default_editor/layout_single_column/_styler_composing_region.dart";
+import "package:super_editor/src/default_editor/layout_single_column/layout_single_column.dart";
+import "package:super_editor/src/default_editor/list_items.dart";
+import "package:super_editor/src/default_editor/paragraph.dart";
+import "package:super_editor/src/default_editor/tap_handlers/tap_handlers.dart";
+import "package:super_editor/src/default_editor/tasks.dart";
+import "package:super_editor/src/default_editor/text.dart";
+import "package:super_editor/src/default_editor/text/custom_underlines.dart";
+import "package:super_editor/src/default_editor/unknown_component.dart";
+import "package:super_editor/src/infrastructure/content_layers.dart";
+import "package:super_editor/src/infrastructure/document_gestures_interaction_overrides.dart";
+import "package:super_editor/src/infrastructure/documents/document_scaffold.dart";
+import "package:super_editor/src/infrastructure/documents/document_scroller.dart";
+import "package:super_editor/src/infrastructure/documents/selection_leader_document_layer.dart";
+import "package:super_editor/src/infrastructure/flutter/build_context.dart";
+import "package:super_editor/src/infrastructure/platforms/android/toolbar.dart";
+import "package:super_editor/src/infrastructure/platforms/ios/ios_system_context_menu.dart";
+import "package:super_editor/src/infrastructure/platforms/ios/toolbar.dart";
+import "package:super_editor/src/infrastructure/platforms/mac/mac_ime.dart";
+import "package:super_editor/src/infrastructure/platforms/mobile_documents.dart";
+import "package:super_editor/src/infrastructure/platforms/platform.dart";
+import "package:super_editor/src/infrastructure/render_sliver_ext.dart";
+import "package:super_editor/src/infrastructure/signal_notifier.dart";
+import "package:super_editor/src/infrastructure/text_input.dart";
+import "package:super_editor/src/undo_redo.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
 /// A rich text editor that displays a document in a single-column layout.
 ///
@@ -102,7 +100,7 @@ class SuperEditor extends StatefulWidget {
   /// Creates a `Super Editor` with common (but configurable) defaults for
   /// visual components, text styles, and user interaction.
   SuperEditor({
-    Key? key,
+    super.key,
     this.focusNode,
     this.autofocus = false,
     this.tapRegionGroupId,
@@ -134,15 +132,24 @@ class SuperEditor extends StatefulWidget {
     this.selectionLayerLinks,
     this.documentUnderlayBuilders = const [],
     this.documentOverlayBuilders = defaultSuperEditorDocumentOverlayBuilders,
+    @Deprecated(
+      "To configure overlay controls, surround SuperEditor with a SuperEditorIosControlsScope and/or SuperEditorAndroidControlsScope")
     this.overlayController,
+    @Deprecated("To configure handle color, surround SuperEditor with a SuperEditorAndroidControlsScope, instead")
     this.androidHandleColor,
+    @Deprecated("To configure a toolbar builder, surround SuperEditor with a SuperEditorAndroidControlsScope, instead")
     this.androidToolbarBuilder,
+    @Deprecated("To configure handle color, surround SuperEditor with a SuperEditorIosControlsScope, instead")
     this.iOSHandleColor,
+    @Deprecated("To configure a toolbar builder, surround SuperEditor with a SuperEditorIosControlsScope, instead")
     this.iOSToolbarBuilder,
+    @Deprecated(
+      "To configure an overlay clipper, surround SuperEditor with a SuperEditorIosControlsScope and/or a SuperEditorAndroidControlsScope")
     this.createOverlayControlsClipper,
     this.plugins = const {},
     this.debugPaint = const DebugPaintConfig(),
     this.shrinkWrap = false,
+    this.log = const SuperEditorPrintLog(),
   })  : stylesheet = stylesheet ?? defaultStylesheet,
         selectionStyles = selectionStyle ?? defaultSelectionStyle,
         componentBuilders = [
@@ -151,8 +158,7 @@ class SuperEditor extends StatefulWidget {
             ...componentBuilders
           else ...[...defaultComponentBuilders, TaskComponentBuilder(editor)],
           const UnknownComponentBuilder(),
-        ],
-        super(key: key);
+        ];
 
   /// [FocusNode] for the entire `SuperEditor`.
   final FocusNode? focusNode;
@@ -295,7 +301,7 @@ class SuperEditor extends StatefulWidget {
   /// The `SuperEditor` gesture mode, e.g., mouse or touch.
   final DocumentGestureMode? gestureMode;
 
-  /// List of factories that creates a [ContentTapDelegate], which is given an
+  /// List of factories that create a [ContentTapDelegate], which is given an
   /// opportunity to respond to taps on content before the editor, itself.
   ///
   /// A [ContentTapDelegate] might be used, for example, to launch a URL
@@ -333,7 +339,7 @@ class SuperEditor extends StatefulWidget {
   /// If [keyboardActions] is `null`, [SuperEditor] uses [defaultKeyboardActions]
   /// when the gesture mode is [TextInputSource.keyboard], and
   /// [defaultImeKeyboardActions] when the gesture mode is [TextInputSource.ime].
-  final List<DocumentKeyboardAction>? keyboardActions;
+  final List<SuperEditorKeyboardAction>? keyboardActions;
 
   /// Handlers for all Mac OS "selectors" reported by the IME.
   ///
@@ -384,6 +390,14 @@ class SuperEditor extends StatefulWidget {
   /// Only used when editor is not inside an scrollable.
   final bool shrinkWrap;
 
+  /// A log that reports specific errors and exceptional events that occur while
+  /// running a [SuperEditor].
+  ///
+  /// This log was introduced to create a place to report errors to apps that those
+  /// apps might want to send to their own issue tracker to gain visibility into why
+  /// issues are happening in their editor.
+  final SuperEditorPrintLog? log;
+
   @override
   SuperEditorState createState() => SuperEditorState();
 }
@@ -396,6 +410,10 @@ class SuperEditorState extends State<SuperEditor> {
   final _documentLayoutLink = LayerLink();
   SingleColumnLayoutPresenter? _docLayoutPresenter;
   late SingleColumnStylesheetStyler _docStylesheetStyler;
+
+  /// The enclosing [DefaultTextStyle], which the stylesheet styler applies when the
+  /// stylesheet inherits the default text style.
+  TextStyle? _defaultTextStyle;
   late SingleColumnLayoutCustomComponentStyler _docLayoutPerComponentBlockStyler;
   final _customUnderlineStyler = CustomUnderlineStyler();
   late SingleColumnLayoutSelectionStyler _docLayoutSelectionStyler;
@@ -403,7 +421,7 @@ class SuperEditorState extends State<SuperEditor> {
   @visibleForTesting
   FocusNode get focusNode => _focusNode;
   late FocusNode _focusNode;
-  final _primaryFocusListener = ValueNotifier(false);
+  final ValueNotifier<bool> _primaryFocusListener = ValueNotifier(false);
 
   late DocumentComposer _composer;
 
@@ -426,13 +444,13 @@ class SuperEditorState extends State<SuperEditor> {
   // GlobalKey for the iOS editor controls scope so that the scope's controller doesn't
   // continuously replace itself every time we rebuild. We want to retain the same
   // controls because they're shared throughout a number of disconnected widgets.
-  final _iosControlsContextKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _iosControlsContextKey = GlobalKey();
   final _iosControlsController = SuperEditorIosControlsController();
 
   // GlobalKey for the Android editor controls scope so that the scope's controller doesn't
   // continuously replace itself every time we rebuild. We want to retain the same
   // controls because they're shared throughout a number of disconnected widgets.
-  final _androidControlsContextKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _androidControlsContextKey = GlobalKey();
   final _androidControlsController = SuperEditorAndroidControlsController();
 
   // Leader links that connect leader widgets near the user's selection
@@ -474,7 +492,7 @@ class SuperEditorState extends State<SuperEditor> {
 
     _isImeConnected = widget.isImeConnected ?? ValueNotifier(false);
 
-    _documentLayoutEditable = DocumentLayoutEditable(() => _docLayoutKey.currentState as DocumentLayout);
+    _documentLayoutEditable = DocumentLayoutEditable(() => _docLayoutKey.currentState! as DocumentLayout);
     widget.editor.context.put(
       Editor.layoutKey,
       _documentLayoutEditable,
@@ -485,11 +503,21 @@ class SuperEditorState extends State<SuperEditor> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    // The default text style might have changed. Update it in the stylesheet styler.
+    _defaultTextStyle = DefaultTextStyle.of(context).style;
+    _docStylesheetStyler.defaultTextStyle = _defaultTextStyle;
+  }
+
+  @override
   void didUpdateWidget(SuperEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
 
     if (widget.focusNode != oldWidget.focusNode) {
       _focusNode = (widget.focusNode ?? FocusNode())..addListener(_onFocusChange);
+      _onFocusChange();
     }
 
     if (widget.documentLayoutKey != oldWidget.documentLayoutKey) {
@@ -519,7 +547,7 @@ class SuperEditorState extends State<SuperEditor> {
         Editor.layoutKey,
         _documentLayoutEditable,
       );
-      _documentLayoutEditable = DocumentLayoutEditable(() => _docLayoutKey.currentState as DocumentLayout);
+      _documentLayoutEditable = DocumentLayoutEditable(() => _docLayoutKey.currentState! as DocumentLayout);
       widget.editor.context.put(
         Editor.layoutKey,
         _documentLayoutEditable,
@@ -528,6 +556,19 @@ class SuperEditorState extends State<SuperEditor> {
       _createEditContext();
       _createLayoutPresenter();
     } else {
+      // The editor didn't change, but the plugin set may have. Detach any
+      // plugins that were removed, and attach any plugins that were added.
+      for (final oldPlugin in oldWidget.plugins) {
+        if (!widget.plugins.contains(oldPlugin)) {
+          oldPlugin._detachFromSuperEditor(widget.editor);
+        }
+      }
+      for (final newPlugin in widget.plugins) {
+        if (!oldWidget.plugins.contains(newPlugin)) {
+          newPlugin._attachToSuperEditor(widget.editor);
+        }
+      }
+
       if (widget.selectionStyles != oldWidget.selectionStyles) {
         _docLayoutSelectionStyler.selectionStyles = widget.selectionStyles;
       }
@@ -588,18 +629,21 @@ class SuperEditorState extends State<SuperEditor> {
       editor: widget.editor,
       document: widget.editor.document,
       composer: _composer,
-      getDocumentLayout: () => _docLayoutKey.currentState as DocumentLayout,
+      getDocumentLayout: () => _docLayoutKey.currentState! as DocumentLayout,
       scroller: _scroller!,
       commonOps: CommonEditorOperations(
         editor: widget.editor,
         document: widget.editor.document,
         composer: _composer,
-        documentLayoutResolver: () => _docLayoutKey.currentState as DocumentLayout,
+        documentLayoutResolver: () => _docLayoutKey.currentState! as DocumentLayout,
       ),
     );
 
     for (final plugin in widget.plugins) {
-      plugin._attachToSuperEditor(widget.editor);
+      plugin
+        .._attachToSuperEditor(widget.editor)
+        // Notify plugin of focus state at time of attachment.
+        ..onFocusChange(_focusNode);
     }
 
     // The ContentTapDelegate depends upon the EditContext. Recreate the
@@ -619,7 +663,10 @@ class SuperEditorState extends State<SuperEditor> {
 
     final document = editContext.document;
 
-    _docStylesheetStyler = SingleColumnStylesheetStyler(stylesheet: widget.stylesheet);
+    _docStylesheetStyler = SingleColumnStylesheetStyler(
+      stylesheet: widget.stylesheet,
+      defaultTextStyle: _defaultTextStyle,
+    );
 
     _docLayoutPerComponentBlockStyler = SingleColumnLayoutCustomComponentStyler();
 
@@ -663,6 +710,11 @@ class SuperEditorState extends State<SuperEditor> {
   void _onFocusChange() {
     _recomputeIfLayoutShouldShowCaret();
     _primaryFocusListener.value = _focusNode.hasPrimaryFocus;
+
+    // Notify plugins about focus change.
+    for (final plugin in widget.plugins) {
+      plugin.onFocusChange(_focusNode);
+    }
   }
 
   void _recomputeIfLayoutShouldShowCaret() {
@@ -679,7 +731,10 @@ class SuperEditorState extends State<SuperEditor> {
         return DocumentGestureMode.android;
       case TargetPlatform.iOS:
         return DocumentGestureMode.iOS;
-      default:
+      case TargetPlatform.fuchsia:
+      case TargetPlatform.linux:
+      case TargetPlatform.macOS:
+      case TargetPlatform.windows:
         return DocumentGestureMode.mouse;
     }
   }
@@ -692,7 +747,7 @@ class SuperEditorState extends State<SuperEditor> {
   TextInputSource get inputSource => widget.inputSource ?? TextInputSource.ime;
 
   /// Returns the key handlers that respond to keyboard events within [SuperEditor].
-  List<DocumentKeyboardAction> get _keyboardActions =>
+  List<SuperEditorKeyboardAction> get _keyboardActions =>
       widget.keyboardActions ??
       (inputSource == TextInputSource.ime ? defaultImeKeyboardActions : defaultKeyboardActions);
 
@@ -842,6 +897,7 @@ class SuperEditorState extends State<SuperEditor> {
           ],
           selectorHandlers: widget.selectorHandlers ?? defaultEditorSelectorHandlers,
           isImeConnected: _isImeConnected,
+          log: widget.log?.imeDeltas,
           child: child,
         );
     }
@@ -868,7 +924,7 @@ class SuperEditorState extends State<SuperEditor> {
             child: EditorFloatingCursor(
               editor: widget.editor,
               document: widget.editor.document,
-              getDocumentLayout: () => _docLayoutKey.currentState as DocumentLayout,
+              getDocumentLayout: () => _docLayoutKey.currentState! as DocumentLayout,
               selection: widget.editor.composer.selectionNotifier,
               scrollChangeSignal: _scrollChangeSignal,
               child: child,
@@ -879,11 +935,29 @@ class SuperEditorState extends State<SuperEditor> {
         return SuperEditorAndroidControlsOverlayManager(
           tapRegionGroupId: widget.tapRegionGroupId,
           document: editContext.document,
-          getDocumentLayout: () => _docLayoutKey.currentState as DocumentLayout,
+          getDocumentLayout: () => _docLayoutKey.currentState! as DocumentLayout,
           selection: _composer.selectionNotifier,
-          setSelection: (newSelection) => editContext.editor.execute([
-            ChangeSelectionRequest(newSelection, SelectionChangeType.pushCaret, SelectionReason.userInteraction),
-          ]),
+          setSelection: (newSelection) {
+            if (newSelection == null) {
+              editContext.editor.execute([
+                ChangeSelectionRequest(
+                  newSelection,
+                  SelectionChangeType.clearSelection,
+                  SelectionReason.userInteraction,
+                ),
+              ]);
+              return;
+            }
+
+            editContext.editor.execute([
+              ChangeSelectionRequest(
+                newSelection,
+                newSelection.isCollapsed ? SelectionChangeType.pushCaret : SelectionChangeType.expandSelection,
+                SelectionReason.userInteraction,
+              ),
+            ]);
+          },
+          isImeConnected: _isImeConnected,
           scrollChangeSignal: _scrollChangeSignal,
           dragHandleAutoScroller: _dragHandleAutoScroller,
           defaultToolbarBuilder: (overlayContext, mobileToolbarKey, focalPoint) => defaultAndroidEditorToolbarBuilder(
@@ -931,6 +1005,7 @@ class SuperEditorState extends State<SuperEditor> {
           document: editContext.document,
           getDocumentLayout: () => editContext.documentLayout,
           selection: editContext.composer.selectionNotifier,
+          isImeConnected: _isImeConnected,
           openKeyboardWhenTappingExistingSelection: widget.selectionPolicies.openKeyboardWhenTappingExistingSelection,
           openKeyboardOnSelectionChange: widget.imePolicies.openKeyboardOnSelectionChange,
           openSoftwareKeyboard: _openSoftwareKeyboard,
@@ -952,6 +1027,7 @@ class SuperEditorState extends State<SuperEditor> {
           document: editContext.document,
           getDocumentLayout: () => editContext.documentLayout,
           selection: editContext.composer.selectionNotifier,
+          isImeConnected: _isImeConnected,
           openKeyboardWhenTappingExistingSelection: widget.selectionPolicies.openKeyboardWhenTappingExistingSelection,
           openKeyboardOnSelectionChange: widget.imePolicies.openKeyboardOnSelectionChange,
           openSoftwareKeyboard: _openSoftwareKeyboard,
@@ -1144,10 +1220,6 @@ class DefaultAndroidEditorToolbar extends StatelessWidget {
 class _SelectionLeadersDocumentLayerBuilder implements SuperEditorLayerBuilder {
   const _SelectionLeadersDocumentLayerBuilder({
     required this.links,
-    // TODO(srawlins): `unused_element`, when reporting a parameter, is being
-    // renamed to `unused_element_parameter`. For now, ignore each; when the SDK
-    // constraint is >= 3.6.0, just ignore `unused_element_parameter`.
-    // ignore: unused_element, unused_element_parameter
     this.showDebugLeaderBounds = false,
   });
 
@@ -1232,8 +1304,15 @@ abstract class SuperEditorPlugin {
   /// Removes behaviors from the given [editor], which were added in [attach].
   void detach(Editor editor) {}
 
-  /// Additional [DocumentKeyboardAction]s that will be added to a given [SuperEditor] widget.
-  List<DocumentKeyboardAction> get keyboardActions => [];
+  /// Hook, which is invoked when the attached `SuperEditor` widget gains or
+  /// loses focus.
+  ///
+  /// This hook might be called at times when no change in focus actually took place.
+  /// It's the job of implementers to handle repeat invocations without focus changes.
+  void onFocusChange(FocusNode editorFocusNode) {}
+
+  /// Additional [SuperEditorKeyboardAction]s that will be added to a given [SuperEditor] widget.
+  List<SuperEditorKeyboardAction> get keyboardActions => [];
 
   /// Additional [ComponentBuilder]s that will be added to a given [SuperEditor] widget.
   List<ComponentBuilder> get componentBuilders => [];
@@ -1257,6 +1336,7 @@ abstract class SuperEditorPlugin {
 
 /// A collection of policies that dictate how a [SuperEditor]'s selection will change
 /// based on other behaviors, such as focus changes.
+@immutable
 class SuperEditorSelectionPolicies {
   const SuperEditorSelectionPolicies({
     this.placeCaretAtEndOfDocumentOnGainFocus = true,
@@ -1369,7 +1449,7 @@ class DefaultCaretOverlayBuilder implements SuperEditorLayerBuilder {
     this.platformOverride,
     this.displayOnAllPlatforms = false,
     this.displayCaretWithExpandedSelection = true,
-    this.blinkTimingMode = BlinkTimingMode.ticker,
+    this.blinkTimingMode = BlinkTimingMode.timer,
   });
 
   /// Styles applied to the caret that's painted by this caret overlay.
@@ -1415,6 +1495,7 @@ const defaultComponentBuilders = <ComponentBuilder>[
   BlockquoteComponentBuilder(),
   ParagraphComponentBuilder(),
   ListItemComponentBuilder(),
+  BitmapImageComponentBuilder(),
   ImageComponentBuilder(),
   HorizontalRuleComponentBuilder(),
 ];
@@ -1439,7 +1520,7 @@ const defaultSuperEditorDocumentOverlayBuilders = <SuperEditorLayerBuilder>[
 ];
 
 /// Keyboard actions for the standard [SuperEditor].
-final defaultKeyboardActions = <DocumentKeyboardAction>[
+final defaultKeyboardActions = <SuperEditorKeyboardAction>[
   toggleInteractionModeWhenCmdOrCtrlPressed,
   doNothingWhenThereIsNoSelection,
   scrollOnPageUpKeyPress,
@@ -1494,7 +1575,7 @@ final defaultKeyboardActions = <DocumentKeyboardAction>[
 ///
 /// Using the IME on desktop involves partial input from the IME
 /// and partial input from non-content keys, like arrow keys.
-final defaultImeKeyboardActions = <DocumentKeyboardAction>[
+final defaultImeKeyboardActions = <SuperEditorKeyboardAction>[
   toggleInteractionModeWhenCmdOrCtrlPressed,
   pasteWhenCmdVIsPressed,
   copyWhenCmdCIsPressed,
@@ -1750,7 +1831,7 @@ TextStyle defaultInlineTextStyler(Set<Attribution> attributions, TextStyle exist
 
 /// Creates [TextStyles] for the standard [SuperEditor].
 TextStyle defaultStyleBuilder(Set<Attribution> attributions) {
-  TextStyle newStyle = const TextStyle();
+  var newStyle = const TextStyle();
 
   for (final attribution in attributions) {
     if (attribution == boldAttribution) {
@@ -1811,3 +1892,16 @@ TextStyle defaultStyleBuilder(Set<Attribution> attributions) {
 const defaultSelectionStyle = SelectionStyles(
   selectionColor: Color(0xFFACCEF7),
 );
+
+/// A log that reports specific important errors and exceptional situations that
+/// happen when running a [SuperEditor].
+abstract class SuperEditorLog {
+  TextDeltasDocumentEditorLog get imeDeltas;
+}
+
+class SuperEditorPrintLog implements SuperEditorLog {
+  const SuperEditorPrintLog() : imeDeltas = const ConsolePrintTextDeltasDocumentEditorLog();
+
+  @override
+  final ConsolePrintTextDeltasDocumentEditorLog imeDeltas;
+}

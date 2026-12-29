@@ -1,22 +1,19 @@
-import 'dart:math';
-
-import 'package:attributed_text/attributed_text.dart';
-import 'package:characters/characters.dart';
-import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-import 'package:super_editor/src/core/document.dart';
-import 'package:super_editor/src/core/document_composer.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/core/edit_context.dart';
-import 'package:super_editor/src/core/editor.dart';
-import 'package:super_editor/src/default_editor/document_hardware_keyboard/document_physical_keyboard.dart';
-import 'package:super_editor/src/default_editor/multi_node_editing.dart';
-import 'package:super_editor/src/default_editor/super_editor.dart';
-import 'package:super_editor/src/default_editor/text.dart';
-import 'package:super_editor/src/default_editor/text_tokenizing/tags.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/keyboard.dart';
+import "package:attributed_text/attributed_text.dart";
+import "package:collection/collection.dart";
+import "package:flutter/foundation.dart";
+import "package:flutter/services.dart";
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/document_composer.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/core/edit_context.dart";
+import "package:super_editor/src/core/editor.dart";
+import "package:super_editor/src/default_editor/document_hardware_keyboard/document_physical_keyboard.dart";
+import "package:super_editor/src/default_editor/multi_node_editing.dart";
+import "package:super_editor/src/default_editor/super_editor.dart";
+import "package:super_editor/src/default_editor/text.dart";
+import "package:super_editor/src/default_editor/text_tokenizing/tags.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/keyboard.dart";
 
 /// A plugin that adds support for action tags, which are tags that represent
 /// a user's desire for an action, and then disappear after entry.
@@ -40,12 +37,19 @@ import 'package:super_editor/src/infrastructure/keyboard.dart';
 /// of a user's desire to take an action. It's not a persistent reference, like
 /// a user tag, or a hash tag.
 class ActionTagsPlugin extends SuperEditorPlugin {
+  static const defaultActionTagId = "composingActionTag";
+
   ActionTagsPlugin({
-    TagRule tagRule = defaultActionTagRule,
-  }) : _tagRule = tagRule {
+    TagRule? tagRule,
+    this.actionTagId = defaultActionTagId,
+    this.cancelOnLeadingSpace = false,
+  }) : tagRule = tagRule ?? defaultActionTagRule {
     _requestHandlers = <EditRequestHandler>[
       (editor, request) => request is SubmitComposingActionTagRequest //
-          ? SubmitComposingActionTagCommand()
+          ? SubmitComposingActionTagCommand(
+              tagRule: this.tagRule,
+              actionTagId: actionTagId,
+            )
           : null,
       (editor, request) => request is CancelComposingActionTagRequest //
           ? CancelComposingActionTagCommand(request.tagRule)
@@ -54,26 +58,43 @@ class ActionTagsPlugin extends SuperEditorPlugin {
 
     _reactions = [
       ActionTagComposingReaction(
-        tagRule: tagRule,
+        tagRule: this.tagRule,
+        actionTagId: actionTagId,
+        cancelOnLeadingSpace: cancelOnLeadingSpace,
         onUpdateComposingActionTag: (composingTag) {
-          _composingActionTag.value = composingTag;
+          composingActionTag.value = composingTag;
         },
       ),
     ];
   }
 
-  final TagRule _tagRule;
+  void dispose() {
+    composingActionTag.dispose();
+  }
+
+  /// The tag rule, which is used to identify when a user's input qualifies as an
+  /// action tag.
+  final TagRule tagRule;
+
+  /// The ID which is used to register the [composingActionTag] with an [Editor]'s
+  /// context, allowing anyone with the [Editor] to query the action tag.
+  final String actionTagId;
+
+  /// Whether inserting a space immediately after the trigger cancels composing.
+  ///
+  /// This is primarily useful when [tagRule] allows spaces within action tags
+  /// (i.e., `" "` is not in [TagRule.excludedCharacters]), so that typing a trigger
+  /// followed immediately by a space (e.g., `"/ "`) cancels the tag instead of
+  /// continuing to compose.
+  final bool cancelOnLeadingSpace;
 
   /// The action tag that the user is currently composing.
-  ValueListenable<IndexedTag?> get composingActionTag => _composingActionTag;
-  final _composingActionTag = ValueNotifier<IndexedTag?>(null);
-
-  final _composingActionTagEditable = ComposingActionTag();
+  final composingActionTag = ComposingActionTag();
 
   @override
   void attach(Editor editor) {
     editor
-      ..context.put(_composingActionTagKey, _composingActionTagEditable)
+      ..context.put(actionTagId, composingActionTag)
       ..requestHandlers.insertAll(0, _requestHandlers)
       ..reactionPipeline.insertAll(0, _reactions);
   }
@@ -81,7 +102,7 @@ class ActionTagsPlugin extends SuperEditorPlugin {
   @override
   void detach(Editor editor) {
     editor
-      ..context.remove(_composingActionTagKey, _composingActionTagEditable)
+      ..context.remove(actionTagId, composingActionTag)
       ..requestHandlers.removeWhere((item) => _requestHandlers.contains(item))
       ..reactionPipeline.removeWhere((item) => _reactions.contains(item));
   }
@@ -91,7 +112,7 @@ class ActionTagsPlugin extends SuperEditorPlugin {
   late final List<EditReaction> _reactions;
 
   @override
-  List<DocumentKeyboardAction> get keyboardActions => [_cancelOnEscape];
+  List<SuperEditorKeyboardAction> get keyboardActions => [_cancelOnEscape];
   ExecutionInstruction _cancelOnEscape({
     required SuperEditorContext editContext,
     required KeyEvent keyEvent,
@@ -105,20 +126,28 @@ class ActionTagsPlugin extends SuperEditorPlugin {
     }
 
     editContext.editor.execute([
-      CancelComposingActionTagRequest(_tagRule),
+      CancelComposingActionTagRequest(tagRule),
     ]);
 
     return ExecutionInstruction.haltExecution;
   }
 }
 
-const defaultActionTagRule = TagRule(trigger: "/", excludedCharacters: {" "});
+final defaultActionTagRule = TagRule(trigger: "/", excludedCharacters: {" "});
 
 class SubmitComposingActionTagRequest implements EditRequest {
   const SubmitComposingActionTagRequest();
 }
 
 class SubmitComposingActionTagCommand extends EditCommand {
+  SubmitComposingActionTagCommand({
+    TagRule? tagRule,
+    this.actionTagId = ActionTagsPlugin.defaultActionTagId,
+  }) : _tagRule = tagRule ?? defaultActionTagRule;
+
+  final TagRule _tagRule;
+  final String actionTagId;
+
   @override
   HistoryBehavior get historyBehavior => HistoryBehavior.undoable;
 
@@ -144,38 +173,43 @@ class SubmitComposingActionTagCommand extends EditCommand {
       return;
     }
 
-    final textNode = document.getNodeById(extent.nodeId) as TextNode;
+    final node = document.getNodeById(extent.nodeId);
+    if (node is! TextNode) {
+      return;
+    }
 
-    final tagAroundPosition = _findTagUpstream(
-      // TODO: deal with these tag rules in requests and commands, should the user really pass them?
-      tagRule: defaultActionTagRule,
-      nodeId: composer.selection!.extent.nodeId,
-      text: textNode.text,
+    final tagAroundPosition = TagFinder.findTagUpstream(
+      tagRule: _tagRule,
+      nodeId: node.id,
+      text: node.text,
       caretPosition: extentPosition,
-      isTokenCandidate: (attributions) => !attributions.contains(actionTagCancelledAttribution),
+      isTokenCandidate: (attributions) =>
+          attributions.contains(actionTagComposingAttribution) &&
+          !attributions.contains(actionTagCancelledAttribution),
     );
 
     if (tagAroundPosition == null) {
       return;
     }
 
-    context.composingActionTag.value = null;
+    context.findMaybe<ComposingActionTag>(actionTagId)?.value = null;
 
-    executor.executeCommand(
-      DeleteContentCommand(
-        documentRange: DocumentSelection(
-          base: tagAroundPosition.indexedTag.start,
-          extent: tagAroundPosition.indexedTag.end,
+    executor
+      ..executeCommand(
+        DeleteContentCommand(
+          documentRange: DocumentSelection(
+            base: tagAroundPosition.indexedTag.start,
+            extent: tagAroundPosition.indexedTag.end,
+          ),
         ),
-      ),
-    );
-    executor.executeCommand(
-      ChangeSelectionCommand(
-        DocumentSelection.collapsed(position: tagAroundPosition.indexedTag.start),
-        SelectionChangeType.deleteContent,
-        SelectionReason.userInteraction,
-      ),
-    );
+      )
+      ..executeCommand(
+        ChangeSelectionCommand(
+          DocumentSelection.collapsed(position: tagAroundPosition.indexedTag.start),
+          SelectionChangeType.deleteContent,
+          SelectionReason.userInteraction,
+        ),
+      );
   }
 }
 
@@ -186,6 +220,7 @@ class SubmitComposingActionTagCommand extends EditCommand {
 /// the text, which will also remove any related UI, such as a suggested user popover.
 ///
 /// This request doesn't change the user's selection.
+@immutable
 class CancelComposingActionTagRequest implements EditRequest {
   const CancelComposingActionTagRequest(this.tagRule);
 
@@ -229,20 +264,22 @@ class CancelComposingActionTagCommand extends EditCommand {
     }
 
     // Look for a composing tag at the extent.
-    final base = selection.base;
     final extent = selection.extent;
     TagAroundPosition? composingToken;
     TextNode? textNode;
 
     if (extent.nodePosition is TextNodePosition) {
-      textNode = document.getNodeById(selection.extent.nodeId) as TextNode;
-      composingToken = _findTagUpstream(
-        tagRule: _tagRule,
-        nodeId: textNode.id,
-        text: textNode.text,
-        caretPosition: base.nodePosition as TextNodePosition,
-        isTokenCandidate: (tokenAttributions) => tokenAttributions.contains(actionTagComposingAttribution),
-      );
+      final candidateNode = document.getNodeById(selection.extent.nodeId);
+      if (candidateNode is TextNode) {
+        textNode = candidateNode;
+        composingToken = TagFinder.findTagUpstream(
+          tagRule: _tagRule,
+          nodeId: textNode.id,
+          text: textNode.text,
+          caretPosition: extent.nodePosition as TextNodePosition,
+          isTokenCandidate: (tokenAttributions) => tokenAttributions.contains(actionTagComposingAttribution),
+        );
+      }
     }
 
     if (composingToken == null) {
@@ -252,54 +289,61 @@ class CancelComposingActionTagCommand extends EditCommand {
       return;
     }
 
-    // Remove the composing attribution.
-    executor.executeCommand(
-      RemoveTextAttributionsCommand(
-        documentRange: textNode!.selectionBetween(
-          composingToken.indexedTag.startOffset,
-          composingToken.indexedTag.endOffset,
+    // Remove the composing attribution and mark the trigger as cancelled.
+    executor
+      ..executeCommand(
+        RemoveTextAttributionsCommand(
+          documentRange: textNode!.selectionBetween(
+            composingToken.indexedTag.startOffset,
+            composingToken.indexedTag.endOffset,
+          ),
+          attributions: {actionTagComposingAttribution},
         ),
-        attributions: {actionTagComposingAttribution},
-      ),
-    );
-    executor.executeCommand(
-      AddTextAttributionsCommand(
-        documentRange: textNode.selectionBetween(
-          composingToken.indexedTag.startOffset,
-          composingToken.indexedTag.startOffset + 1,
+      )
+      ..executeCommand(
+        AddTextAttributionsCommand(
+          documentRange: textNode.selectionBetween(
+            composingToken.indexedTag.startOffset,
+            composingToken.indexedTag.startOffset + composingToken.indexedTag.tag.trigger.length,
+          ),
+          attributions: {actionTagCancelledAttribution},
         ),
-        attributions: {actionTagCancelledAttribution},
-      ),
-    );
+      );
   }
 }
 
 class ActionTagComposingReaction extends EditReaction {
   ActionTagComposingReaction({
-    required TagRule tagRule,
-    required OnUpdateComposingActionTag onUpdateComposingActionTag,
-  })  : _tagRule = tagRule,
-        _onUpdateComposingActionTag = onUpdateComposingActionTag;
+    required this._tagRule,
+    required this._onUpdateComposingActionTag,
+    this.actionTagId = ActionTagsPlugin.defaultActionTagId,
+    this.cancelOnLeadingSpace = false,
+  });
 
   final TagRule _tagRule;
+  final String actionTagId;
+  final bool cancelOnLeadingSpace;
   final OnUpdateComposingActionTag _onUpdateComposingActionTag;
 
   IndexedTag? _composingTag;
+
+  bool get _allowsSpaces => !_tagRule.excludedCharacters.contains(" ");
 
   @override
   void react(EditContext editorContext, RequestDispatcher requestDispatcher, List<EditEvent> changeList) {
     final document = editorContext.document;
     final composer = editorContext.find<MutableDocumentComposer>(Editor.composerKey);
+    final composingActionTagEditable = editorContext.findMaybe<ComposingActionTag>(actionTagId);
 
-    _composingTag = editorContext.composingActionTag.value;
+    _composingTag = composingActionTagEditable?.value;
 
     _healCancelledTags(requestDispatcher, document, changeList);
 
     if (composer.selection?.isCollapsed != true) {
       // Action tags are composed while the user is typing. Since the
       // selection is either null or expanded, the user is not typing.
-      _cancelComposingTag(requestDispatcher);
-      editorContext.composingActionTag.value = null;
+      _cancelComposingTag(requestDispatcher, document);
+      composingActionTagEditable?.value = null;
       _onUpdateComposingActionTag(null);
       return;
     }
@@ -312,36 +356,78 @@ class ActionTagComposingReaction extends EditReaction {
     TextNode? textNode;
 
     if (extent.nodePosition is TextNodePosition) {
-      textNode = document.getNodeById(selection.extent.nodeId) as TextNode;
-      tagAroundPosition = _findTagUpstream(
-        tagRule: _tagRule,
-        nodeId: textNode.id,
-        text: textNode.text,
-        caretPosition: extent.nodePosition as TextNodePosition,
-        isTokenCandidate: (attributions) => !attributions.contains(actionTagCancelledAttribution),
-      );
+      final candidateNode = document.getNodeById(selection.extent.nodeId);
+      if (candidateNode is TextNode) {
+        textNode = candidateNode;
+        tagAroundPosition = TagFinder.findTagUpstream(
+          tagRule: _tagRule,
+          nodeId: textNode.id,
+          text: textNode.text,
+          caretPosition: extent.nodePosition as TextNodePosition,
+          isTokenCandidate: (attributions) => !attributions.contains(actionTagCancelledAttribution),
+        );
+      }
     }
 
     if (tagAroundPosition == null) {
-      _cancelComposingTag(requestDispatcher);
-      editorContext.composingActionTag.value = null;
+      _cancelComposingTag(requestDispatcher, document);
+      composingActionTagEditable?.value = null;
       _onUpdateComposingActionTag(null);
       return;
     }
 
-    final hasComposingTagAttribution = textNode!.text
-        .getAttributionSpansInRange(
-          attributionFilter: (attribution) => attribution == actionTagComposingAttribution,
-          range: SpanRange(tagAroundPosition.indexedTag.startOffset, tagAroundPosition.indexedTag.endOffset),
-        )
-        .isNotEmpty;
+    if (cancelOnLeadingSpace && tagAroundPosition.indexedTag.tag.token.startsWith(" ")) {
+      _cancelComposingTag(requestDispatcher, document);
+      composingActionTagEditable?.value = null;
+      _onUpdateComposingActionTag(null);
+      return;
+    }
+
+    final hasComposingTagAttribution = textNode!.text.isNotEmpty &&
+        textNode.text
+            .getAttributionSpansInRange(
+              attributionFilter: (attribution) => attribution == actionTagComposingAttribution,
+              range: SpanRange(
+                tagAroundPosition.indexedTag.startOffset,
+                tagAroundPosition.indexedTag.endOffset - 1,
+              ),
+            )
+            .isNotEmpty;
+
     if (changeList.none((event) => event is DocumentEdit) && !hasComposingTagAttribution) {
       // The user is neither typing nor moving the caret within an existing composing tag.
       return;
     }
 
-    _updateComposingTag(requestDispatcher, tagAroundPosition.indexedTag);
-    editorContext.composingActionTag.value = tagAroundPosition.indexedTag;
+    if (!hasComposingTagAttribution && _allowsSpaces) {
+      // When spaces are allowed in action tags, only start a new composing tag when a
+      // TextInsertionEvent overlaps the matched trigger so stray earlier triggers don't
+      // retroactively swallow later typing.
+      final triggerStart = tagAroundPosition.indexedTag.startOffset;
+      final triggerEnd = triggerStart + tagAroundPosition.indexedTag.tag.trigger.length;
+      final didInsertTrigger = changeList.any((event) {
+        if (event is! DocumentEdit) {
+          return false;
+        }
+        final change = event.change;
+        if (change is! TextInsertionEvent || change.nodeId != textNode!.id) {
+          return false;
+        }
+        final insertionStart = change.offset;
+        final insertionEnd = change.offset + change.text.length;
+        return triggerStart < insertionEnd && triggerEnd > insertionStart;
+      });
+
+      if (!didInsertTrigger) {
+        _cancelComposingTag(requestDispatcher, document);
+        composingActionTagEditable?.value = null;
+        _onUpdateComposingActionTag(null);
+        return;
+      }
+    }
+
+    _updateComposingTag(requestDispatcher, document, tagAroundPosition.indexedTag);
+    composingActionTagEditable?.value = tagAroundPosition.indexedTag;
     _onUpdateComposingActionTag(tagAroundPosition.indexedTag);
   }
 
@@ -373,10 +459,16 @@ class ActionTagComposingReaction extends EditReaction {
     }
 
     // Run all the requests to heal the various cancelled tags.
-    requestDispatcher.execute(healChangeRequests);
+    if (healChangeRequests.isNotEmpty) {
+      requestDispatcher.execute(healChangeRequests);
+    }
   }
 
   List<EditRequest> _healCancelledTagsInTextNode(RequestDispatcher requestDispatcher, TextNode node) {
+    if (node.text.isEmpty) {
+      return const [];
+    }
+
     final cancelledTagRanges = node.text.getAttributionSpansInRange(
       attributionFilter: (a) => a == actionTagCancelledAttribution,
       range: SpanRange(0, node.text.length - 1),
@@ -386,22 +478,25 @@ class ActionTagComposingReaction extends EditReaction {
 
     for (final range in cancelledTagRanges) {
       final cancelledText = node.text.substring(range.start, range.end + 1); // +1 because substring is exclusive
-      if (cancelledText == _tagRule.trigger) {
+      if (_tagRule.isTrigger(cancelledText)) {
         // This is a legitimate cancellation attribution.
         continue;
       }
 
       DocumentSelection? addedRange;
-      if (cancelledText.contains(_tagRule.trigger)) {
+      final foundTrigger = _tagRule.findNextTrigger(cancelledText);
+      if (foundTrigger != null) {
         // This cancelled range includes more than just a trigger. Reduce it back
         // down to the trigger.
-        final triggerIndex = cancelledText.indexOf(_tagRule.trigger);
-        addedRange = node.selectionBetween(triggerIndex, triggerIndex);
+        addedRange = node.selectionBetween(
+          range.start + foundTrigger.$1,
+          range.start + foundTrigger.$1 + foundTrigger.$2.length,
+        );
       }
 
       changeRequests.addAll([
         RemoveTextAttributionsRequest(
-          documentRange: node.selectionBetween(range.start, range.end),
+          documentRange: node.selectionBetween(range.start, range.end + 1),
           attributions: {actionTagCancelledAttribution},
         ),
         if (addedRange != null) //
@@ -415,19 +510,37 @@ class ActionTagComposingReaction extends EditReaction {
     return changeRequests;
   }
 
-  void _updateComposingTag(RequestDispatcher requestDispatcher, IndexedTag newTag) {
+  void _updateComposingTag(RequestDispatcher requestDispatcher, Document document, IndexedTag newTag) {
     final oldComposingTag = _composingTag;
     _composingTag = newTag;
 
-    requestDispatcher.execute([
-      if (oldComposingTag != null)
-        RemoveTextAttributionsRequest(
-          documentRange: DocumentSelection(
-            base: oldComposingTag.start,
-            extent: oldComposingTag.end,
+    final requests = <EditRequest>[];
+    final nodesToClear = <String>{
+      if (oldComposingTag != null) oldComposingTag.nodeId,
+      newTag.nodeId,
+    };
+
+    for (final nodeId in nodesToClear) {
+      final node = document.getNodeById(nodeId);
+      if (node is! TextNode || node.text.isEmpty) {
+        continue;
+      }
+
+      final existingSpans = node.text.getAttributionSpansInRange(
+        attributionFilter: (a) => a == actionTagComposingAttribution,
+        range: SpanRange(0, node.text.length - 1),
+      );
+      for (final span in existingSpans) {
+        requests.add(
+          RemoveTextAttributionsRequest(
+            documentRange: node.selectionBetween(span.start, span.end + 1),
+            attributions: {actionTagComposingAttribution},
           ),
-          attributions: {actionTagComposingAttribution},
-        ),
+        );
+      }
+    }
+
+    requests.add(
       AddTextAttributionsRequest(
         documentRange: DocumentSelection(
           base: newTag.start,
@@ -435,10 +548,12 @@ class ActionTagComposingReaction extends EditReaction {
         ),
         attributions: {actionTagComposingAttribution},
       ),
-    ]);
+    );
+
+    requestDispatcher.execute(requests);
   }
 
-  void _cancelComposingTag(RequestDispatcher requestDispatcher) {
+  void _cancelComposingTag(RequestDispatcher requestDispatcher, Document document) {
     if (_composingTag == null) {
       return;
     }
@@ -446,110 +561,93 @@ class ActionTagComposingReaction extends EditReaction {
     final composingTag = _composingTag!;
     _composingTag = null;
 
-    requestDispatcher.execute([
-      RemoveTextAttributionsRequest(
-        documentRange: DocumentSelection(
-          base: composingTag.start,
-          extent: composingTag.end,
+    final node = document.getNodeById(composingTag.nodeId);
+    if (node is! TextNode || node.text.isEmpty) {
+      return;
+    }
+
+    final requests = <EditRequest>[];
+    final composingSpans = node.text.getAttributionSpansInRange(
+      attributionFilter: (a) => a == actionTagComposingAttribution,
+      range: SpanRange(0, node.text.length - 1),
+    );
+
+    for (final span in composingSpans) {
+      requests.add(
+        RemoveTextAttributionsRequest(
+          documentRange: node.selectionBetween(span.start, span.end + 1),
+          attributions: {actionTagComposingAttribution},
         ),
-        attributions: {actionTagComposingAttribution},
-      ),
-      AddTextAttributionsRequest(
-        documentRange: DocumentSelection(
-          base: composingTag.start,
-          extent: composingTag.start.copyWith(
-            nodePosition: TextNodePosition(offset: composingTag.startOffset + 1),
+      );
+
+      final spanText = node.text.substring(span.start, span.end + 1);
+      final trigger = _tagRule.extractTriggerFrom(spanText);
+      if (trigger != null) {
+        requests.add(
+          AddTextAttributionsRequest(
+            documentRange: node.selectionBetween(span.start, span.start + trigger.length),
+            attributions: {actionTagCancelledAttribution},
           ),
-        ),
-        attributions: {actionTagCancelledAttribution},
-      ),
-    ]);
+        );
+      }
+    }
+
+    if (requests.isNotEmpty) {
+      requestDispatcher.execute(requests);
+    }
   }
 }
 
-/// Finds a tag that starts upstream to the [caretPosition] and ends
-/// at the [caretPosition].
-///
-/// For example, considering the following text, where '|' represents the caret:
-///
-///   "hello/wo|rld"
-///
-/// This method will extract "/wo" as the tag.
-TagAroundPosition? _findTagUpstream({
-  required TagRule tagRule,
-  required String nodeId,
-  required AttributedText text,
-  required TextNodePosition caretPosition,
-  required bool Function(Set<Attribution> tokenAttributions) isTokenCandidate,
-}) {
-  final rawText = text.toPlainText();
-  if (rawText.isEmpty) {
-    return null;
-  }
+extension ActionTagPluginDefaults on EditContext {
+  ComposingActionTag get composingActionTag => find<ComposingActionTag>(ActionTagsPlugin.defaultActionTagId);
 
-  int splitIndex = min(caretPosition.offset, rawText.length);
-  splitIndex = max(splitIndex, 0);
+  ComposingActionTag? get maybeComposingActionTag => findMaybe<ComposingActionTag>(ActionTagsPlugin.defaultActionTagId);
+}
 
-  // Extract the text upstream to the caret.
-  // For example: "hello/wor|ld"
-  // -> extracts the text "hello/wor"
-  final charactersBefore = rawText.substring(0, splitIndex).characters;
-  final iteratorUpstream = charactersBefore.iteratorAtEnd;
-
-  if (charactersBefore.isNotEmpty && tagRule.excludedCharacters.contains(charactersBefore.last)) {
-    // The character where we're supposed to begin our expansion is a
-    // character that's not allowed in a tag. Therefore, no tag exists
-    // around the search offset.
-    return null;
-  }
-
-  // Move upstream until we find the trigger character or an excluded character.
-  while (iteratorUpstream.moveBack()) {
-    final currentCharacter = iteratorUpstream.current;
-    if (tagRule.excludedCharacters.contains(currentCharacter)) {
-      // The upstream character isn't allowed to appear in a tag. end the search.
-      return null;
+class ComposingActionTag with ChangeNotifier implements Editable {
+  IndexedTag? get value => _value;
+  IndexedTag? _value;
+  set value(IndexedTag? newValue) {
+    if (newValue == value) {
+      return;
     }
 
-    if (currentCharacter == tagRule.trigger) {
-      // The character we are reading is the trigger.
-      // We move the iteratorUpstream one last time to include the trigger in the tokenRange and stop looking any further upstream
-      iteratorUpstream.moveBack();
-      break;
+    _value = newValue;
+
+    _onChange();
+  }
+
+  var _isInATransaction = false;
+  var _didChange = false;
+
+  @override
+  void onTransactionStart() {
+    _isInATransaction = true;
+    _didChange = false;
+  }
+
+  void _onChange() {
+    if (!_isInATransaction) {
+      notifyListeners();
+      return;
+    }
+
+    _didChange = true;
+  }
+
+  @override
+  void onTransactionEnd(List<EditEvent> edits) {
+    _isInATransaction = false;
+    if (_didChange) {
+      _didChange = false;
+      notifyListeners();
     }
   }
 
-  final tokenStartOffset = splitIndex - iteratorUpstream.stringAfterLength;
-  final tokenRange = SpanRange(tokenStartOffset, splitIndex);
-
-  final tagText = text.substringInRange(tokenRange);
-  if (!tagText.startsWith(tagRule.trigger)) {
-    return null;
+  @override
+  void reset() {
+    _value = null;
   }
-
-  final tokenAttributions = text.getAttributionSpansInRange(attributionFilter: (a) => true, range: tokenRange);
-  if (!isTokenCandidate(tokenAttributions.map((span) => span.attribution).toSet())) {
-    return null;
-  }
-
-  return TagAroundPosition(
-    indexedTag: IndexedTag(
-      Tag(tagRule.trigger, tagText.substring(1)),
-      nodeId,
-      tokenStartOffset,
-    ),
-    searchOffset: caretPosition.offset,
-  );
-}
-
-const _composingActionTagKey = "composing_action_tag";
-
-extension on EditContext {
-  ComposingActionTag get composingActionTag => find<ComposingActionTag>(_composingActionTagKey);
-}
-
-class ComposingActionTag with Editable {
-  IndexedTag? value;
 }
 
 typedef OnUpdateComposingActionTag = void Function(IndexedTag? composingActionTag);

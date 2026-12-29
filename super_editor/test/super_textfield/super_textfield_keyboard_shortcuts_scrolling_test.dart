@@ -1,21 +1,21 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_robots/flutter_test_robots.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:meta/meta.dart';
-import 'package:super_editor/super_editor.dart';
+import "package:flutter/foundation.dart";
+import "package:flutter/services.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_robots/flutter_test_robots.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:material_ui/material_ui.dart";
+import "package:meta/meta.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_text_field_test.dart";
 
-import '../test_runners.dart';
-import 'super_textfield_robot.dart';
+import "../test_runners.dart";
 
 void main() {
   group("SuperTextField", () {
     group("scrolling", () {
       group("without ancestor scrollable", () {
         testWidgetsOnDesktopAndWeb(
-          'PAGE DOWN scrolls down by the viewport height',
+          "PAGE DOWN scrolls down by the viewport height",
           (tester) async {
             final currentVariant = _scrollingVariant.currentValue!;
 
@@ -50,7 +50,7 @@ void main() {
         );
 
         testWidgetsOnDesktopAndWeb(
-          'PAGE DOWN does not scroll past bottom of the viewport',
+          "PAGE DOWN does not scroll past bottom of the viewport",
           (tester) async {
             final currentVariant = _scrollingVariant.currentValue!;
 
@@ -88,7 +88,7 @@ void main() {
         );
 
         testWidgetsOnDesktopAndWeb(
-          'PAGE UP scrolls up by the viewport height',
+          "PAGE UP scrolls up by the viewport height",
           (tester) async {
             final currentVariant = _scrollingVariant.currentValue!;
 
@@ -127,7 +127,7 @@ void main() {
         );
 
         testWidgetsOnDesktopAndWeb(
-          'PAGE UP does not scroll past top of the viewport',
+          "PAGE UP does not scroll past top of the viewport",
           (tester) async {
             final currentVariant = _scrollingVariant.currentValue!;
 
@@ -166,7 +166,7 @@ void main() {
 
         group("scrolls to top of viewport", () {
           testWidgetsOnDesktop(
-            'using CMD + HOME on mac and CTRL + HOME on other platforms',
+            "using CMD + HOME on mac and CTRL + HOME on other platforms",
             (tester) async {
               final currentVariant = _scrollingVariant.currentValue!;
 
@@ -192,9 +192,9 @@ void main() {
 
               // Scroll to viewport's top.
               if (defaultTargetPlatform == TargetPlatform.macOS) {
-                await tester.pressCmdHome(tester);
+                await tester.pressCmdHome();
               } else {
-                await tester.pressCtrlHome(tester);
+                await tester.pressCtrlHome();
               }
 
               // Ensure we scrolled to the viewport's top.
@@ -207,7 +207,7 @@ void main() {
           );
 
           _testWidgetsOnMacAndWebDesktop(
-            'using HOME on mac and web desktop',
+            "using HOME on mac and web desktop",
             (tester) async {
               final currentVariant = _scrollingVariant.currentValue!;
 
@@ -274,9 +274,9 @@ void main() {
 
               // Scroll to viewport's top.
               if (defaultTargetPlatform == TargetPlatform.macOS) {
-                await tester.pressCmdHome(tester);
+                await tester.pressCmdHome();
               } else {
-                await tester.pressCtrlHome(tester);
+                await tester.pressCtrlHome();
               }
 
               // Ensure we didn't scroll past the viewport's top.
@@ -286,7 +286,7 @@ void main() {
           );
 
           _testWidgetsOnMacAndWebDesktop(
-            'using HOME on mac and web desktop',
+            "using HOME on mac and web desktop",
             (tester) async {
               final currentVariant = _scrollingVariant.currentValue!;
 
@@ -346,9 +346,9 @@ void main() {
 
               // Scroll to viewport's bottom.
               if (defaultTargetPlatform == TargetPlatform.macOS) {
-                await tester.pressCmdEnd(tester);
+                await tester.pressCmdEnd();
               } else {
-                await tester.pressCtrlEnd(tester);
+                await tester.pressCtrlEnd();
               }
 
               // Ensure we scrolled to the viewport's bottom.
@@ -358,7 +358,7 @@ void main() {
           );
 
           _testWidgetsOnMacAndWebDesktop(
-            'using END on mac and web desktop',
+            "using END on mac and web desktop",
             (tester) async {
               final currentVariant = _scrollingVariant.currentValue!;
 
@@ -418,9 +418,9 @@ void main() {
 
               // Scroll to viewport's bottom.
               if (defaultTargetPlatform == TargetPlatform.macOS) {
-                await tester.pressCmdEnd(tester);
+                await tester.pressCmdEnd();
               } else {
-                await tester.pressCtrlEnd(tester);
+                await tester.pressCtrlEnd();
               }
               // Ensure we didn't scroll past the viewport's bottom.
               expect(scrollState.position.pixels, equals(scrollState.position.maxScrollExtent));
@@ -429,7 +429,7 @@ void main() {
           );
 
           _testWidgetsOnMacAndWebDesktop(
-            'using END on mac and web desktop',
+            "using END on mac and web desktop",
             (tester) async {
               final currentVariant = _scrollingVariant.currentValue!;
 
@@ -468,7 +468,7 @@ void main() {
 
       group("inside ancestor scrollable", () {
         testWidgetsOnDesktopAndWeb(
-          'PAGE DOWN scrolls down by the viewport height',
+          "PAGE DOWN scrolls down by the viewport height",
           (tester) async {
             final currentVariant = _scrollingVariant.currentValue!;
 
@@ -503,7 +503,7 @@ void main() {
         );
 
         testWidgetsOnDesktopAndWeb(
-          'PAGE DOWN does not scroll past bottom of the viewport',
+          "PAGE DOWN does not scroll past bottom of the viewport",
           (tester) async {
             final currentVariant = _scrollingVariant.currentValue!;
 
@@ -541,7 +541,7 @@ void main() {
         );
 
         testWidgetsOnDesktopAndWeb(
-          'PAGE UP scrolls up by the viewport height',
+          "PAGE UP scrolls up by the viewport height",
           (tester) async {
             final currentVariant = _scrollingVariant.currentValue!;
 
@@ -580,7 +580,7 @@ void main() {
         );
 
         testWidgetsOnDesktopAndWeb(
-          'PAGE UP does not scroll past top of the viewport',
+          "PAGE UP does not scroll past top of the viewport",
           (tester) async {
             final currentVariant = _scrollingVariant.currentValue!;
 
@@ -619,7 +619,7 @@ void main() {
 
         group("scrolls to top of viewport", () {
           testWidgetsOnDesktop(
-            'using CMD + HOME on mac and CTRL + HOME on other platforms',
+            "using CMD + HOME on mac and CTRL + HOME on other platforms",
             (tester) async {
               final currentVariant = _scrollingVariant.currentValue!;
 
@@ -645,9 +645,9 @@ void main() {
 
               // Scroll to viewport's top.
               if (defaultTargetPlatform == TargetPlatform.macOS) {
-                await tester.pressCmdHome(tester);
+                await tester.pressCmdHome();
               } else {
-                await tester.pressCtrlHome(tester);
+                await tester.pressCtrlHome();
               }
 
               // Ensure we scrolled to the viewport's top.
@@ -660,7 +660,7 @@ void main() {
           );
 
           _testWidgetsOnMacAndWebDesktop(
-            'using HOME on mac and web desktop',
+            "using HOME on mac and web desktop",
             (tester) async {
               final currentVariant = _scrollingVariant.currentValue!;
 
@@ -727,9 +727,9 @@ void main() {
 
               // Scroll to viewport's top.
               if (defaultTargetPlatform == TargetPlatform.macOS) {
-                await tester.pressCmdHome(tester);
+                await tester.pressCmdHome();
               } else {
-                await tester.pressCtrlHome(tester);
+                await tester.pressCtrlHome();
               }
 
               // Ensure we didn't scroll past the viewport's top.
@@ -739,7 +739,7 @@ void main() {
           );
 
           _testWidgetsOnMacAndWebDesktop(
-            'using HOME on mac and web desktop',
+            "using HOME on mac and web desktop",
             (tester) async {
               final currentVariant = _scrollingVariant.currentValue!;
 
@@ -799,9 +799,9 @@ void main() {
 
               // Scroll to viewport's bottom.
               if (defaultTargetPlatform == TargetPlatform.macOS) {
-                await tester.pressCmdEnd(tester);
+                await tester.pressCmdEnd();
               } else {
-                await tester.pressCtrlEnd(tester);
+                await tester.pressCtrlEnd();
               }
 
               // Ensure we scrolled to the viewport's bottom.
@@ -811,7 +811,7 @@ void main() {
           );
 
           _testWidgetsOnMacAndWebDesktop(
-            'using END on mac and web desktop',
+            "using END on mac and web desktop",
             (tester) async {
               final currentVariant = _scrollingVariant.currentValue!;
 
@@ -871,9 +871,9 @@ void main() {
 
               // Scroll to viewport's bottom.
               if (defaultTargetPlatform == TargetPlatform.macOS) {
-                await tester.pressCmdEnd(tester);
+                await tester.pressCmdEnd();
               } else {
-                await tester.pressCtrlEnd(tester);
+                await tester.pressCtrlEnd();
               }
               // Ensure we didn't scroll past the viewport's bottom.
               expect(scrollState.position.pixels, equals(scrollState.position.maxScrollExtent));
@@ -882,7 +882,7 @@ void main() {
           );
 
           _testWidgetsOnMacAndWebDesktop(
-            'using END on mac and web desktop',
+            "using END on mac and web desktop",
             (tester) async {
               final currentVariant = _scrollingVariant.currentValue!;
 
@@ -952,9 +952,9 @@ void main() {
             // Scrolls to text field's bottom.
 
             if (defaultTargetPlatform == TargetPlatform.macOS) {
-              await tester.pressCmdEnd(tester);
+              await tester.pressCmdEnd();
             } else {
-              await tester.pressCtrlEnd(tester);
+              await tester.pressCtrlEnd();
             }
 
             // Ensure we scrolled to text field's bottom.
@@ -965,9 +965,9 @@ void main() {
 
             // Scrolls to ancestor scrollable's bottom.
             if (defaultTargetPlatform == TargetPlatform.macOS) {
-              await tester.pressCmdEnd(tester);
+              await tester.pressCmdEnd();
             } else {
-              await tester.pressCtrlEnd(tester);
+              await tester.pressCtrlEnd();
             }
             // Ensure we scrolled to ancestor scrollable's bottom.
             expect(
@@ -978,9 +978,9 @@ void main() {
             // Scrolls to text field's top.
 
             if (defaultTargetPlatform == TargetPlatform.macOS) {
-              await tester.pressCmdHome(tester);
+              await tester.pressCmdHome();
             } else {
-              await tester.pressCtrlHome(tester);
+              await tester.pressCtrlHome();
             }
 
             // Ensure we scrolled to text field's top.
@@ -991,9 +991,9 @@ void main() {
 
             // Scrolls to ancestor scrollable's top.
             if (defaultTargetPlatform == TargetPlatform.macOS) {
-              await tester.pressCmdHome(tester);
+              await tester.pressCmdHome();
             } else {
-              await tester.pressCtrlHome(tester);
+              await tester.pressCtrlHome();
             }
 
             // Ensure we scrolled to ancestor scrollable's top.
@@ -1112,9 +1112,9 @@ void main() {
 
             // Scroll all the way to the text field's bottom.
             if (defaultTargetPlatform == TargetPlatform.macOS) {
-              await tester.pressCmdEnd(tester);
+              await tester.pressCmdEnd();
             } else {
-              await tester.pressCtrlEnd(tester);
+              await tester.pressCtrlEnd();
             }
 
             expect(
@@ -1124,9 +1124,9 @@ void main() {
 
             // Scrolls to text field's top.
             if (defaultTargetPlatform == TargetPlatform.macOS) {
-              await tester.pressCmdHome(tester);
+              await tester.pressCmdHome();
             } else {
-              await tester.pressCtrlHome(tester);
+              await tester.pressCtrlHome();
             }
 
             // Ensure we scrolled to text field's top.
@@ -1137,9 +1137,9 @@ void main() {
 
             // Scrolls to ancestor scrollable's top.
             if (defaultTargetPlatform == TargetPlatform.macOS) {
-              await tester.pressCmdHome(tester);
+              await tester.pressCmdHome();
             } else {
-              await tester.pressCtrlHome(tester);
+              await tester.pressCtrlHome();
             }
 
             // Ensure we scrolled to ancestor scrollable's top.
@@ -1257,9 +1257,9 @@ void main() {
 
             // Scrolls to text field's bottom.
             if (defaultTargetPlatform == TargetPlatform.macOS) {
-              await tester.pressCmdEnd(tester);
+              await tester.pressCmdEnd();
             } else {
-              await tester.pressCtrlEnd(tester);
+              await tester.pressCtrlEnd();
             }
 
             // Ensure we scrolled to text field's bottom.
@@ -1270,9 +1270,9 @@ void main() {
 
             // Scrolls to ancestor scrollable's bottom.
             if (defaultTargetPlatform == TargetPlatform.macOS) {
-              await tester.pressCmdEnd(tester);
+              await tester.pressCmdEnd();
             } else {
-              await tester.pressCtrlEnd(tester);
+              await tester.pressCtrlEnd();
             }
 
             // Ensure we scrolled to ancestor scrollable's bottom.
@@ -1283,9 +1283,9 @@ void main() {
 
             // Scrolls to text field's top.
             if (defaultTargetPlatform == TargetPlatform.macOS) {
-              await tester.pressCmdHome(tester);
+              await tester.pressCmdHome();
             } else {
-              await tester.pressCtrlHome(tester);
+              await tester.pressCtrlHome();
             }
 
             // Ensure we scrolled to text field's top.
@@ -1296,9 +1296,9 @@ void main() {
 
             // Scrolls to ancestor scrollable's top.
             if (defaultTargetPlatform == TargetPlatform.macOS) {
-              await tester.pressCmdHome(tester);
+              await tester.pressCmdHome();
             } else {
-              await tester.pressCtrlHome(tester);
+              await tester.pressCtrlHome();
             }
 
             // Ensure we scrolled to ancestor scrollable's top.
@@ -1493,7 +1493,7 @@ Future<void> _pumpSuperTextFieldScrollSliverApp(
             // Occupy enough vertical space to push text field slightly across the viewport
             // to introduce scrollable content but small enough to keep it within viewport to be
             // detected in tests.
-            height: MediaQuery.of(context).size.height * 0.95,
+            height: MediaQuery.sizeOf(context).height * 0.95,
             width: double.infinity,
             child: const Placeholder(
               child: Center(
@@ -1520,7 +1520,7 @@ Future<void> _pumpSuperTextFieldScrollSliverApp(
       SliverToBoxAdapter(
         child: Builder(builder: (context) {
           return SizedBox(
-            height: MediaQuery.of(context).size.height,
+            height: MediaQuery.sizeOf(context).height,
             width: double.infinity,
             child: const Placeholder(
               child: Center(
@@ -1565,7 +1565,7 @@ class _SuperTextFieldScrollSetup {
 
   @override
   String toString() {
-    return 'SuperTextFieldScrollSetup: aligned at ${verticalAlignment.name},  ${textInputSource.toString()}';
+    return "SuperTextFieldScrollSetup: aligned at ${verticalAlignment.name},  $textInputSource";
   }
 }
 

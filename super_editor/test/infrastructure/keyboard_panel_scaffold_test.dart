@@ -1,24 +1,22 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/src/test/super_editor_test/supereditor_robot.dart';
-import 'package:super_editor/super_editor.dart';
-
-import '../super_editor/supereditor_test_tools.dart';
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
 
 void main() {
-  group('Keyboard panel scaffold >', () {
-    group('phones >', () {
-      testWidgetsOnMobilePhone('does not show toolbar upon initialization when IME is disconnected', (tester) async {
+  group("Keyboard panel scaffold >", () {
+    group("phones >", () {
+      testWidgetsOnMobilePhone("does not show toolbar upon initialization when IME is disconnected", (tester) async {
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(tester);
 
         // Ensure the toolbar isn't visible.
         expect(find.byKey(_aboveKeyboardToolbarKey), findsNothing);
       });
 
-      testWidgetsOnMobilePhone('shows toolbar at the bottom when there is no keyboard', (tester) async {
+      testWidgetsOnMobilePhone("shows toolbar at the bottom when there is no keyboard", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -37,9 +35,9 @@ void main() {
         );
       });
 
-      testWidgetsOnMobilePhone('shows keyboard toolbar above the keyboard', (tester) async {
+      testWidgetsOnMobilePhone("shows keyboard toolbar above the keyboard", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -52,7 +50,7 @@ void main() {
         await tester.pump();
 
         // Place the caret at the beginning of the document to show the software keyboard.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Ensure the above-keyboard panel sits above the software keyboard.
         expect(
@@ -61,9 +59,9 @@ void main() {
         );
       });
 
-      testWidgetsOnMobilePhone('shows content above the toolbar and keyboard when at bottom of screen', (tester) async {
+      testWidgetsOnMobilePhone("shows content above the toolbar and keyboard when at bottom of screen", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -76,7 +74,7 @@ void main() {
         await tester.pump();
 
         // Place the caret at the beginning of the document to show the software keyboard.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Ensure the editor sits just above the keyboard + toolbar.
         expect(
@@ -85,10 +83,10 @@ void main() {
         );
       });
 
-      testWidgetsOnMobilePhone('shows content above the toolbar and keyboard when above bottom of screen',
+      testWidgetsOnMobilePhone("shows content above the toolbar and keyboard when above bottom of screen",
           (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -107,7 +105,7 @@ void main() {
         await tester.pump();
 
         // Place the caret at the beginning of the document to show the software keyboard.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Ensure the editor sits just above the keyboard + toolbar, and there's
         // no extra space caused by the widget below the editor.
@@ -118,10 +116,10 @@ void main() {
       });
 
       testWidgetsOnMobilePhone(
-        'shows keyboard toolbar above the keyboard when toggling panels and showing the keyboard',
+        "shows keyboard toolbar above the keyboard when toggling panels and showing the keyboard",
         (tester) async {
           final softwareKeyboardController = SoftwareKeyboardController();
-          final controller = KeyboardPanelController(softwareKeyboardController);
+          final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
           await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
             tester,
@@ -134,7 +132,7 @@ void main() {
           await tester.pump();
 
           // Place the caret at the beginning of the document to show the software keyboard.
-          await tester.placeCaretInParagraph('1', 0);
+          await tester.placeCaretInParagraph("1", 0);
 
           // Request to show the keyboard panel.
           controller.showKeyboardPanel(_Panel.panel1);
@@ -145,7 +143,7 @@ void main() {
           await tester.pumpAndSettle();
 
           // Place the caret at the beginning of the document to show the software keyboard again.
-          await tester.placeCaretInParagraph('1', 0);
+          await tester.placeCaretInParagraph("1", 0);
 
           // Ensure the top panel sits above the keyboard.
           expect(
@@ -155,19 +153,19 @@ void main() {
         },
       );
 
-      testWidgetsOnMobilePhone('does not show keyboard panel upon keyboard appearance', (tester) async {
+      testWidgetsOnMobilePhone("does not show keyboard panel upon keyboard appearance", (tester) async {
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(tester);
 
         // Place the caret at the beginning of the document to show the software keyboard.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Ensure the keyboard panel is not visible.
         expect(find.byKey(_keyboardPanelKey), findsNothing);
       });
 
-      testWidgetsOnMobilePhone('shows keyboard panel upon request', (tester) async {
+      testWidgetsOnMobilePhone("shows keyboard panel upon request", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -176,7 +174,7 @@ void main() {
         );
 
         // Place the caret at the beginning of the document to show the software keyboard.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Request to show the keyboard panel.
         controller.showKeyboardPanel(_Panel.panel1);
@@ -186,9 +184,9 @@ void main() {
         expect(find.byKey(_keyboardPanelKey), findsOneWidget);
       });
 
-      testWidgetsOnMobilePhone('displays panel with the same height as the keyboard', (tester) async {
+      testWidgetsOnMobilePhone("displays panel with the same height as the keyboard", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -201,7 +199,7 @@ void main() {
         await tester.pump();
 
         // Place the caret at the beginning of the document to show the software keyboard.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Request to show the keyboard panel and let the entrance animation run.
         controller.showKeyboardPanel(_Panel.panel1);
@@ -220,9 +218,9 @@ void main() {
         );
       });
 
-      testWidgetsOnMobilePhone('hides the panel when showing the keyboard', (tester) async {
+      testWidgetsOnMobilePhone("hides the panel when showing the keyboard", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -235,7 +233,7 @@ void main() {
         await tester.pump();
 
         // Place the caret at the beginning of the document to show the software keyboard.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Request to show the keyboard panel and let the entrance animation run.
         controller.showKeyboardPanel(_Panel.panel1);
@@ -258,9 +256,9 @@ void main() {
         );
       });
 
-      testWidgetsOnMobilePhone('hides the panel upon request', (tester) async {
+      testWidgetsOnMobilePhone("hides the panel upon request", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -273,7 +271,7 @@ void main() {
         await tester.pump();
 
         // Place the caret at the beginning of the document to show the software keyboard.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Request to show the keyboard panel and let the entrance animation run.
         controller.showKeyboardPanel(_Panel.panel1);
@@ -295,9 +293,9 @@ void main() {
         );
       });
 
-      testWidgetsOnMobilePhone('hides the panel when IME connection closes', (tester) async {
+      testWidgetsOnMobilePhone("hides the panel when IME connection closes", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -310,7 +308,7 @@ void main() {
         await tester.pump();
 
         // Place the caret at the beginning of the document to open the IME connection.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Request to show the keyboard panel and let the entrance animation run.
         controller.showKeyboardPanel(_Panel.panel1);
@@ -327,9 +325,9 @@ void main() {
         expect(find.byKey(_keyboardPanelKey), findsNothing);
       });
 
-      testWidgetsOnMobilePhone('shows toolbar at the bottom after closing the panel and the keyboard', (tester) async {
+      testWidgetsOnMobilePhone("shows toolbar at the bottom after closing the panel and the keyboard", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -342,7 +340,7 @@ void main() {
         await tester.pump();
 
         // Place the caret at the beginning of the document to show the software keyboard.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Request to show the keyboard panel and let the entrance animation run.
         controller.showKeyboardPanel(_Panel.panel1);
@@ -366,10 +364,10 @@ void main() {
       });
     });
 
-    group('iPad >', () {
-      testWidgetsOnIPad('shows panel when keyboard is docked', (tester) async {
+    group("iPad >", () {
+      testWidgetsOnIPad("shows panel when keyboard is docked", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -379,7 +377,7 @@ void main() {
         );
 
         // Place the caret at the beginning of the document to show the software keyboard.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Request to show the keyboard panel and let the entrance animation run.
         controller.showKeyboardPanel(_Panel.panel1);
@@ -392,9 +390,9 @@ void main() {
         expect(panelSize.height, _expandedIPadKeyboardHeight);
       });
 
-      testWidgetsOnIPad('shows and closes panel when keyboard is floating or minimized', (tester) async {
+      testWidgetsOnIPad("shows and closes panel when keyboard is floating or minimized", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -404,7 +402,7 @@ void main() {
         );
 
         // Place the caret at the beginning of the document to show the software keyboard.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Ensure the toolbar is above the minimized keyboard area.
         final screenHeight = tester.view.physicalSize.height / tester.view.devicePixelRatio;
@@ -449,10 +447,10 @@ void main() {
       });
     });
 
-    group('Android tablets >', () {
-      testWidgetsOnAndroidTablet('shows panel when keyboard is docked', (tester) async {
+    group("Android tablets >", () {
+      testWidgetsOnAndroidTablet("shows panel when keyboard is docked", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -462,7 +460,7 @@ void main() {
         );
 
         // Place the caret at the beginning of the document to show the software keyboard.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Request to show the keyboard panel and let the entrance animation run.
         controller.showKeyboardPanel(_Panel.panel1);
@@ -475,9 +473,9 @@ void main() {
         expect(panelSize.height, _expandedAndroidTabletKeyboardHeight);
       });
 
-      testWidgetsOnAndroidTablet('shows panel when keyboard is floating or minimized', (tester) async {
+      testWidgetsOnAndroidTablet("shows panel when keyboard is floating or minimized", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -487,7 +485,7 @@ void main() {
         );
 
         // Place the caret at the beginning of the document to show the software keyboard.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Ensure the toolbar is above the minimized keyboard area.
         final screenHeight = tester.view.physicalSize.height / tester.view.devicePixelRatio;
@@ -532,10 +530,10 @@ void main() {
       });
     });
 
-    group('safe area >', () {
-      testWidgetsOnMobilePhone('makes room for keyboard panel (with single scope)', (tester) async {
+    group("safe area >", () {
+      testWidgetsOnMobilePhone("makes room for keyboard panel (with single scope)", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final keyboardPanelController = KeyboardPanelController(softwareKeyboardController);
+        final keyboardPanelController = KeyboardPanelController<_Panel>(softwareKeyboardController);
         final imeConnectionNotifier = ValueNotifier<bool>(false);
 
         await _pumpTestAppWithSingleSafeAreaScope(
@@ -562,9 +560,9 @@ void main() {
         );
       });
 
-      testWidgetsOnMobilePhone('makes room for keyboard panel (with multiple scopes)', (tester) async {
+      testWidgetsOnMobilePhone("makes room for keyboard panel (with multiple scopes)", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -587,9 +585,9 @@ void main() {
         expect(contentHeightWithNoKeyboard - contentHeightWithKeyboardPanelOpen, _toolbarHeight + _keyboardPanelHeight);
       });
 
-      testWidgetsOnMobilePhone('removes bottom insets when focus leaves editor', (tester) async {
+      testWidgetsOnMobilePhone("removes bottom insets when focus leaves editor", (tester) async {
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
           tester,
@@ -622,10 +620,10 @@ void main() {
         expect(tester.getSize(find.byKey(_accountPageKey)).height, contentHeightWithNoKeyboard);
       });
 
-      testWidgetsOnMobilePhone('does not retain bottom insets when closing keyboard during navigation', (tester) async {
+      testWidgetsOnMobilePhone("does not retain bottom insets when closing keyboard during navigation", (tester) async {
         final navigatorKey = GlobalKey<NavigatorState>();
         final softwareKeyboardController = SoftwareKeyboardController();
-        final controller = KeyboardPanelController(softwareKeyboardController);
+        final controller = KeyboardPanelController<_Panel>(softwareKeyboardController);
 
         await _pumpTestAppWithNavigationScreens(
           tester,
@@ -684,7 +682,7 @@ void main() {
 /// the software keyboard.
 Future<void> _pumpTestAppWithTabsAndMultipleSafeAreaScopes(
   WidgetTester tester, {
-  KeyboardPanelController? controller,
+  KeyboardPanelController<_Panel>? controller,
   SoftwareKeyboardController? softwareKeyboardController,
   ValueNotifier<bool>? isImeConnected,
   double simulatedKeyboardHeight = _expandedPhoneKeyboardHeight,
@@ -732,7 +730,7 @@ class _TestAppWithTabsAndMultipleSafeAreaScopes extends StatelessWidget {
 
   final Widget superEditor;
 
-  final KeyboardPanelController keyboardPanelController;
+  final KeyboardPanelController<_Panel> keyboardPanelController;
   final ValueNotifier<bool> imeConnectionNotifier;
   final Widget? widgetBelowEditor;
 
@@ -784,7 +782,7 @@ class _ChatPage extends StatelessWidget {
   });
 
   final Widget superEditor;
-  final KeyboardPanelController keyboardPanelController;
+  final KeyboardPanelController<_Panel> keyboardPanelController;
   final ValueNotifier<bool> imeConnectionNotifier;
   final Widget? widgetBelowEditor;
 
@@ -804,8 +802,7 @@ class _ChatPage extends StatelessWidget {
           ),
           // Arbitrary widget below the page and editor content. Simulates, e.g.,
           // persistent bottom tabs, chat status, etc.
-          if (widgetBelowEditor != null) //
-            widgetBelowEditor!,
+          ?widgetBelowEditor,
         ],
       ),
     );
@@ -889,7 +886,7 @@ class _AccountPage extends StatelessWidget {
 /// the software keyboard.
 Future<void> _pumpTestAppWithSingleSafeAreaScope(
   WidgetTester tester, {
-  KeyboardPanelController? keyboardPanelController,
+  KeyboardPanelController<_Panel>? keyboardPanelController,
   SoftwareKeyboardController? softwareKeyboardController,
   ValueNotifier<bool>? isImeConnected,
   double simulatedKeyboardHeight = _expandedPhoneKeyboardHeight,
@@ -931,7 +928,7 @@ class _TestAppWithSingleSafeAreaScope extends StatelessWidget {
 
   final Widget superEditor;
 
-  final KeyboardPanelController keyboardPanelController;
+  final KeyboardPanelController<_Panel> keyboardPanelController;
   final ValueNotifier<bool> imeConnectionNotifier;
   final Widget? widgetBelowEditor;
 
@@ -943,49 +940,43 @@ class _TestAppWithSingleSafeAreaScope extends StatelessWidget {
         body: KeyboardScaffoldSafeArea(
           // ^ This is the one and only safe area scope in this tree.
           debugLabel: "Root",
-          child: Column(
+          child: Stack(
             children: [
-              Expanded(
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: Container(
-                        key: _chatPageKey,
-                        color: Colors.blue,
+              Positioned.fill(
+                child: Container(
+                  key: _chatPageKey,
+                  color: Colors.blue,
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Builder(builder: (context) {
+                  return KeyboardPanelScaffold(
+                    controller: keyboardPanelController,
+                    isImeConnected: imeConnectionNotifier,
+                    contentBuilder: (context, isKeyboardPanelVisible) => ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 250),
+                      child: ColoredBox(
+                        color: Colors.yellow,
+                        child: superEditor,
                       ),
                     ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: Builder(builder: (context) {
-                        return KeyboardPanelScaffold(
-                          controller: keyboardPanelController,
-                          isImeConnected: imeConnectionNotifier,
-                          contentBuilder: (context, isKeyboardPanelVisible) => ConstrainedBox(
-                            constraints: const BoxConstraints(maxHeight: 250),
-                            child: ColoredBox(
-                              color: Colors.yellow,
-                              child: superEditor,
-                            ),
-                          ),
-                          toolbarBuilder: (context, isKeyboardPanelVisible) => Container(
-                            key: _aboveKeyboardToolbarKey,
-                            height: 54,
-                            color: Colors.green,
-                          ),
-                          fallbackPanelHeight: _keyboardPanelHeight,
-                          keyboardPanelBuilder: (context, panel) => const SizedBox.expand(
-                            child: ColoredBox(
-                              key: _keyboardPanelKey,
-                              color: Colors.red,
-                            ),
-                          ),
-                        );
-                      }),
+                    toolbarBuilder: (context, isKeyboardPanelVisible) => Container(
+                      key: _aboveKeyboardToolbarKey,
+                      height: 54,
+                      color: Colors.green,
                     ),
-                  ],
-                ),
+                    fallbackPanelHeight: _keyboardPanelHeight,
+                    keyboardPanelBuilder: (context, panel) => const SizedBox.expand(
+                      child: ColoredBox(
+                        key: _keyboardPanelKey,
+                        color: Colors.red,
+                      ),
+                    ),
+                  );
+                }),
               ),
             ],
           ),
@@ -995,13 +986,13 @@ class _TestAppWithSingleSafeAreaScope extends StatelessWidget {
   }
 }
 
-const _chatTabKey = ValueKey("chat_tab_button");
-const _chatPageKey = ValueKey("chat_content");
+const ValueKey<String> _chatTabKey = ValueKey("chat_tab_button");
+const ValueKey<String> _chatPageKey = ValueKey("chat_content");
 
-const _accountTabKey = ValueKey("account_tab_button");
-const _accountPageKey = ValueKey("account_content");
+const ValueKey<String> _accountTabKey = ValueKey("account_tab_button");
+const ValueKey<String> _accountPageKey = ValueKey("account_content");
 
-const _screen2BodyKey = ValueKey("screen_2_body");
+const ValueKey<String> _screen2BodyKey = ValueKey("screen_2_body");
 
 /// Pumps a tree that can display two screens - the first screen has an editor
 /// with a keyboard panel scaffold, the second screen has a keyboard safe area
@@ -1013,7 +1004,7 @@ const _screen2BodyKey = ValueKey("screen_2_body");
 Future<void> _pumpTestAppWithNavigationScreens(
   WidgetTester tester, {
   required GlobalKey<NavigatorState> navigatorKey,
-  KeyboardPanelController? controller,
+  KeyboardPanelController<_Panel>? controller,
   SoftwareKeyboardController? softwareKeyboardController,
   ValueNotifier<bool>? isImeConnected,
   double simulatedKeyboardHeight = _expandedPhoneKeyboardHeight,
@@ -1038,7 +1029,7 @@ Future<void> _pumpTestAppWithNavigationScreens(
         (superEditor) => MaterialApp(
           navigatorKey: navigatorKey,
           routes: {
-            '/': (context) {
+            "/": (context) {
               return _Screen1(
                 keyboardPanelController: keyboardPanelController,
                 imeConnectionNotifier: imeConnectionNotifier,
@@ -1046,7 +1037,7 @@ Future<void> _pumpTestAppWithNavigationScreens(
                 widgetBelowEditor: widgetBelowEditor,
               );
             },
-            '/second': (context) {
+            "/second": (context) {
               return const _Screen2();
             },
           },
@@ -1063,7 +1054,7 @@ class _Screen1 extends StatelessWidget {
     this.widgetBelowEditor,
   });
 
-  final KeyboardPanelController keyboardPanelController;
+  final KeyboardPanelController<_Panel> keyboardPanelController;
   final ValueNotifier<bool> imeConnectionNotifier;
   final Widget superEditor;
   final Widget? widgetBelowEditor;
@@ -1217,10 +1208,9 @@ const _expandedAndroidTabletKeyboardHeight = 300.0;
 // a button to open a menu.
 const _minimizedAndroidTabletKeyboardHeight = 62.0;
 
-const _aboveKeyboardToolbarKey = ValueKey('toolbar');
-const _keyboardPanelKey = ValueKey('keyboardPanel');
+const ValueKey<String> _aboveKeyboardToolbarKey = ValueKey("toolbar");
+const ValueKey<String> _keyboardPanelKey = ValueKey("keyboardPanel");
 
 enum _Panel {
-  panel1,
-  panel2;
+  panel1;
 }

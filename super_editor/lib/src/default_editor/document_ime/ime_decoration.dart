@@ -1,5 +1,5 @@
-import 'package:flutter/services.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
+import "package:flutter/services.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
 
 /// Base class for [TextInputConnection] decorators.
 ///
@@ -41,12 +41,18 @@ abstract class TextInputConnectionDecorator implements TextInputConnection {
           required FontWeight? fontWeight,
           required TextDirection textDirection,
           required TextAlign textAlign}) =>
-      client?.setStyle(
+      client?.updateStyle(
+        TextInputStyle(
           fontFamily: fontFamily,
           fontSize: fontSize,
           fontWeight: fontWeight,
           textDirection: textDirection,
-          textAlign: textAlign);
+          textAlign: textAlign,
+        ),
+      );
+
+  @override
+  void updateStyle(TextInputStyle style) => client?.updateStyle(style);
 
   @override
   void requestAutofill() => client?.requestAutofill();
@@ -79,7 +85,10 @@ class DeltaTextInputClientDecorator with TextInputClient, DeltaTextInputClient {
   /// itself as the client, or not.
   bool isCurrentClient(DeltaTextInputClient client) => _client == client;
 
-  set client(DeltaTextInputClient? client) => _client = client;
+  set client(DeltaTextInputClient? client) {
+    _client = client;
+  }
+
   DeltaTextInputClient? _client;
 
   @override

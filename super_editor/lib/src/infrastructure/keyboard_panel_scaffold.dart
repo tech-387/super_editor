@@ -1,11 +1,11 @@
-import 'dart:math';
+import "dart:math";
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:super_editor/src/default_editor/document_ime/document_input_ime.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart';
-import 'package:super_keyboard/super_keyboard.dart';
+import "package:flutter/foundation.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/default_editor/document_ime/document_input_ime.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart";
+import "package:super_keyboard/super_keyboard.dart";
 
 /// Scaffold that displays the given [contentBuilder], while also (optionally) displaying
 /// a toolbar docked to the top of the software keyboard, and/or a panel that appears
@@ -56,9 +56,13 @@ class KeyboardPanelScaffold<PanelType> extends StatefulWidget {
   final ValueListenable<bool> isImeConnected;
 
   /// Builds the toolbar that's docked to the top of the software keyboard area.
+  // Read through `widget`, whose type argument matches the callback, so calls are safe.
+  // ignore: unsafe_variance
   final Widget Function(BuildContext context, PanelType? openPanel) toolbarBuilder;
 
   /// Builds the keyboard panel that's displayed in place of the software keyboard.
+  // Read through `widget`, whose type argument matches the callback, so calls are safe.
+  // ignore: unsafe_variance
   final Widget Function(BuildContext context, PanelType? openPanel) keyboardPanelBuilder;
 
   /// The height of the keyboard panel in situations where no software keyboard is
@@ -71,6 +75,8 @@ class KeyboardPanelScaffold<PanelType> extends StatefulWidget {
   /// This is the content that this widget "wraps". Sometimes this content might be
   /// a whole screen of content, or other times this content might be a single widget
   /// like a text field or an editor.
+  // Read through `widget`, whose type argument matches the callback, so calls are safe.
+  // ignore: unsafe_variance
   final Widget Function(BuildContext context, PanelType? openPanel) contentBuilder;
 
   /// When determining the height of the keyboard, whether to bypass Flutter's `MediaQuery`
@@ -92,7 +98,7 @@ class _KeyboardPanelScaffoldState<PanelType> extends State<KeyboardPanelScaffold
     implements KeyboardPanelScaffoldDelegate<PanelType> {
   /// Whether we've run at least one didChangeDependencies, which is initially
   /// used to check for existing bottom insets.
-  bool _didInitializeViewInsets = false;
+  var _didInitializeViewInsets = false;
 
   /// The best guess of the height of the fully open software keyboard.
   ///
@@ -103,10 +109,10 @@ class _KeyboardPanelScaffoldState<PanelType> extends State<KeyboardPanelScaffold
   /// multiple possible heights. For example, on an iPad, iOS reports an "open"
   /// keyboard when the software keyboard is up, as well as when the small "minimized"
   /// keyboard toolbar is visible. The minimized version is only 69 pixels tall.
-  double _bestGuessMaxKeyboardHeight = 0.0;
+  var _bestGuessMaxKeyboardHeight = 0.0;
 
   /// The height of the software keyboard at this moment.
-  double _currentKeyboardHeight = 0.0;
+  var _currentKeyboardHeight = 0.0;
 
   /// The height of the visible panel at this moment.
   late final AnimationController _panelHeightController;
@@ -121,14 +127,14 @@ class _KeyboardPanelScaffoldState<PanelType> extends State<KeyboardPanelScaffold
   final _currentBottomSpacing = ValueNotifier<double>(0.0);
 
   /// Shows/hides the [OverlayPortal] containing the keyboard panel and above-keyboard panel.
-  final OverlayPortalController _overlayPortalController = OverlayPortalController();
+  final _overlayPortalController = OverlayPortalController();
 
   bool get _wantsToShowToolbar =>
       widget.controller.toolbarVisibility == KeyboardToolbarVisibility.visible ||
       (widget.controller.toolbarVisibility == KeyboardToolbarVisibility.auto &&
           (widget.isImeConnected.value || wantsToShowKeyboardPanel));
 
-  final _toolbarKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _toolbarKey = GlobalKey();
 
   SoftwareKeyboardController? _softwareKeyboardController;
 
@@ -137,12 +143,13 @@ class _KeyboardPanelScaffoldState<PanelType> extends State<KeyboardPanelScaffold
   @override
   void initState() {
     super.initState();
+    // ignore: prefer_asserts_with_message
     assert(() {
       final scaffold = Scaffold.maybeOf(context);
       if (scaffold != null && scaffold.widget.resizeToAvoidBottomInset != false) {
         throw FlutterError(
-          'KeyboardPanelScaffold is placed inside a Scaffold with resizeToAvoidBottomInset set to true.\n'
-          'This will produce incorrect results. Set resizeToAvoidBottomInset to false.',
+          "KeyboardPanelScaffold is placed inside a Scaffold with resizeToAvoidBottomInset set to true.\n"
+          "This will produce incorrect results. Set resizeToAvoidBottomInset to false.",
         );
       }
       return true;
@@ -333,7 +340,7 @@ class _KeyboardPanelScaffoldState<PanelType> extends State<KeyboardPanelScaffold
     }
   }
 
-  bool _isToolbarVisible = false;
+  var _isToolbarVisible = false;
 
   /// Shows the toolbar, if it's hidden, or hides the toolbar, if it's visible.
   @override
@@ -365,7 +372,7 @@ class _KeyboardPanelScaffoldState<PanelType> extends State<KeyboardPanelScaffold
 
   /// Whether the software keyboard should be displayed, instead of the keyboard panel.
   bool get wantsToShowSoftwareKeyboard => _wantsToShowSoftwareKeyboard;
-  bool _wantsToShowSoftwareKeyboard = false;
+  var _wantsToShowSoftwareKeyboard = false;
 
   @override
   bool get isSoftwareKeyboardOpen => _wantsToShowSoftwareKeyboard;
@@ -407,7 +414,7 @@ class _KeyboardPanelScaffoldState<PanelType> extends State<KeyboardPanelScaffold
 
   /// Whether a keyboard panel should be displayed instead of the software keyboard.
   bool get wantsToShowKeyboardPanel => _wantsToShowKeyboardPanel;
-  bool _wantsToShowKeyboardPanel = false;
+  var _wantsToShowKeyboardPanel = false;
 
   @override
   bool get isKeyboardPanelOpen => _wantsToShowKeyboardPanel;
@@ -535,7 +542,6 @@ class _KeyboardPanelScaffoldState<PanelType> extends State<KeyboardPanelScaffold
         // Notify delegate listeners.
         notifyListeners();
 
-        break;
       case KeyboardState.closed:
         if (!wantsToShowKeyboardPanel) {
           // Now that the keyboard is fully closed, and we don't want a panel, close the panel
@@ -557,11 +563,9 @@ class _KeyboardPanelScaffoldState<PanelType> extends State<KeyboardPanelScaffold
           // Update the safe area to account for the new height value.
           onNextFrame((_) => _updateSafeArea());
         }
-        break;
       case KeyboardState.opening:
         // The keyboard is changing size. Update our safe area.
         onNextFrame((_) => _updateSafeArea());
-        break;
       case KeyboardState.closing:
         if (!wantsToShowKeyboardPanel && !wantsToShowSoftwareKeyboard) {
           // The keyboard is collapsing and we don't want the keyboard panel to be visible.
@@ -578,7 +582,6 @@ class _KeyboardPanelScaffoldState<PanelType> extends State<KeyboardPanelScaffold
 
         // The keyboard is changing size. Update our safe area.
         onNextFrame((_) => _updateSafeArea());
-        break;
       case null:
       // no-op
     }
@@ -664,8 +667,9 @@ class _KeyboardPanelScaffoldState<PanelType> extends State<KeyboardPanelScaffold
         (wantsToShowSoftwareKeyboard &&
             SuperKeyboard.instance.mobileGeometry.value.keyboardState != KeyboardState.open);
 
+    // ignore: prefer_asserts_with_message
     assert(() {
-      keyboardPanelLog.fine('''
+      keyboardPanelLog.fine("""
 Building keyboard scaffold
  - keyboard state: ${SuperKeyboard.instance.mobileGeometry.value.keyboardState}
  - wants to show toolbar? $_wantsToShowToolbar
@@ -676,7 +680,7 @@ Building keyboard scaffold
  - should show keyboard panel? $shouldShowKeyboardPanel
  - active panel: $_activePanel
  - current panel animation progress: ${_panelHeightController.value}, animation height: ${_panelHeight.value}
- - current bottom spacing: ${_currentBottomSpacing.value}''');
+ - current bottom spacing: ${_currentBottomSpacing.value}""");
 
       return true;
     }());
@@ -920,7 +924,7 @@ enum KeyboardToolbarVisibility {
 /// A screen with bottom mounted navigation tabs, a conversation list, and a
 /// bottom mounted message editor.
 ///
-/// ```
+/// ```text
 /// App
 ///   |-- Column
 ///     |-- Stack
@@ -936,7 +940,7 @@ enum KeyboardToolbarVisibility {
 ///
 /// One might try to solve this problem as follows:
 ///
-/// ```
+/// ```text
 /// (DON'T DO THIS)
 /// App
 ///   |-- KeyboardScaffoldSafeArea
@@ -957,7 +961,7 @@ enum KeyboardToolbarVisibility {
 /// Instead, use a [KeyboardScaffoldSafeAreaScope] to share the inset information
 /// without applying it.
 ///
-/// ```
+/// ```text
 /// (CORRECT)
 /// App
 ///   |-- KeyboardScaffoldSafeAreaScope
@@ -1011,8 +1015,8 @@ class _KeyboardScaffoldSafeAreaScopeState extends State<KeyboardScaffoldSafeArea
   KeyboardSafeAreaGeometry? _keyboardSafeAreaData;
 
   KeyboardScaffoldSafeAreaMutator? _ancestorSafeArea;
-  bool _isSafeAreaFromMediaQuery = false;
-  bool _isSafeAreaFromAncestor = false;
+  var _isSafeAreaFromMediaQuery = false;
+  var _isSafeAreaFromAncestor = false;
 
   @override
   void didChangeDependencies() {
@@ -1173,10 +1177,18 @@ class KeyboardScaffoldSafeArea extends StatefulWidget {
 }
 
 class _KeyboardScaffoldSafeAreaState extends State<KeyboardScaffoldSafeArea> {
-  final _myBoxKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _myBoxKey = GlobalKey();
 
   KeyboardScaffoldSafeAreaMutator? _ancestorSafeAreaScope;
   _KeyboardScaffoldSafeAreaState? _ancestorSafeArea;
+
+  // The most recent bottom insets that were applied during `build()`.
+  // This is tracked because in rare situations we end up building at a moment
+  // when we can't run `localToGlobal()`, which messes up our ability to calculate
+  // insets. Rather than return `0` when that happens, we return the most recent
+  // bottom insets in the hope that it's a more accurate number, because it was the
+  // correct number one frame earlier.
+  double _mostRecentBottomInsets = 0;
 
   @override
   void didChangeDependencies() {
@@ -1237,7 +1249,7 @@ class _KeyboardScaffoldSafeAreaState extends State<KeyboardScaffoldSafeArea> {
     // coming up from the bottom of the screen.
     var bottomInsets = keyboardSafeArea.bottomInsets;
     if (_myBoxKey.currentContext != null && _myBoxKey.currentContext!.findRenderObject() != null) {
-      final myBox = _myBoxKey.currentContext!.findRenderObject() as RenderBox;
+      final myBox = _myBoxKey.currentContext!.findRenderObject()! as RenderBox;
 
       late final double myGlobalBottom;
       try {
@@ -1245,22 +1257,37 @@ class _KeyboardScaffoldSafeAreaState extends State<KeyboardScaffoldSafeArea> {
       } catch (exception) {
         // It was found in a client app that there can be situations where at
         // this moment some render object in the ancestor chain isn't yet laid
-        // out. This results in an exception. The best we can do is return zero.
+        // out. This results in an exception. The best we can do is return the
+        // most recent correct bottom insets.
         if (isLogActive(keyboardPanelLog)) {
           keyboardPanelLog.warning(
             "KeyboardScaffoldSafeArea (${widget.debugLabel}) - Tried to measure our global bottom offset on the screen but caused an exception, likely due to an ancestor not yet being laid out.\nException: $exception\nStacktrace:\n${StackTrace.current}",
           );
         }
-        return 0;
+
+        // Schedule another build so that we can recover from an attempt to build where
+        // we couldn't look up global positioning.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) {
+            return;
+          }
+
+          setState(() {
+            // Force a rebuild and hopefully coordinate mapping works next frame.
+          });
+        });
+
+        return _mostRecentBottomInsets;
       }
 
       if (myGlobalBottom.isNaN) {
         // We've found in a client app that under some unknown circumstances we get NaN
-        // from localToGlobal(). We're not sure why. In that case, log a warning and return zero.
+        // from localToGlobal(). We're not sure why. In that case, log a warning and return
+        // the most recent previous value for the insets.
         keyboardPanelLog.warning(
           "KeyboardScaffoldSafeArea (${widget.debugLabel}) - Tried to measure our global bottom offset on the screen but received NaN from localToGlobal(). If you're able to consistently reproduce this problem, please report it to Super Editor with the repro steps.",
         );
-        return 0;
+        return _mostRecentBottomInsets;
       }
       if (myGlobalBottom.isNegative) {
         // We haven't seen negative values here, but if we ever did receive one then our
@@ -1277,6 +1304,7 @@ class _KeyboardScaffoldSafeAreaState extends State<KeyboardScaffoldSafeArea> {
         // page animates in/out, such as a bottom sheet. While the content is at all below the
         // bottom of the screen, apply the `bottomInsets` without any adjustment. When the
         // content is fully onscreen, we can adjust it with `spaceBelowMe`.
+        _mostRecentBottomInsets = bottomInsets;
         return bottomInsets;
       }
 
@@ -1310,6 +1338,7 @@ class _KeyboardScaffoldSafeAreaState extends State<KeyboardScaffoldSafeArea> {
       });
     }
 
+    _mostRecentBottomInsets = bottomInsets;
     return bottomInsets;
   }
 }
@@ -1345,6 +1374,7 @@ class _InheritedKeyboardScaffoldSafeArea extends InheritedWidget {
 
 /// Insets applied by a [KeyboardPanelScaffold] to an ancestor [KeyboardScaffoldSafeArea]
 /// to deal with the presence or absence of the software keyboard.
+@immutable
 class KeyboardSafeAreaGeometry {
   const KeyboardSafeAreaGeometry({
     this.bottomInsets = 0,

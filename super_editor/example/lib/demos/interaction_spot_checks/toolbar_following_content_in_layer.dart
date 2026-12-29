@@ -1,12 +1,11 @@
-import 'dart:math';
+import "dart:math";
 
-import 'package:flutter/material.dart';
-import 'package:follow_the_leader/follow_the_leader.dart';
-import 'package:overlord/follow_the_leader.dart';
-import 'package:overlord/overlord.dart';
-import 'package:super_editor/super_editor.dart';
-
-import 'spot_check_scaffold.dart';
+import "package:example/demos/interaction_spot_checks/spot_check_scaffold.dart";
+import "package:follow_the_leader/follow_the_leader.dart";
+import "package:material_ui/material_ui.dart";
+import "package:overlord/follow_the_leader.dart";
+import "package:overlord/overlord.dart";
+import "package:super_editor/super_editor.dart";
 
 class ToolbarFollowingContentInLayer extends StatefulWidget {
   const ToolbarFollowingContentInLayer({super.key});
@@ -17,13 +16,13 @@ class ToolbarFollowingContentInLayer extends StatefulWidget {
 
 class _ToolbarFollowingContentInLayerState extends State<ToolbarFollowingContentInLayer> {
   final _leaderLink = LeaderLink();
-  final _viewportKey = GlobalKey();
-  final _leaderBoundsKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _viewportKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _leaderBoundsKey = GlobalKey();
 
   final _baseContentWidth = 10.0;
   final _expansionExtent = ValueNotifier<double>(0);
 
-  final OverlayPortalController _overlayPortalController = OverlayPortalController();
+  final _overlayPortalController = OverlayPortalController();
 
   @override
   void initState() {
@@ -82,7 +81,7 @@ class _ToolbarFollowingContentInLayerState extends State<ToolbarFollowingContent
                         onPressed: () {
                           _expansionExtent.value = Random().nextDouble() * 200;
                         },
-                        child: Text("Change Size"),
+                        child: const Text("Change Size"),
                       ),
                     ],
                   ),
@@ -108,21 +107,21 @@ class _ToolbarFollowingContentInLayerState extends State<ToolbarFollowingContent
           focalPoint: LeaderMenuFocalPoint(link: _leaderLink),
           children: [
             CupertinoPopoverToolbarMenuItem(
-              label: 'Cut',
+              label: "Cut",
               onPressed: () {
-                print("Pressed 'Cut'");
+                debugPrint("Pressed 'Cut'");
               },
             ),
             CupertinoPopoverToolbarMenuItem(
-              label: 'Copy',
+              label: "Copy",
               onPressed: () {
-                print("Pressed 'Copy'");
+                debugPrint("Pressed 'Copy'");
               },
             ),
             CupertinoPopoverToolbarMenuItem(
-              label: 'Paste',
+              label: "Paste",
               onPressed: () {
-                print("Pressed 'Paste'");
+                debugPrint("Pressed 'Paste'");
               },
             ),
           ],
@@ -132,7 +131,7 @@ class _ToolbarFollowingContentInLayerState extends State<ToolbarFollowingContent
   }
 }
 
-class LeaderLayoutLayer extends ContentLayerStatefulWidget {
+class LeaderLayoutLayer extends ContentLayerStatefulWidget<Rect> {
   const LeaderLayoutLayer({
     super.key,
     required this.leaderLink,
@@ -143,7 +142,7 @@ class LeaderLayoutLayer extends ContentLayerStatefulWidget {
   final GlobalKey leaderBoundsKey;
 
   @override
-  ContentLayerState<ContentLayerStatefulWidget, Rect> createState() => LeaderLayoutLayerState();
+  ContentLayerState<LeaderLayoutLayer, Rect> createState() => LeaderLayoutLayerState();
 }
 
 class LeaderLayoutLayerState extends ContentLayerState<LeaderLayoutLayer, Rect> {
@@ -176,7 +175,7 @@ class LeaderLayoutLayerState extends ContentLayerState<LeaderLayoutLayer, Rect> 
               link: widget.leaderLink,
               child: SizedBox.fromSize(
                 size: layoutData.size,
-                child: ColoredBox(
+                child: const ColoredBox(
                   color: Colors.red,
                 ),
               ),

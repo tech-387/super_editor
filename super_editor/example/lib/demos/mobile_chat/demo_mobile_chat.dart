@@ -1,8 +1,7 @@
-import 'package:example/demos/mobile_chat/giphy_keyboard_panel.dart';
-import 'package:flutter/material.dart';
-import 'package:logging/logging.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_keyboard/super_keyboard.dart';
+import "package:example/demos/mobile_chat/giphy_keyboard_panel.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_keyboard/super_keyboard.dart";
 
 /// A UI with a chat message editor at the bottom, and a fake chat conversation
 /// behind it.
@@ -30,13 +29,13 @@ class MobileChatDemo extends StatefulWidget {
 }
 
 class _MobileChatDemoState extends State<MobileChatDemo> {
-  final FocusNode _screenFocusNode = FocusNode();
+  final _screenFocusNode = FocusNode();
 
-  final FocusNode _editorFocusNode = FocusNode();
+  final _editorFocusNode = FocusNode();
   late final Editor _editor;
 
   late final KeyboardPanelController<_Panel> _keyboardPanelController;
-  final SoftwareKeyboardController _softwareKeyboardController = SoftwareKeyboardController();
+  final _softwareKeyboardController = SoftwareKeyboardController();
 
   final _imeConnectionNotifier = ValueNotifier<bool>(false);
 
@@ -123,11 +122,11 @@ class _MobileChatDemoState extends State<MobileChatDemo> {
     return AppBar(
       actions: [
         IconButton(
-          icon: Icon(Icons.open_in_new),
+          icon: const Icon(Icons.open_in_new),
           onPressed: _openPanelFromAppBar,
         ),
         IconButton(
-          icon: Icon(Icons.settings),
+          icon: const Icon(Icons.settings),
           onPressed: () {
             Navigator.of(context).pushNamed("/second");
           },
@@ -167,7 +166,7 @@ class _MobileChatDemoState extends State<MobileChatDemo> {
                           itemBuilder: (context, index) {
                             return Container(
                               height: 150,
-                              margin: EdgeInsets.all(16),
+                              margin: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(16),
@@ -176,7 +175,7 @@ class _MobileChatDemoState extends State<MobileChatDemo> {
                                   BoxShadow(
                                     color: Colors.black.withValues(alpha: 0.2),
                                     blurRadius: 16,
-                                    offset: Offset(0, 8),
+                                    offset: const Offset(0, 8),
                                   ),
                                 ],
                               ),
@@ -233,21 +232,21 @@ class _MobileChatDemoState extends State<MobileChatDemo> {
               return GiphyKeyboardPanel(
                 editor: _editor,
               );
-            default:
+            case null:
               return const SizedBox();
           }
         },
         contentBuilder: (context, isKeyboardVisible) {
           return ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: 250),
+            constraints: const BoxConstraints(maxHeight: 250),
             child: Container(
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.only(
+                borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(24),
                   topRight: Radius.circular(24),
                 ),
-                border: Border(
+                border: const Border(
                   top: BorderSide(width: 1, color: Colors.grey),
                   left: BorderSide(width: 1, color: Colors.grey),
                   right: BorderSide(width: 1, color: Colors.grey),
@@ -280,7 +279,7 @@ class _MobileChatDemoState extends State<MobileChatDemo> {
                         clearSelectionWhenEditorLosesFocus: true,
                         clearSelectionWhenImeConnectionCloses: false,
                       ),
-                      imePolicies: SuperEditorImePolicies(
+                      imePolicies: const SuperEditorImePolicies(
                         openKeyboardOnGainPrimaryFocus: false,
                         openKeyboardOnSelectionChange: false,
                         closeKeyboardOnSelectionLost: false,
@@ -309,56 +308,50 @@ class _MobileChatDemoState extends State<MobileChatDemo> {
   }
 
   Widget _buildKeyboardToolbar(BuildContext context, _Panel? openPanel) {
-    return Row(
-      children: [
-        Expanded(
-          child: Container(
-            width: double.infinity,
-            height: 54,
-            color: Colors.grey.shade100,
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              children: [
-                const SizedBox(width: 24),
-                const Spacer(),
-                _PanelButton(
-                  icon: Icons.text_fields,
-                  isActive: _keyboardPanelController.openPanel == _Panel.panel1,
-                  onPressed: () => _togglePanel(_Panel.panel1),
-                ),
-                const SizedBox(width: 16),
-                _PanelButton(
-                  icon: Icons.align_horizontal_left,
-                  isActive: _keyboardPanelController.openPanel == _Panel.panel2,
-                  onPressed: () => _togglePanel(_Panel.panel2),
-                ),
-                const SizedBox(width: 16),
-                _PanelButton(
-                  icon: Icons.account_circle,
-                  onPressed: () => _showBottomSheetWithOptions(context),
-                ),
-                const SizedBox(width: 16),
-                _PanelButton(
-                  icon: Icons.gif_box_outlined,
-                  onPressed: () => _togglePanel(_Panel.giphy),
-                ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () {
-                    _keyboardPanelController.closeKeyboardAndPanel();
-
-                    // We need to explicitly unfocus so that the caret doesn't
-                    // keep blinking in the editor.
-                    _editorFocusNode.unfocus();
-                  },
-                  child: Icon(Icons.keyboard_hide),
-                ),
-                const SizedBox(width: 24),
-              ],
-            ),
+    return Container(
+      width: double.infinity,
+      height: 54,
+      color: Colors.grey.shade100,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          const SizedBox(width: 24),
+          const Spacer(),
+          _PanelButton(
+            icon: Icons.text_fields,
+            isActive: _keyboardPanelController.openPanel == _Panel.panel1,
+            onPressed: () => _togglePanel(_Panel.panel1),
           ),
-        ),
-      ],
+          const SizedBox(width: 16),
+          _PanelButton(
+            icon: Icons.align_horizontal_left,
+            isActive: _keyboardPanelController.openPanel == _Panel.panel2,
+            onPressed: () => _togglePanel(_Panel.panel2),
+          ),
+          const SizedBox(width: 16),
+          _PanelButton(
+            icon: Icons.account_circle,
+            onPressed: () => _showBottomSheetWithOptions(context),
+          ),
+          const SizedBox(width: 16),
+          _PanelButton(
+            icon: Icons.gif_box_outlined,
+            onPressed: () => _togglePanel(_Panel.giphy),
+          ),
+          const Spacer(),
+          GestureDetector(
+            onTap: () {
+              _keyboardPanelController.closeKeyboardAndPanel();
+
+              // We need to explicitly unfocus so that the caret doesn't
+              // keep blinking in the editor.
+              _editorFocusNode.unfocus();
+            },
+            child: const Icon(Icons.keyboard_hide),
+          ),
+          const SizedBox(width: 24),
+        ],
+      ),
     );
   }
 
@@ -370,12 +363,12 @@ class _MobileChatDemoState extends State<MobileChatDemo> {
       child: Container(
         width: double.infinity,
         color: const Color(0xFF222222),
-        child: SafeArea(
+        child: const SafeArea(
           top: false,
           left: false,
           right: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+            padding: EdgeInsets.symmetric(vertical: 8, horizontal: 12),
             child: Text(
               "There are 3 people online in this chat.",
               textAlign: TextAlign.center,
@@ -391,7 +384,7 @@ class _MobileChatDemoState extends State<MobileChatDemo> {
   Widget _buildAccountPage() {
     return ColoredBox(
       color: Colors.grey.shade100,
-      child: Center(
+      child: const Center(
         child: Icon(Icons.account_circle),
       ),
     );
@@ -405,7 +398,7 @@ class _TapToFocusEditor extends ContentTapDelegate {
   );
 
   final FocusNode editorFocusNode;
-  final KeyboardPanelController keyboardPanelController;
+  final KeyboardPanelController<_Panel> keyboardPanelController;
 
   @override
   TapHandlingInstruction onTap(DocumentTapDetails details) {
@@ -443,7 +436,7 @@ class _PanelButton extends StatelessWidget {
       onTap: onPressed,
       child: AspectRatio(
         aspectRatio: 1.0,
-        child: Container(
+        child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(4),
             color: isActive ? Colors.grey : Colors.transparent,
@@ -472,7 +465,7 @@ Stylesheet get _chatStylesheet => defaultStylesheet.copyWith(
           BlockSelector.all,
           (doc, docNode) {
             return {
-              Styles.textStyle: TextStyle(
+              Styles.textStyle: const TextStyle(
                 fontSize: 18,
               ),
             };
@@ -498,10 +491,10 @@ Stylesheet get _chatStylesheet => defaultStylesheet.copyWith(
     );
 
 Future<void> _showBottomSheetWithOptions(BuildContext context) async {
-  return showModalBottomSheet(
+  return await showModalBottomSheet(
     context: context,
     builder: (sheetContext) {
-      return _BottomSheetWithoutButtonOptions();
+      return const _BottomSheetWithoutButtonOptions();
     },
   );
 }
@@ -522,8 +515,8 @@ class _BottomSheetWithoutButtonOptionsState extends State<_BottomSheetWithoutBut
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16.0),
             child: Text(
               "This bottom sheet represents a feature in which the user wants to temporarily leave the editor, and the toolbar, to review or select an option. We expect the keyboard or panel to close when this opens, and to re-open when this closes.",
               textAlign: TextAlign.left,
@@ -534,7 +527,7 @@ class _BottomSheetWithoutButtonOptionsState extends State<_BottomSheetWithoutBut
             onPressed: () {
               Navigator.of(context).pop();
             },
-            child: Text("Some Options"),
+            child: const Text("Some Options"),
           ),
         ],
       ),

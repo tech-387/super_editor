@@ -1,12 +1,11 @@
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_robots/flutter_test_robots.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
+import "package:flutter/services.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_robots/flutter_test_robots.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
 
-import '../../test_runners.dart';
-import '../supereditor_test_tools.dart';
+import "../../test_runners.dart";
 
 void main() {
   group("SuperEditor content conversion >", () {
@@ -30,7 +29,7 @@ void main() {
           final document = context.findEditContext().document;
           final paragraph = document.first as ParagraphNode;
 
-          expect(paragraph.metadata['blockType'], headerVariant.$2);
+          expect(paragraph.metadata["blockType"], headerVariant.$2);
           expect(paragraph.text.toPlainText().isEmpty, isTrue);
         },
         variant: _headerVariant,
@@ -51,13 +50,13 @@ void main() {
         final document = context.findEditContext().document;
         final paragraph = document.first as ParagraphNode;
 
-        expect(paragraph.metadata['blockType'], paragraphAttribution);
+        expect(paragraph.metadata["blockType"], paragraphAttribution);
         expect(paragraph.text.toPlainText(), "####### ");
       });
     });
 
     group("paragraph to unordered list >", () {
-      testWidgetsOnAllPlatforms('with', (tester) async {
+      testWidgetsOnAllPlatforms("with", (tester) async {
         final context = await tester //
             .createDocument()
             .withSingleEmptyParagraph()
@@ -106,7 +105,7 @@ void main() {
     });
 
     group("paragraph to ordered list >", () {
-      testWidgetsOnAllPlatforms('with', (tester) async {
+      testWidgetsOnAllPlatforms("with", (tester) async {
         final context = await tester //
             .createDocument()
             .withSingleEmptyParagraph()
@@ -123,16 +122,16 @@ void main() {
         expect(listItemNode.text.toPlainText().isEmpty, isTrue);
       }, variant: _orderedListVariant);
 
-      testWidgetsOnAllPlatforms('with a number that continues the sequence', (tester) async {
+      testWidgetsOnAllPlatforms("with a number that continues the sequence", (tester) async {
         final context = await tester //
             .createDocument()
-            .fromMarkdown('''
+            .fromMarkdown("""
 1. First item
 2. Second item
 3. Third item
 
 
-''')
+""")
             .withInputSource(TextInputSource.ime)
             .autoFocus(true)
             .pump();
@@ -141,7 +140,7 @@ void main() {
         await tester.placeCaretInParagraph(document.getNodeAt(3)!.id, 0);
 
         // Type a list pattern with the number 4.
-        await tester.typeImeText(_orderedListNumberVariant.currentValue!.replaceAll('n', '4'));
+        await tester.typeImeText(_orderedListNumberVariant.currentValue!.replaceAll("n", "4"));
 
         // Ensure the paragraph was converted.
         final listItemNode = context.findEditContext().document.getNodeAt(3)!;
@@ -150,16 +149,16 @@ void main() {
         expect(listItemNode.text.toPlainText().isEmpty, isTrue);
       }, variant: _orderedListNumberVariant);
 
-      testWidgetsOnAllPlatforms('does not convert with a number that does not continues the sequence', (tester) async {
+      testWidgetsOnAllPlatforms("does not convert with a number that does not continues the sequence", (tester) async {
         final context = await tester //
             .createDocument()
-            .fromMarkdown('''
+            .fromMarkdown("""
 1. First item
 2. Second item
 3. Third item
 
 
-''')
+""")
             .withInputSource(TextInputSource.ime)
             .autoFocus(true)
             .pump();
@@ -168,7 +167,7 @@ void main() {
         await tester.placeCaretInParagraph(document.getNodeAt(3)!.id, 0);
 
         // Type a list pattern with the number 5.
-        final orderedListItemPattern = _orderedListNumberVariant.currentValue!.replaceAll('n', '5');
+        final orderedListItemPattern = _orderedListNumberVariant.currentValue!.replaceAll("n", "5");
         await tester.typeImeText(orderedListItemPattern);
 
         // Ensure the paragraph was not converted and the typed text was kept.
@@ -177,7 +176,7 @@ void main() {
         expect((editingNode as ParagraphNode).text.toPlainText(), orderedListItemPattern);
       }, variant: _orderedListNumberVariant);
 
-      testWidgetsOnAllPlatforms('does not start a list with a number bigger than one', (tester) async {
+      testWidgetsOnAllPlatforms("does not start a list with a number bigger than one", (tester) async {
         final context = await tester //
             .createDocument()
             .withSingleEmptyParagraph()
@@ -186,10 +185,10 @@ void main() {
             .pump();
 
         final document = context.document;
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         // Type a list pattern with the number 2.
-        final orderedListItemPattern = _orderedListNumberVariant.currentValue!.replaceAll('n', '2');
+        final orderedListItemPattern = _orderedListNumberVariant.currentValue!.replaceAll("n", "2");
         await tester.typeImeText(orderedListItemPattern);
 
         // Ensure the paragraph was not converted and the typed text was kept.
@@ -252,13 +251,13 @@ void main() {
         expect((document.last as ParagraphNode).text.toPlainText().isEmpty, isTrue);
       });
 
-      testAllInputsOnAllPlatforms('with --- at the beginning of an non-empty paragraph', (
+      testAllInputsOnAllPlatforms("with --- at the beginning of an non-empty paragraph", (
         tester, {
         required TextInputSource inputSource,
       }) async {
         final context = await tester //
             .createDocument()
-            .fromMarkdown('Existing paragraph')
+            .fromMarkdown("Existing paragraph")
             .withInputSource(inputSource)
             .pump();
 
@@ -266,28 +265,28 @@ void main() {
         await tester.placeCaretInParagraph(context.document.first.id, 0);
 
         // Type the first dash.
-        await tester.typeTextAdaptive('-');
+        await tester.typeTextAdaptive("-");
 
         // Ensure no conversion was performed.
-        expect((context.document.first as ParagraphNode).text.toPlainText(), '-Existing paragraph');
+        expect((context.document.first as ParagraphNode).text.toPlainText(), "-Existing paragraph");
 
         // Type the second dash.
-        await tester.typeTextAdaptive('-');
+        await tester.typeTextAdaptive("-");
 
         // Ensure the two dashes were converted to an em-dash.
-        expect((context.document.first as ParagraphNode).text.toPlainText(), '—Existing paragraph');
+        expect((context.document.first as ParagraphNode).text.toPlainText(), "—Existing paragraph");
 
         // Type the third dash.
-        await tester.typeTextAdaptive('- ');
+        await tester.typeTextAdaptive("- ");
 
         // Ensure a horizontal rule was inserted before the existing paragraph.
         expect(context.document.nodeCount, 2);
         expect(context.document.first, isA<HorizontalRuleNode>());
         expect(context.document.last, isA<ParagraphNode>());
-        expect((context.document.last as ParagraphNode).text.toPlainText(), 'Existing paragraph');
+        expect((context.document.last as ParagraphNode).text.toPlainText(), "Existing paragraph");
       });
 
-      testWidgetsOnAllPlatforms('does not convert non-HR dashes', (tester) async {
+      testWidgetsOnAllPlatforms("does not convert non-HR dashes", (tester) async {
         final context = await tester //
             .createDocument()
             .withSingleEmptyParagraph()
@@ -322,7 +321,7 @@ void main() {
         final document = context.findEditContext().document;
         final paragraph = document.first as ParagraphNode;
 
-        expect(paragraph.metadata['blockType'], blockquoteAttribution);
+        expect(paragraph.metadata["blockType"], blockquoteAttribution);
         expect(paragraph.text.toPlainText().isEmpty, isTrue);
       });
     });
@@ -356,7 +355,6 @@ void main() {
               composing: TextRange.empty,
             ),
           ],
-          getter: imeClientGetter,
         );
 
         // Ensure that the header became a paragraph.
@@ -392,7 +390,6 @@ void main() {
               composing: TextRange.empty,
             ),
           ],
-          getter: imeClientGetter,
         );
 
         // Ensure that the blockquote became a paragraph.
@@ -428,7 +425,6 @@ void main() {
               composing: TextRange.empty,
             ),
           ],
-          getter: imeClientGetter,
         );
 
         // Ensure that the list item became a paragraph.
@@ -441,7 +437,7 @@ void main() {
   });
 }
 
-final _headerVariant = ValueVariant({
+final ValueVariant<(String, NamedAttribution)> _headerVariant = ValueVariant({
   ("# ", header1Attribution),
   ("## ", header2Attribution),
   ("### ", header3Attribution),
@@ -450,21 +446,21 @@ final _headerVariant = ValueVariant({
   ("###### ", header6Attribution),
 });
 
-final _unorderedListVariant = ValueVariant({
+final ValueVariant<String> _unorderedListVariant = ValueVariant({
   "* ",
   " * ",
   "- ",
   " - ",
 });
 
-final _orderedListVariant = ValueVariant({
+final ValueVariant<String> _orderedListVariant = ValueVariant({
   "1. ",
   " 1. ",
   "1) ",
   " 1) ",
 });
 
-final _orderedListNumberVariant = ValueVariant({
+final ValueVariant<String> _orderedListNumberVariant = ValueVariant({
   "n. ",
   " n. ",
   "n) ",
@@ -473,7 +469,7 @@ final _orderedListNumberVariant = ValueVariant({
 
 /// Holds sequence of character that shouldn't produce a horizontal rule
 /// and the expected resulting text after running the editor reactions.
-final _nonHrVariant = ValueVariant(const {
+final ValueVariant<_TestInput> _nonHrVariant = ValueVariant(const {
   // We ignore " - " because that is a conversion for unordered list items
   _TestInput(input: "-- ", expectedResult: "— "),
   _TestInput(input: "---- ", expectedResult: "—— "),

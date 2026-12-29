@@ -1,7 +1,6 @@
-import 'package:example/demos/mobile_chat/demo_mobile_chat.dart';
-import 'package:flutter/material.dart';
-import 'package:logging/logging.dart';
-import 'package:super_editor/super_editor.dart';
+import "package:example/demos/mobile_chat/demo_mobile_chat.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
 
 /// A demo of a chat experience that uses [SuperEditor].
 void main() {
@@ -26,7 +25,7 @@ void main() {
   runApp(
     MaterialApp(
       routes: {
-        "/": (context) => Scaffold(
+        "/": (context) => const Scaffold(
               resizeToAvoidBottomInset: false,
               body: MobileChatDemo(),
             ),

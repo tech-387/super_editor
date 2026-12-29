@@ -1,9 +1,8 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:super_editor/super_editor.dart';
-
-import '../../test_tools_goldens.dart';
+import "package:flutter/foundation.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_test.dart";
 
 void main() {
   group("SuperEditor > text entry > composing region >", () {
@@ -281,12 +280,12 @@ const _taskMarkdown = "- [ ] Typing with composing a";
 /// A [StyleSheet] which applies the Roboto font for all nodes.
 ///
 /// This is needed to use real font glyphs in the golden tests.
-final _stylesheet = defaultStylesheet.copyWith(
+final Stylesheet _stylesheet = defaultStylesheet.copyWith(
   addRulesAfter: [
     StyleRule(BlockSelector.all, (doc, node) {
       return {
         Styles.textStyle: const TextStyle(
-          fontFamily: 'Roboto',
+          fontFamily: "Roboto",
         ),
       };
     })

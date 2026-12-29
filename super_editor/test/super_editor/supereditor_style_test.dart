@@ -1,15 +1,14 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_robots/flutter_test_robots.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
-import 'package:super_text_layout/super_text_layout.dart';
-
-import 'supereditor_test_tools.dart';
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_robots/flutter_test_robots.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:golden_bricks/golden_bricks.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
 void main() {
-  group('SuperEditor', () {
+  group("SuperEditor", () {
     testWidgets("re-runs its presenter when the stylesheet changes", (tester) async {
       // Configure and render a document.
       final testDocumentContext = await tester //
@@ -31,14 +30,14 @@ void main() {
       expect(SuperEditorInspector.findParagraphStyle("1")!.color, Colors.white);
     });
 
-    testWidgetsOnArbitraryDesktop('changes visual text style when attributions change', (tester) async {
+    testWidgetsOnArbitraryDesktop("changes visual text style when attributions change", (tester) async {
       final testContext = await tester
           .createDocument() //
           .withSingleParagraph()
           .pump();
 
       // Double tap to select the first word.
-      await tester.doubleTapInParagraph('1', 0);
+      await tester.doubleTapInParagraph("1", 0);
 
       // Apply italic to the word.
       testContext.findEditContext().commonOps.toggleAttributionsOnSelection({italicsAttribution});
@@ -51,7 +50,7 @@ void main() {
       );
     });
 
-    testWidgetsOnArbitraryDesktop('changes visual text style when style rule changes', (tester) async {
+    testWidgetsOnArbitraryDesktop("changes visual text style when style rule changes", (tester) async {
       final testContext = await tester //
           .createDocument()
           .withTwoEmptyParagraphs()
@@ -77,7 +76,7 @@ void main() {
       expect(SuperEditorInspector.findParagraphStyle(firstParagraphId)!.color, Colors.blue);
     });
 
-    testWidgetsOnArbitraryDesktop('retains visual text style when combining a list item with a paragraph',
+    testWidgetsOnArbitraryDesktop("retains visual text style when combining a list item with a paragraph",
         (tester) async {
       await tester //
           .createDocument()
@@ -149,8 +148,8 @@ A paragraph
       );
     });
 
-    testWidgetsOnArbitraryDesktop('rebuilds only changed nodes', (tester) async {
-      int componentChangedCount = 0;
+    testWidgetsOnArbitraryDesktop("rebuilds only changed nodes", (tester) async {
+      var componentChangedCount = 0;
 
       await tester
           .createDocument() //
@@ -159,8 +158,7 @@ A paragraph
 
       await tester.placeCaretInParagraph(SuperEditorInspector.findDocument()!.last.id, 0);
 
-      final presenter = tester.state<SuperEditorState>(find.byType(SuperEditor)).presenter;
-      presenter.addChangeListener(SingleColumnLayoutPresenterChangeListener(
+      tester.state<SuperEditorState>(find.byType(SuperEditor)).presenter.addChangeListener(SingleColumnLayoutPresenterChangeListener(
         onViewModelChange: ({
           required addedComponents,
           required movedComponents,
@@ -178,25 +176,24 @@ A paragraph
       ));
 
       // Type text, changing only one node.
-      await tester.typeKeyboardText('a');
+      await tester.typeKeyboardText("a");
 
       // Ensure only the changed component was marked as dirty.
       expect(componentChangedCount, 1);
     });
 
-    testWidgetsOnArbitraryDesktop('rebuilds moved nodes', (tester) async {
-      int componentAddedCount = 0;
-      int componentMoveCount = 0;
-      int componentChangedCount = 0;
-      int componentRemovedCount = 0;
+    testWidgetsOnArbitraryDesktop("rebuilds moved nodes", (tester) async {
+      var componentAddedCount = 0;
+      var componentMoveCount = 0;
+      var componentChangedCount = 0;
+      var componentRemovedCount = 0;
 
       final testContext = await tester
           .createDocument() //
           .withLongTextContent()
           .pump();
 
-      final presenter = tester.state<SuperEditorState>(find.byType(SuperEditor)).presenter;
-      presenter.addChangeListener(SingleColumnLayoutPresenterChangeListener(
+      tester.state<SuperEditorState>(find.byType(SuperEditor)).presenter.addChangeListener(SingleColumnLayoutPresenterChangeListener(
         onViewModelChange: ({
           required addedComponents,
           required movedComponents,
@@ -240,6 +237,161 @@ A paragraph
       expect(
         SuperEditorInspector.findComponentOffset("4", Alignment.bottomLeft).dy,
         lessThanOrEqualTo(SuperEditorInspector.findComponentOffset("2", Alignment.topLeft).dy),
+      );
+    });
+
+    testWidgetsOnArbitraryDesktop("does not inherit the enclosing default text style by default", (tester) async {
+      await tester
+          .createDocument() //
+          .withSingleParagraph()
+          .withCustomWidgetTreeBuilder(
+            (superEditor) => MaterialApp(
+              home: Scaffold(
+                body: DefaultTextStyle(
+                  style: const TextStyle(fontFamily: goldenBricks),
+                  child: superEditor,
+                ),
+              ),
+            ),
+          )
+          .pump();
+
+      // Ensure we didn't inherit the font family from the enclosing text style.
+      expect(
+        _findSpanAtOffset(tester, offset: 0).style!.fontFamily,
+        isNull,
+      );
+    });
+
+    testWidgetsOnArbitraryDesktop("inherits the enclosing default text style if requested", (tester) async {
+      await tester
+          .createDocument() //
+          .withSingleParagraph()
+          // Use an empty stylesheet to ensure the default text style is inherited when
+          // there is no style rule for a node.
+          .useStylesheet(
+            const Stylesheet(
+              inheritDefaultTextStyle: true,
+              rules: [],
+              inlineTextStyler: defaultInlineTextStyler,
+              inlineWidgetBuilders: defaultInlineWidgetBuilderChain,
+            ),
+          )
+          .withCustomWidgetTreeBuilder(
+            (superEditor) => MaterialApp(
+              home: Scaffold(
+                body: DefaultTextStyle(
+                  style: const TextStyle(fontFamily: goldenBricks),
+                  child: superEditor,
+                ),
+              ),
+            ),
+          )
+          .pump();
+
+      // Ensure the font family from the default text style was applied.
+      expect(
+        _findSpanAtOffset(tester, offset: 0).style!.fontFamily,
+        goldenBricks,
+      );
+    });
+
+    testWidgetsOnArbitraryDesktop("merges style with the enclosing default text style if requested", (tester) async {
+      await tester
+          .createDocument() //
+          .withSingleParagraph()
+          .useStylesheet(
+            Stylesheet(
+              inheritDefaultTextStyle: true,
+              rules: [
+                StyleRule(
+                  BlockSelector.all,
+                  (doc, docNode) {
+                    return {
+                      Styles.textStyle: const TextStyle(fontSize: 24),
+                    };
+                  },
+                ),
+              ],
+              inlineTextStyler: defaultInlineTextStyler,
+              inlineWidgetBuilders: defaultInlineWidgetBuilderChain,
+            ),
+          )
+          .withCustomWidgetTreeBuilder(
+            (superEditor) => MaterialApp(
+              home: Scaffold(
+                body: DefaultTextStyle(
+                  style: const TextStyle(fontFamily: goldenBricks),
+                  child: superEditor,
+                ),
+              ),
+            ),
+          )
+          .pump();
+
+      final appliedStyle = _findSpanAtOffset(tester, offset: 0).style!;
+
+      // Ensure the font family from the default text style was applied.
+      expect(
+        appliedStyle.fontFamily,
+        goldenBricks,
+      );
+
+      // Ensure the font size from the style rule was applied.
+      expect(appliedStyle.fontSize, 24);
+    });
+
+    testWidgetsOnArbitraryDesktop("changes visual text when the enclosing default text style changes", (tester) async {
+      final styleNotifier = ValueNotifier<TextStyle>(
+        const TextStyle(fontFamily: goldenBricks),
+      );
+
+      await tester
+          .createDocument() //
+          .withSingleParagraph()
+          // Use an empty stylesheet to ensure the default text style is inherited when
+          // there is no style rule for a node.
+          .useStylesheet(
+            const Stylesheet(
+              inheritDefaultTextStyle: true,
+              rules: [],
+              inlineTextStyler: defaultInlineTextStyler,
+              inlineWidgetBuilders: defaultInlineWidgetBuilderChain,
+            ),
+          )
+          .withCustomWidgetTreeBuilder(
+            (superEditor) => MaterialApp(
+              home: Scaffold(
+                body: ValueListenableBuilder(
+                  valueListenable: styleNotifier,
+                  builder: (context, style, child) {
+                    return DefaultTextStyle(
+                      style: style,
+                      child: superEditor,
+                    );
+                  },
+                ),
+              ),
+            ),
+          )
+          .pump();
+
+      // Ensure the font family from the default text style was applied.
+      expect(
+        _findSpanAtOffset(tester, offset: 0).style!.fontFamily,
+        goldenBricks,
+      );
+
+      // Change the default text style.
+      styleNotifier.value = const TextStyle(
+        fontFamily: "Roboto",
+      );
+      await tester.pump();
+
+      // Ensure the font family from the new default text style was applied.
+      expect(
+        _findSpanAtOffset(tester, offset: 0).style!.fontFamily,
+        "Roboto",
       );
     });
   });

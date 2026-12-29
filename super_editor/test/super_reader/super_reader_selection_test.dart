@@ -1,10 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_reader_test.dart';
-
-import 'reader_test_tools.dart';
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_reader_test.dart";
 
 void main() {
   group("SuperReader selection", () {
@@ -106,7 +104,7 @@ void main() {
       // Attempt to select from the horizontal rule to the beginning of the first paragraph
       final selection = layout.getDocumentSelectionInRegion(
         tester.getBottomRight(find.byType(Divider)),
-        tester.getTopLeft(find.text('First Paragraph', findRichText: true)),
+        tester.getTopLeft(find.text("First Paragraph", findRichText: true)),
       );
 
       // Ensure we don't select the horizontal rule
@@ -132,7 +130,7 @@ void main() {
 
       // Attempt to select from the end of the second paragraph to the horizontal rule
       final selection = layout.getDocumentSelectionInRegion(
-        tester.getBottomRight(find.text('Second Paragraph', findRichText: true)),
+        tester.getBottomRight(find.text("Second Paragraph", findRichText: true)),
         tester.getTopLeft(find.byType(Divider)),
       );
 
@@ -166,7 +164,7 @@ void main() {
       // Attempt to select from the horizontal rule to the end of the second paragraph
       final selection = layout.getDocumentSelectionInRegion(
         tester.getTopLeft(find.byType(Divider)),
-        tester.getBottomRight(find.text('Second Paragraph', findRichText: true)),
+        tester.getBottomRight(find.text("Second Paragraph", findRichText: true)),
       );
 
       // Ensure we don't select the horizontal rule
@@ -198,7 +196,7 @@ void main() {
 
       // Attempt to select from first paragraph to the horizontal rule
       final selection = layout.getDocumentSelectionInRegion(
-        tester.getTopLeft(find.text('First Paragraph', findRichText: true)),
+        tester.getTopLeft(find.text("First Paragraph", findRichText: true)),
         tester.getBottomRight(find.byType(Divider)),
       );
 
@@ -226,8 +224,8 @@ void main() {
 
       // Attempt to select from the end of the second paragraph to the beginning of the first paragraph
       final selection = layout.getDocumentSelectionInRegion(
-        tester.getBottomRight(find.text('Second Paragraph', findRichText: true)),
-        tester.getTopLeft(find.text('First Paragraph', findRichText: true)),
+        tester.getBottomRight(find.text("Second Paragraph", findRichText: true)),
+        tester.getTopLeft(find.text("First Paragraph", findRichText: true)),
       );
 
       // Ensure we select the whole document
@@ -260,8 +258,8 @@ void main() {
 
       // Attempt to select from the beginning of the first paragraph to the end of the second paragraph
       final selection = layout.getDocumentSelectionInRegion(
-        tester.getTopLeft(find.text('First Paragraph', findRichText: true)),
-        tester.getBottomRight(find.text('Second Paragraph', findRichText: true)),
+        tester.getTopLeft(find.text("First Paragraph", findRichText: true)),
+        tester.getBottomRight(find.text("Second Paragraph", findRichText: true)),
       );
 
       // Ensure we select the whole document
@@ -292,9 +290,9 @@ void main() {
       await tester
           .createDocument()
           .fromMarkdown(
-            '''
+            """
 This is a paragraph of text that
-spans multiple lines.''',
+spans multiple lines.""",
           )
           .forDesktop()
           .pump();
@@ -338,9 +336,9 @@ spans multiple lines.''',
       await tester
           .createDocument()
           .fromMarkdown(
-            '''
+            """
 This is a paragraph of text that
-spans multiple lines.''',
+spans multiple lines.""",
           )
           .forDesktop()
           .pump();
@@ -385,10 +383,10 @@ spans multiple lines.''',
       await tester
           .createDocument()
           .fromMarkdown(
-            '''
+            """
 # This is a test
 This is a paragraph of text that
-spans multiple lines.''',
+spans multiple lines.""",
           )
           .forDesktop()
           .pump();
@@ -434,10 +432,10 @@ spans multiple lines.''',
       await tester
           .createDocument()
           .fromMarkdown(
-            '''
+            """
 # This is a test
 This is a paragraph of text that
-spans multiple lines.''',
+spans multiple lines.""",
           )
           .forDesktop()
           .pump();
@@ -469,6 +467,68 @@ spans multiple lines.''',
           ),
         ),
       );
+    });
+
+    testWidgetsOnDesktop("selects by word when double tap and dragging downstream", (tester) async {
+      // "Lorem ipsum |dolor sit| amet, consectetur adipiscing elit, sed do eiusmod tempor..."
+      //              ^  ^      ^
+      //             12  14    21
+      await tester //
+          .createDocument()
+          .withSingleParagraph()
+          .pump();
+
+      // Double tap in the middle of "dolor", and hold.
+      final gesture = await tester.doubleTapDownInParagraph("1", 14);
+
+      // Drag downstream into "sit".
+      for (var i = 0; i < 10; i += 1) {
+        await gesture.moveBy(const Offset(10, 0));
+        await tester.pump();
+      }
+
+      // Ensure that "dolor sit" is selected.
+      expect(
+        SuperReaderInspector.findDocumentSelection(),
+        const DocumentSelection(
+          base: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 12)),
+          extent: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 21)),
+        ),
+      );
+
+      // Release the gesture so the test system doesn't complain.
+      await gesture.up();
+    });
+
+    testWidgetsOnDesktop("selects by word when double tap and dragging upstream", (tester) async {
+      // "Lorem |ipsum dolor| sit amet, consectetur adipiscing elit, sed do eiusmod tempor..."
+      //        ^        ^  ^
+      //        6       14  17
+      await tester //
+          .createDocument()
+          .withSingleParagraph()
+          .pump();
+
+      // Double tap in the middle of "dolor", and hold.
+      final gesture = await tester.doubleTapDownInParagraph("1", 14);
+
+      // Drag upstream into "ipsum".
+      for (var i = 0; i < 10; i += 1) {
+        await gesture.moveBy(const Offset(-10, 0));
+        await tester.pump();
+      }
+
+      // Ensure that "ipsum dolor" is selected, with the base at the end of "dolor".
+      expect(
+        SuperReaderInspector.findDocumentSelection(),
+        const DocumentSelection(
+          base: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 17)),
+          extent: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 6)),
+        ),
+      );
+
+      // Release the gesture so the test system doesn't complain.
+      await gesture.up();
     });
   });
 }
@@ -518,9 +578,8 @@ class _UnselectableHrComponentBuilder implements ComponentBuilder {
 
 class _UnselectableHorizontalRuleComponent extends StatelessWidget {
   const _UnselectableHorizontalRuleComponent({
-    Key? key,
     required this.componentKey,
-  }) : super(key: key);
+  });
 
   final GlobalKey componentKey;
 

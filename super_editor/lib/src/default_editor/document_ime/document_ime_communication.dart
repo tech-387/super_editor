@@ -1,15 +1,14 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
-import 'package:super_editor/src/core/document.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/platforms/ios/ios_document_controls.dart';
-import 'package:super_editor/src/infrastructure/platforms/mac/mac_ime.dart';
-
-import 'document_delta_editing.dart';
-import 'document_serialization.dart';
-import 'ime_decoration.dart';
+import "package:flutter/foundation.dart";
+import "package:flutter/services.dart";
+import "package:flutter/widgets.dart";
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/default_editor/document_ime/document_delta_editing.dart";
+import "package:super_editor/src/default_editor/document_ime/document_serialization.dart";
+import "package:super_editor/src/default_editor/document_ime/ime_decoration.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/platforms/ios/ios_document_controls.dart";
+import "package:super_editor/src/infrastructure/platforms/mac/mac_ime.dart";
 
 /// Sends messages to, and receives messages from, the platform Input Method Engine (IME),
 /// for the purpose of document editing.
@@ -26,6 +25,7 @@ class DocumentImeInputClient extends TextInputConnectionDecorator with TextInput
     required this.textDeltasDocumentEditor,
     required this.imeConnection,
     required this.onPerformSelector,
+    required this.onImeConnectionClosed,
     this.floatingCursorController,
   }) : super(imeConnection.value) {
     // Note: we don't listen to document changes because we expect that any change during IME
@@ -65,16 +65,30 @@ class DocumentImeInputClient extends TextInputConnectionDecorator with TextInput
   /// For the list of selectors, see [MacOsSelectors].
   final void Function(String selectorName) onPerformSelector;
 
+  /// Callback invoked when Flutter's IME system tells us that our connection
+  /// was closed.
+  ///
+  /// The owner of this client should update any references to reflect that an IME
+  /// connection is no longer available. If the IME connection came from `SuperIme`
+  /// then the owner of this client should release the shared IME. Failure to do this
+  /// can lead to buggy keyboard behavior with the following order of events:
+  ///
+  ///   1. Open an IME connection, show the keyboard
+  ///   2. Something causes the IME connection to close, which also closes the keyboard
+  ///   3. **You don't release the connection**
+  ///   4. You try to open the keyboard (using the existing connection) but nothing happens.
+  final VoidCallback onImeConnectionClosed;
+
   // TODO: get floating cursor out of here. Use a multi-client IME decorator to split responsibilities
   late FloatingCursorController? floatingCursorController;
 
   /// Whether the floating cursor is being displayed.
   ///
   /// This value is updated on [updateFloatingCursor].
-  bool _isFloatingCursorVisible = false;
+  var _isFloatingCursorVisible = false;
 
   /// Whether or not a `TextInputAction.newline` was performed on the current frame.
-  bool _hasPerformedNewLineActionThisFrame = false;
+  var _hasPerformedNewLineActionThisFrame = false;
 
   void _onContentChange() {
     if (!attached) {
@@ -93,8 +107,8 @@ class DocumentImeInputClient extends TextInputConnectionDecorator with TextInput
     if (attached) {
       // This is a new IME connection for us. As far as we're concerned, there is no current
       // IME value.
-      _currentTextEditingValue = const TextEditingValue();
-      _platformTextEditingValue = const TextEditingValue();
+      _currentTextEditingValue = TextEditingValue.empty;
+      _platformTextEditingValue = TextEditingValue.empty;
 
       _sendDocumentToIme();
     }
@@ -121,9 +135,10 @@ class DocumentImeInputClient extends TextInputConnectionDecorator with TextInput
       return;
     }
 
-    editorImeLog.fine("Wants to send a value to IME: $newValue");
-    editorImeLog.fine("The current local IME value: $_currentTextEditingValue");
-    editorImeLog.fine("The current platform IME value: $_currentTextEditingValue");
+    editorImeLog
+      ..fine("Wants to send a value to IME: $newValue")
+      ..fine("The current local IME value: $_currentTextEditingValue")
+      ..fine("The current platform IME value: $_currentTextEditingValue");
     if (newValue != _platformTextEditingValue) {
       // We've been given a new IME value. We compare its value to _platformTextEditingValue
       // instead of _currentTextEditingValue. Why is that?
@@ -151,9 +166,10 @@ class DocumentImeInputClient extends TextInputConnectionDecorator with TextInput
       // was before, it's not identical to what the operating system thinks it is. We need to
       // send our TextEditingValue back to the OS so that the OS doesn't think there's a "\n"
       // sitting in the edit region.
-      editorImeLog.fine(
-          "Sending forceful update to IME because our local TextEditingValue didn't change, but the IME may have:");
-      editorImeLog.fine("$newValue");
+      editorImeLog
+        ..fine(
+            "Sending forceful update to IME because our local TextEditingValue didn't change, but the IME may have:")
+        ..fine("$newValue");
       imeConnection.value?.setEditingState(newValue);
     } else {
       editorImeLog.fine("Ignoring new TextEditingValue because it's the same as the existing one: $newValue");
@@ -169,10 +185,10 @@ class DocumentImeInputClient extends TextInputConnectionDecorator with TextInput
   @override
   TextEditingValue get currentTextEditingValue => _currentTextEditingValue;
 
-  TextEditingValue _currentTextEditingValue = const TextEditingValue();
+  TextEditingValue _currentTextEditingValue = TextEditingValue.empty;
 
   // What the platform IME *thinks* the current value is.
-  TextEditingValue _platformTextEditingValue = const TextEditingValue();
+  TextEditingValue _platformTextEditingValue = TextEditingValue.empty;
 
   void _updatePlatformImeValueWithDeltas(List<TextEditingDelta> textEditingDeltas) {
     // Apply the deltas to the previous platform-side IME value, to find out
@@ -182,7 +198,7 @@ class DocumentImeInputClient extends TextInputConnectionDecorator with TextInput
     }
   }
 
-  bool _isApplyingDeltas = false;
+  var _isApplyingDeltas = false;
 
   @override
   void updateEditingValue(TextEditingValue value) {
@@ -238,7 +254,7 @@ class DocumentImeInputClient extends TextInputConnectionDecorator with TextInput
     _sendDocumentToIme();
   }
 
-  bool _isSendingToIme = false;
+  var _isSendingToIme = false;
 
   void _sendDocumentToIme() {
     if (_isApplyingDeltas) {
@@ -260,9 +276,10 @@ class DocumentImeInputClient extends TextInputConnectionDecorator with TextInput
     }
 
     _isSendingToIme = true;
-    editorImeLog.fine("[DocumentImeInputClient] - Serializing and sending document and selection to IME");
-    editorImeLog.fine("[DocumentImeInputClient] - Selection: ${textDeltasDocumentEditor.selection.value}");
-    editorImeLog.fine("[DocumentImeInputClient] - Composing region: ${textDeltasDocumentEditor.composingRegion.value}");
+    editorImeLog
+      ..fine("[DocumentImeInputClient] - Serializing and sending document and selection to IME")
+      ..fine("[DocumentImeInputClient] - Selection: ${textDeltasDocumentEditor.selection.value}")
+      ..fine("[DocumentImeInputClient] - Composing region: ${textDeltasDocumentEditor.composingRegion.value}");
     final imeSerialization = DocumentImeSerializer(
       textDeltasDocumentEditor.document,
       textDeltasDocumentEditor.selection.value!,
@@ -271,10 +288,11 @@ class DocumentImeInputClient extends TextInputConnectionDecorator with TextInput
 
     editorImeLog
         .fine("[DocumentImeInputClient] - Adding invisible characters?: ${imeSerialization.didPrependPlaceholder}");
-    TextEditingValue textEditingValue = imeSerialization.toTextEditingValue();
+    final TextEditingValue textEditingValue = imeSerialization.toTextEditingValue();
 
-    editorImeLog.fine("[DocumentImeInputClient] - Sending IME serialization:");
-    editorImeLog.fine("[DocumentImeInputClient] - $textEditingValue");
+    editorImeLog
+      ..fine("[DocumentImeInputClient] - Sending IME serialization:")
+      ..fine("[DocumentImeInputClient] - $textEditingValue");
     setEditingState(textEditingValue);
     editorImeLog.fine("[DocumentImeInputClient] - Done sending document to IME");
 
@@ -324,14 +342,11 @@ class DocumentImeInputClient extends TextInputConnectionDecorator with TextInput
         floatingCursorController!
           ..onStart()
           ..onMove(point.offset);
-        break;
       case FloatingCursorDragState.Update:
         floatingCursorController!.onMove(point.offset);
-        break;
       case FloatingCursorDragState.End:
         _isFloatingCursorVisible = false;
         floatingCursorController!.onStop();
-        break;
     }
   }
 

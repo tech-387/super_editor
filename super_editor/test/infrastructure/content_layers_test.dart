@@ -1,12 +1,10 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:super_editor/src/infrastructure/render_sliver_ext.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
-
-import '../super_editor/supereditor_test_tools.dart';
+import "package:flutter/rendering.dart";
+import "package:flutter/services.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/infrastructure/render_sliver_ext.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
 
 void main() {
   group("Content layers", () {
@@ -268,7 +266,7 @@ void main() {
       "lays out the content before building the layers during full tree build",
       (tester) async {
         final didContentLayout = ValueNotifier<bool>(false);
-        bool didUnderlayLayout = false;
+        var didUnderlayLayout = false;
 
         await _pumpScaffold(
           tester,
@@ -711,6 +709,79 @@ void main() {
       variant: _layoutVariant,
     );
 
+    testWidgets(
+      "disposes layers that are removed",
+      (tester) async {
+        final disposedLayers = <String>[];
+
+        Future<void> pumpLayers(List<String> layerIds) async {
+          await _pumpScaffold(
+            tester,
+            _layoutVariant.currentValue!,
+            child: _buildContentLayers(
+              _layoutVariant.currentValue!,
+              underlays: [
+                for (final id in layerIds) //
+                  (context) => _DisposeTrackingLayer(id: "underlay-$id", onDispose: disposedLayers.add),
+              ],
+              overlays: [
+                for (final id in layerIds) //
+                  (context) => _DisposeTrackingLayer(id: "overlay-$id", onDispose: disposedLayers.add),
+              ],
+            ),
+          );
+        }
+
+        await pumpLayers(["1", "2"]);
+        expect(disposedLayers, isEmpty);
+
+        // Remove the last underlay and overlay.
+        await pumpLayers(["1"]);
+
+        expect(disposedLayers, unorderedEquals(["underlay-2", "overlay-2"]));
+      },
+      variant: _layoutVariant,
+    );
+
+    testWidgets(
+      "releases inherited widget dependencies of layers that are removed",
+      (tester) async {
+        Future<void> pumpLayers({required Key inheritedKey, required bool withLayers}) async {
+          await _pumpScaffold(
+            tester,
+            _layoutVariant.currentValue!,
+            child: _TestInheritedWidget(
+              key: inheritedKey,
+              child: _buildContentLayers(
+                _layoutVariant.currentValue!,
+                underlays: [
+                  if (withLayers) //
+                    (context) => const ContentLayerProxyWidget(child: _InheritedDependentWidget()),
+                ],
+                overlays: [
+                  if (withLayers) //
+                    (context) => const ContentLayerProxyWidget(child: _InheritedDependentWidget()),
+                ],
+              ),
+            ),
+          );
+        }
+
+        final inheritedKey = GlobalKey();
+        await pumpLayers(inheritedKey: inheritedKey, withLayers: true);
+
+        // Remove the layers, which should drop their dependency on the inherited widget.
+        await pumpLayers(inheritedKey: inheritedKey, withLayers: false);
+
+        // Replace the inherited widget. If a removed layer is still registered as one
+        // of its dependents, Flutter fails an assertion when deactivating it.
+        await pumpLayers(inheritedKey: GlobalKey(), withLayers: false);
+
+        expect(tester.takeException(), isNull);
+      },
+      variant: _layoutVariant,
+    );
+
     testWidgets("SuperEditor ContentLayers full rebuild", (tester) async {
       // This test recreates a nuanced timing scenario where rebuilding
       // all of SuperEditor, while also rebuilding its selection layer,
@@ -786,7 +857,29 @@ Future<void> _pumpScaffold(
   );
 }
 
-final _layoutVariant = ValueVariant(_LayoutMode.values.toSet());
+/// Builds [BoxContentLayers] or [SliverContentLayers], depending on [layoutMode],
+/// with content that fills the window.
+Widget _buildContentLayers(
+  _LayoutMode layoutMode, {
+  List<ContentLayerWidgetBuilder> underlays = const [],
+  List<ContentLayerWidgetBuilder> overlays = const [],
+}) {
+  return layoutMode == _LayoutMode.slivers
+      ? SliverContentLayers(
+          content: (_) => SliverToBoxAdapter(
+            child: SizedBox.fromSize(size: _windowSize),
+          ),
+          underlays: underlays,
+          overlays: overlays,
+        )
+      : BoxContentLayers(
+          content: (_) => SizedBox.fromSize(size: _windowSize),
+          underlays: underlays,
+          overlays: overlays,
+        );
+}
+
+final ValueVariant<_LayoutMode> _layoutVariant = ValueVariant(_LayoutMode.values.toSet());
 
 enum _LayoutMode {
   boxes,
@@ -804,11 +897,11 @@ ContentLayerWidgetBuilder _buildSizeValidatingLayer() {
   return (context) => const _SizeValidatingLayer();
 }
 
-class _SizeValidatingLayer extends ContentLayerStatefulWidget {
+class _SizeValidatingLayer extends ContentLayerStatefulWidget<Object> {
   const _SizeValidatingLayer();
 
   @override
-  ContentLayerState<ContentLayerStatefulWidget, Object> createState() => _SizeValidatingLayerState();
+  ContentLayerState<_SizeValidatingLayer, Object> createState() => _SizeValidatingLayerState();
 }
 
 class _SizeValidatingLayerState extends ContentLayerState<_SizeValidatingLayer, Object> {
@@ -838,9 +931,8 @@ void _expectLayerConstraintsThatMatchContent(BoxConstraints constraints) {
 /// rebuilds, and that descendant isn't the top-level widget in a subtree.
 class _NoRebuildWidget extends StatefulWidget {
   const _NoRebuildWidget({
-    Key? key,
     required this.child,
-  }) : super(key: key);
+  });
 
   final Widget child;
 
@@ -858,25 +950,18 @@ class _NoRebuildWidgetState extends State<_NoRebuildWidget> {
 /// Widget that can be told to rebuild from the outside, and also tracks its build count.
 class _RebuildableWidget extends StatefulWidget {
   const _RebuildableWidget({
-    Key? key,
+    super.key,
     this.rebuildSignal,
     this.buildTracker,
-    // TODO(srawlins): `unused_element`, when reporting a parameter, is being
-    // renamed to `unused_element_parameter`. For now, ignore each; when the SDK
-    // constraint is >= 3.6.0, just ignore `unused_element_parameter`.
-    // ignore: unused_element, unused_element_parameter
+    // ignore: unused_element_parameter
     this.elementTracker,
     this.onBuildScheduled,
-    // TODO(srawlins): `unused_element`, when reporting a parameter, is being
-    // renamed to `unused_element_parameter`. For now, ignore each; when the SDK
-    // constraint is >= 3.6.0, just ignore `unused_element_parameter`.
-    // ignore: unused_element, unused_element_parameter
+    // ignore: unused_element_parameter
     this.onBuild,
     this.builder,
     this.child,
   })  : assert(child != null || builder != null, "Must provide either a child OR a builder."),
-        assert(child == null || builder == null, "Can't provide a child AND a builder. Choose one."),
-        super(key: key);
+        assert(child == null || builder == null, "Can't provide a child AND a builder. Choose one.");
 
   /// Signal that instructs this widget to call `setState()`.
   final Listenable? rebuildSignal;
@@ -959,23 +1044,18 @@ class _RebuildableWidgetState extends State<_RebuildableWidget> {
 }
 
 /// Content layer that can be told to rebuild from the outside, and also tracks its build count.
-class _RebuildableContentLayerWidget extends ContentLayerStatefulWidget {
+class _RebuildableContentLayerWidget extends ContentLayerStatefulWidget<Object> {
   const _RebuildableContentLayerWidget({
-    Key? key,
     this.rebuildSignal,
     this.buildTracker,
     this.elementTracker,
-    // TODO(srawlins): `unused_element`, when reporting a parameter, is being
-    // renamed to `unused_element_parameter`. For now, ignore each; when the SDK
-    // constraint is >= 3.6.0, just ignore `unused_element_parameter`.
-    // ignore: unused_element, unused_element_parameter
+    // ignore: unused_element_parameter
     this.onBuildScheduled,
     this.onBuild,
     this.builder,
     this.child,
   })  : assert(child != null || builder != null, "Must provide either a child OR a builder."),
-        assert(child == null || builder == null, "Can't provide a child AND a builder. Choose one."),
-        super(key: key);
+        assert(child == null || builder == null, "Can't provide a child AND a builder. Choose one.");
 
   /// Signal that instructs this widget to call `setState()`.
   final Listenable? rebuildSignal;
@@ -996,7 +1076,7 @@ class _RebuildableContentLayerWidget extends ContentLayerStatefulWidget {
   final Widget? child;
 
   @override
-  ContentLayerState<ContentLayerStatefulWidget, Object> createState() => _RebuildableContentLayerWidgetState();
+  ContentLayerState<_RebuildableContentLayerWidget, Object> createState() => _RebuildableContentLayerWidgetState();
 }
 
 class _RebuildableContentLayerWidgetState extends ContentLayerState<_RebuildableContentLayerWidget, Object> {
@@ -1111,5 +1191,54 @@ class _RenderSliverLayoutTrackingWidget extends RenderProxySliver {
   void performLayout() {
     _onLayout();
     super.performLayout();
+  }
+}
+
+/// A content layer that reports its [id] to [onDispose] when its state is disposed.
+class _DisposeTrackingLayer extends ContentLayerStatefulWidget<Object> {
+  const _DisposeTrackingLayer({
+    required this.id,
+    required this.onDispose,
+  });
+
+  final String id;
+  final void Function(String id) onDispose;
+
+  @override
+  ContentLayerState<_DisposeTrackingLayer, Object> createState() => _DisposeTrackingLayerState();
+}
+
+class _DisposeTrackingLayerState extends ContentLayerState<_DisposeTrackingLayer, Object> {
+  @override
+  void dispose() {
+    widget.onDispose(widget.id);
+    super.dispose();
+  }
+
+  @override
+  Object? computeLayoutData(Element? contentElement, RenderObject? contentLayout) => null;
+
+  @override
+  Widget doBuild(BuildContext context, Object? layoutData) => const SizedBox();
+}
+
+class _TestInheritedWidget extends InheritedWidget {
+  const _TestInheritedWidget({
+    super.key,
+    required super.child,
+  });
+
+  @override
+  bool updateShouldNotify(_TestInheritedWidget oldWidget) => false;
+}
+
+/// A widget that depends on the nearest [_TestInheritedWidget].
+class _InheritedDependentWidget extends StatelessWidget {
+  const _InheritedDependentWidget();
+
+  @override
+  Widget build(BuildContext context) {
+    context.dependOnInheritedWidgetOfExactType<_TestInheritedWidget>();
+    return const SizedBox();
   }
 }

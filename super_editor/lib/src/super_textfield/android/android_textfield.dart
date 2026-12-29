@@ -1,41 +1,44 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:follow_the_leader/follow_the_leader.dart';
-import 'package:super_editor/src/default_editor/text_tools.dart';
-import 'package:super_editor/src/infrastructure/attributed_text_styles.dart';
-import 'package:super_editor/src/infrastructure/flutter/build_context.dart';
-import 'package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart';
-import 'package:super_editor/src/infrastructure/flutter/text_input_configuration.dart';
-import 'package:super_editor/src/infrastructure/ime_input_owner.dart';
-import 'package:super_editor/src/infrastructure/platforms/android/toolbar.dart';
-import 'package:super_editor/src/infrastructure/signal_notifier.dart';
-import 'package:super_editor/src/infrastructure/touch_controls.dart';
-import 'package:super_editor/src/super_textfield/android/_editing_controls.dart';
-import 'package:super_editor/src/super_textfield/android/_user_interaction.dart';
-import 'package:super_editor/src/super_textfield/infrastructure/fill_width_if_constrained.dart';
-import 'package:super_editor/src/super_textfield/infrastructure/hint_text.dart';
-import 'package:super_editor/src/super_textfield/infrastructure/text_field_gestures_interaction_overrides.dart';
-import 'package:super_editor/src/super_textfield/infrastructure/text_scrollview.dart';
-import 'package:super_editor/src/super_textfield/input_method_engine/_ime_text_editing_controller.dart';
-import 'package:super_text_layout/super_text_layout.dart';
+import "dart:async";
+import "package:flutter/services.dart";
+import "package:follow_the_leader/follow_the_leader.dart";
+import "package:logging/logging.dart" as logging;
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/default_editor/text_tools.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/attributed_text_styles.dart";
+import "package:super_editor/src/infrastructure/flutter/build_context.dart";
+import "package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart";
+import "package:super_editor/src/infrastructure/flutter/text_input_configuration.dart";
+import "package:super_editor/src/infrastructure/ime_input_owner.dart";
+import "package:super_editor/src/infrastructure/platforms/android/toolbar.dart";
+import "package:super_editor/src/infrastructure/signal_notifier.dart";
+import "package:super_editor/src/infrastructure/touch_controls.dart";
+import "package:super_editor/src/super_textfield/android/_editing_controls.dart";
+import "package:super_editor/src/super_textfield/android/_user_interaction.dart";
+import "package:super_editor/src/super_textfield/infrastructure/fill_width_if_constrained.dart";
+import "package:super_editor/src/super_textfield/infrastructure/hint_text.dart";
+import "package:super_editor/src/super_textfield/infrastructure/text_field_gestures_interaction_overrides.dart";
+import "package:super_editor/src/super_textfield/infrastructure/text_field_semantics.dart";
+import "package:super_editor/src/super_textfield/infrastructure/text_scrollview.dart";
+import "package:super_editor/src/super_textfield/input_method_engine/_ime_text_editing_controller.dart";
+import "package:super_editor/src/super_textfield/metrics.dart";
+import "package:super_editor/src/super_textfield/styles.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
-import '../../infrastructure/_logging.dart';
-import '../metrics.dart';
-import '../styles.dart';
+export "_caret.dart";
 
-export '_caret.dart';
-
-final _log = androidTextFieldLog;
+final logging.Logger _log = androidTextFieldLog;
 
 class SuperAndroidTextField extends StatefulWidget {
   const SuperAndroidTextField({
-    Key? key,
+    super.key,
     this.focusNode,
     this.tapRegionGroupId,
     this.textController,
     this.textAlign,
     this.textStyleBuilder = defaultTextFieldStyleBuilder,
     this.inlineWidgetBuilders = const [],
+    this.inheritDefaultTextStyle = false,
     this.hintBehavior = HintBehavior.displayHintUntilFocus,
     this.hintBuilder,
     this.minLines,
@@ -45,6 +48,7 @@ class SuperAndroidTextField extends StatefulWidget {
     this.blinkTimingMode = BlinkTimingMode.ticker,
     required this.selectionColor,
     required this.handlesColor,
+    @Deprecated("This will be removed in a future release. Use imeConfiguration instead")
     this.textInputAction,
     this.imeConfiguration,
     this.showComposingUnderline = true,
@@ -52,7 +56,7 @@ class SuperAndroidTextField extends StatefulWidget {
     this.popoverToolbarBuilder = _defaultAndroidToolbarBuilder,
     this.showDebugPaint = false,
     this.padding,
-  }) : super(key: key);
+  });
 
   /// [FocusNode] attached to this text field.
   final FocusNode? focusNode;
@@ -76,6 +80,9 @@ class SuperAndroidTextField extends StatefulWidget {
 
   /// {@macro super_text_field_inline_widget_builders}
   final InlineWidgetBuilderChain inlineWidgetBuilders;
+
+  /// {@macro super_text_field_inherit_default_text_style}
+  final bool inheritDefaultTextStyle;
 
   /// Policy for when the hint should be displayed.
   final HintBehavior hintBehavior;
@@ -141,7 +148,7 @@ class SuperAndroidTextField extends StatefulWidget {
   /// keyboard.
   ///
   /// This property is ignored when an [imeConfiguration] is provided.
-  @Deprecated('This will be removed in a future release. Use imeConfiguration instead')
+  @Deprecated("This will be removed in a future release. Use imeConfiguration instead")
   final TextInputAction? textInputAction;
 
   /// Preferences for how the platform IME should look and behave during editing.
@@ -170,10 +177,10 @@ class SuperAndroidTextField extends StatefulWidget {
 class SuperAndroidTextFieldState extends State<SuperAndroidTextField>
     with TickerProviderStateMixin, WidgetsBindingObserver
     implements ProseTextBlock, ImeInputOwner {
-  static const Duration _autoScrollAnimationDuration = Duration(milliseconds: 100);
+  static const _autoScrollAnimationDuration = Duration(milliseconds: 100);
   static const Curve _autoScrollAnimationCurve = Curves.fastOutSlowIn;
 
-  final _textFieldKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _textFieldKey = GlobalKey();
   final _textFieldLayerLink = LayerLink();
   final _textContentLayerLink = LayerLink();
   final _scrollKey = GlobalKey<AndroidTextFieldTouchInteractorState>();
@@ -265,12 +272,16 @@ class SuperAndroidTextFieldState extends State<SuperAndroidTextField>
       _focusNode = (widget.focusNode ?? FocusNode())..addListener(_updateSelectionAndImeConnectionOnFocusChange);
     }
 
-    if (widget.textInputAction != oldWidget.textInputAction &&
-        widget.textInputAction != null &&
+    // Honor the deprecated textInputAction until it's removed.
+    // ignore: deprecated_member_use_from_same_package
+    final textInputAction = widget.textInputAction;
+    // ignore: deprecated_member_use_from_same_package
+    if (textInputAction != oldWidget.textInputAction &&
+        textInputAction != null &&
         _textEditingController.isAttachedToIme) {
       _textEditingController.updateTextInputConfiguration(
         viewId: View.of(context).viewId,
-        textInputAction: widget.textInputAction!,
+        textInputAction: textInputAction,
         textInputType: _isMultiline ? TextInputType.multiline : TextInputType.text,
       );
     }
@@ -336,6 +347,9 @@ class SuperAndroidTextFieldState extends State<SuperAndroidTextField>
     _textEditingController
       ..removeListener(_onTextOrSelectionChange)
       ..detachFromIme();
+    if (_textEditingController.onPerformActionPressed == _onPerformActionPressed) {
+      _textEditingController.onPerformActionPressed = null;
+    }
     if (widget.textController == null) {
       WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
         // Dispose after the current frame so that other widgets have
@@ -384,8 +398,8 @@ class SuperAndroidTextFieldState extends State<SuperAndroidTextField>
   /// Calculates and returns the `Offset` from the top-left corner of this text field
   /// to the top-left corner of the [textLayout] within this text field.
   Offset get textLayoutOffsetInField {
-    final fieldBox = context.findRenderObject() as RenderBox;
-    final textLayoutBox = _textContentKey.currentContext!.findRenderObject() as RenderBox;
+    final fieldBox = context.findRenderObject()! as RenderBox;
+    final textLayoutBox = _textContentKey.currentContext!.findRenderObject()! as RenderBox;
     return textLayoutBox.localToGlobal(Offset.zero, ancestor: fieldBox);
   }
 
@@ -400,7 +414,7 @@ class SuperAndroidTextFieldState extends State<SuperAndroidTextField>
     }
 
     final globalTextOffset =
-        (_textContentKey.currentContext!.findRenderObject() as RenderBox).localToGlobal(Offset.zero);
+        (_textContentKey.currentContext!.findRenderObject()! as RenderBox).localToGlobal(Offset.zero);
 
     final caretPosition = _textEditingController.selection.extent;
     final caretOffset = textLayout.getOffsetForCaret(caretPosition) + globalTextOffset;
@@ -424,7 +438,7 @@ class SuperAndroidTextFieldState extends State<SuperAndroidTextField>
 
       if (_focusNode.hasFocus) {
         if (!_textEditingController.isAttachedToIme) {
-          _log.info('Attaching TextInputClient to TextInput');
+          _log.info("Attaching TextInputClient to TextInput");
           setState(() {
             if (!_textEditingController.selection.isValid) {
               _textEditingController.selection = TextSelection.collapsed(offset: _textEditingController.text.length);
@@ -435,6 +449,8 @@ class SuperAndroidTextFieldState extends State<SuperAndroidTextField>
             } else {
               _textEditingController.attachToIme(
                 viewId: View.of(context).viewId,
+                // Honor the deprecated textInputAction until it's removed.
+                // ignore: deprecated_member_use_from_same_package
                 textInputAction: widget.textInputAction ?? TextInputAction.done,
                 textInputType: _isMultiline ? TextInputType.multiline : TextInputType.text,
               );
@@ -445,11 +461,12 @@ class SuperAndroidTextFieldState extends State<SuperAndroidTextField>
           });
         }
       } else {
-        _log.info('Lost focus. Detaching TextInputClient from TextInput.');
+        _log.info("Lost focus. Detaching TextInputClient from TextInput.");
         setState(() {
-          _textEditingController.detachFromIme();
-          _textEditingController.selection = const TextSelection.collapsed(offset: -1);
-          _textEditingController.composingRegion = TextRange.empty;
+          _textEditingController
+            ..detachFromIme()
+            ..selection = const TextSelection.collapsed(offset: -1)
+            ..composingRegion = TextRange.empty;
           _removeEditingOverlayControls();
         });
       }
@@ -501,14 +518,20 @@ class SuperAndroidTextFieldState extends State<SuperAndroidTextField>
     switch (action) {
       case TextInputAction.done:
         _focusNode.unfocus();
-        break;
       case TextInputAction.next:
         _focusNode.nextFocus();
-        break;
       case TextInputAction.previous:
         _focusNode.previousFocus();
-        break;
-      default:
+      case TextInputAction.none:
+      case TextInputAction.unspecified:
+      case TextInputAction.go:
+      case TextInputAction.search:
+      case TextInputAction.send:
+      case TextInputAction.continueAction:
+      case TextInputAction.join:
+      case TextInputAction.route:
+      case TextInputAction.emergencyCall:
+      case TextInputAction.newline:
         _log.warning("User pressed unhandled action button: $action");
     }
   }
@@ -518,7 +541,7 @@ class SuperAndroidTextFieldState extends State<SuperAndroidTextField>
   /// Some third party keyboards report backspace as a key press
   /// rather than a deletion delta, so we need to handle them manually
   KeyEventResult _onKeyEventPressed(FocusNode focusNode, KeyEvent keyEvent) {
-    _log.finer('_onKeyEventPressed - keyEvent: ${keyEvent.character}');
+    _log.finer("_onKeyEventPressed - keyEvent: ${keyEvent.character}");
     if (keyEvent is! KeyDownEvent && keyEvent is! KeyRepeatEvent) {
       _log.finer('_onKeyEventPressed - not a "down" event. Ignoring.');
       return KeyEventResult.ignored;
@@ -555,7 +578,7 @@ class SuperAndroidTextFieldState extends State<SuperAndroidTextField>
     final lineHeight = _textContentKey.currentState!.textLayout.getLineHeightAtPosition(
       TextPosition(offset: _textEditingController.selection.extentOffset),
     );
-    final fieldBox = context.findRenderObject() as RenderBox;
+    final fieldBox = context.findRenderObject()! as RenderBox;
 
     // The area of the text field that should be revealed.
     // We add a small margin to leave some space between the text field and the keyboard.
@@ -575,48 +598,56 @@ class SuperAndroidTextFieldState extends State<SuperAndroidTextField>
 
   @override
   Widget build(BuildContext context) {
-    return TapRegion(
-      groupId: widget.tapRegionGroupId,
-      child: Focus(
-        key: _textFieldKey,
-        focusNode: _focusNode,
-        onKeyEvent: _onKeyEventPressed,
-        child: CompositedTransformTarget(
-          link: _textFieldLayerLink,
-          child: AndroidTextFieldTouchInteractor(
-            focusNode: _focusNode,
-            tapHandlers: widget.tapHandlers,
-            textKey: _textContentKey,
-            getGlobalCaretRect: _getGlobalCaretRect,
-            textFieldLayerLink: _textFieldLayerLink,
-            textController: _textEditingController,
-            editingOverlayController: _editingOverlayController,
-            textScrollController: _textScrollController,
-            isMultiline: _isMultiline,
-            handleColor: widget.handlesColor,
-            showDebugPaint: widget.showDebugPaint,
-            child: TextScrollView(
-              key: _scrollKey,
-              textScrollController: _textScrollController,
+    return SuperTextFieldSemantics(
+      textController: _textEditingController,
+      focusNode: _focusNode,
+      isMultiline: _isMultiline,
+      textLayout: () => textLayout,
+      keyboardType: widget.imeConfiguration?.inputType,
+      child: TapRegion(
+        groupId: widget.tapRegionGroupId,
+        child: Focus(
+          key: _textFieldKey,
+          focusNode: _focusNode,
+          includeSemantics: false,
+          onKeyEvent: _onKeyEventPressed,
+          child: CompositedTransformTarget(
+            link: _textFieldLayerLink,
+            child: AndroidTextFieldTouchInteractor(
+              focusNode: _focusNode,
+              tapHandlers: widget.tapHandlers,
               textKey: _textContentKey,
-              textEditingController: _textEditingController,
-              textAlign: _textAlign,
-              minLines: widget.minLines,
-              maxLines: widget.maxLines,
-              lineHeight: widget.lineHeight,
-              padding: EdgeInsets.only(top: widget.padding?.top ?? 0, bottom: widget.padding?.bottom ?? 0),
-              perLineAutoScrollDuration: const Duration(milliseconds: 100),
+              getGlobalCaretRect: _getGlobalCaretRect,
+              textFieldLayerLink: _textFieldLayerLink,
+              textController: _textEditingController,
+              editingOverlayController: _editingOverlayController,
+              textScrollController: _textScrollController,
+              isMultiline: _isMultiline,
+              handleColor: widget.handlesColor,
               showDebugPaint: widget.showDebugPaint,
-              child: FillWidthIfConstrained(
-                child: Padding(
-                  padding: EdgeInsets.only(left: widget.padding?.left ?? 0, right: widget.padding?.right ?? 0),
-                  child: CompositedTransformTarget(
-                    link: _textContentLayerLink,
-                    child: ListenableBuilder(
-                      listenable: _textEditingController,
-                      builder: (context, _) {
-                        return _buildSelectableText();
-                      },
+              child: TextScrollView(
+                key: _scrollKey,
+                textScrollController: _textScrollController,
+                textKey: _textContentKey,
+                textEditingController: _textEditingController,
+                textAlign: _textAlign,
+                minLines: widget.minLines,
+                maxLines: widget.maxLines,
+                lineHeight: widget.lineHeight,
+                padding: EdgeInsets.only(top: widget.padding?.top ?? 0, bottom: widget.padding?.bottom ?? 0),
+                perLineAutoScrollDuration: const Duration(milliseconds: 100),
+                showDebugPaint: widget.showDebugPaint,
+                child: FillWidthIfConstrained(
+                  child: Padding(
+                    padding: EdgeInsets.only(left: widget.padding?.left ?? 0, right: widget.padding?.right ?? 0),
+                    child: CompositedTransformTarget(
+                      link: _textContentLayerLink,
+                      child: ListenableBuilder(
+                        listenable: _textEditingController,
+                        builder: (context, _) {
+                          return _buildSelectableText();
+                        },
+                      ),
                     ),
                   ),
                 ),
@@ -629,9 +660,20 @@ class SuperAndroidTextFieldState extends State<SuperAndroidTextField>
   }
 
   Widget _buildSelectableText() {
+    final defaultTextStyle = widget.inheritDefaultTextStyle ? DefaultTextStyle.of(context).style : null;
     final textSpan = _textEditingController.text.isNotEmpty
-        ? _textEditingController.text.computeInlineSpan(context, widget.textStyleBuilder, widget.inlineWidgetBuilders)
-        : TextSpan(text: "", style: widget.textStyleBuilder({}));
+        ? _textEditingController.text.computeInlineSpan(
+            context,
+            widget.textStyleBuilder,
+            widget.inlineWidgetBuilders,
+            defaultTextStyle: defaultTextStyle,
+          )
+        : TextSpan(
+            text: "",
+            style: defaultTextStyle != null
+                ? defaultTextStyle.merge(widget.textStyleBuilder({}))
+                : widget.textStyleBuilder({}),
+          );
 
     return Directionality(
       textDirection: _textDirection,
@@ -751,7 +793,7 @@ void _onToolbarCutPressed(AndroidEditingOverlayController controller) {
 
   textController.deleteSelectedText();
 
-  Clipboard.setData(ClipboardData(text: selectedText));
+  unawaited(Clipboard.setData(ClipboardData(text: selectedText)));
 }
 
 void _onToolbarCopyPressed(AndroidEditingOverlayController controller) {
@@ -759,11 +801,11 @@ void _onToolbarCopyPressed(AndroidEditingOverlayController controller) {
   final selection = textController.selection;
   final selectedText = selection.textInside(textController.text.toPlainText());
 
-  Clipboard.setData(ClipboardData(text: selectedText));
+  unawaited(Clipboard.setData(ClipboardData(text: selectedText)));
 }
 
 Future<void> _onToolbarPastePressed(AndroidEditingOverlayController controller) async {
-  final clipboardContent = await Clipboard.getData('text/plain');
+  final clipboardContent = await Clipboard.getData("text/plain");
   if (clipboardContent == null || clipboardContent.text == null) {
     return;
   }

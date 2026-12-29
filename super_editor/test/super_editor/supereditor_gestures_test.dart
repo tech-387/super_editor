@@ -1,21 +1,19 @@
-import 'dart:ui';
+import "package:flutter/foundation.dart";
+import "package:flutter/services.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_robots/flutter_test_robots.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/infrastructure/links.dart";
+import "package:super_editor/src/infrastructure/platforms/android/selection_handles.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/src/infrastructure/links.dart';
-import 'package:super_editor/src/infrastructure/platforms/android/selection_handles.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
-
-import '../test_tools.dart';
-import 'supereditor_test_tools.dart';
+import "../test_tools.dart";
 
 void main() {
-  group('SuperEditor gestures', () {
-    testWidgetsOnAllPlatforms('places the caret when tapping an empty document (top left)', (tester) async {
+  group("SuperEditor gestures", () {
+    testWidgetsOnAllPlatforms("places the caret when tapping an empty document (top left)", (tester) async {
       final testContext = await tester
           .createDocument() //
           .withSingleEmptyParagraph()
@@ -44,7 +42,7 @@ void main() {
       );
     });
 
-    testWidgetsOnAllPlatforms('places the caret when tapping an empty document (top right)', (tester) async {
+    testWidgetsOnAllPlatforms("places the caret when tapping an empty document (top right)", (tester) async {
       final testContext = await tester
           .createDocument() //
           .withSingleEmptyParagraph()
@@ -73,7 +71,7 @@ void main() {
       );
     });
 
-    testWidgetsOnAllPlatforms('places the caret when tapping an empty document (bottom left)', (tester) async {
+    testWidgetsOnAllPlatforms("places the caret when tapping an empty document (bottom left)", (tester) async {
       final testContext = await tester
           .createDocument() //
           .withSingleEmptyParagraph()
@@ -102,7 +100,7 @@ void main() {
       );
     });
 
-    testWidgetsOnAllPlatforms('places the caret when tapping an empty document (bottom right)', (tester) async {
+    testWidgetsOnAllPlatforms("places the caret when tapping an empty document (bottom right)", (tester) async {
       final testContext = await tester
           .createDocument() //
           .withSingleEmptyParagraph()
@@ -131,7 +129,7 @@ void main() {
       );
     });
 
-    testWidgetsOnAllPlatforms('places the caret when tapping an empty document (center)', (tester) async {
+    testWidgetsOnAllPlatforms("places the caret when tapping an empty document (center)", (tester) async {
       final testContext = await tester
           .createDocument() //
           .withSingleEmptyParagraph()
@@ -160,7 +158,7 @@ void main() {
       );
     });
 
-    testWidgetsOnAllPlatforms('places the caret at the end when tapping beyond the end of the document',
+    testWidgetsOnAllPlatforms("places the caret at the end when tapping beyond the end of the document",
         (tester) async {
       final testContext = await tester
           .createDocument() //
@@ -185,7 +183,7 @@ void main() {
       );
     });
 
-    testWidgetsOnAllPlatforms('places the caret at the beginning when tapping above the start of the content',
+    testWidgetsOnAllPlatforms("places the caret at the beginning when tapping above the start of the content",
         (tester) async {
       final testContext = await tester
           .createDocument() //
@@ -221,9 +219,9 @@ void main() {
       await tester
           .createDocument()
           .fromMarkdown(
-            '''
+            """
 This is a paragraph of text that
-spans multiple lines.''',
+spans multiple lines.""",
           )
           .forDesktop()
           .pump();
@@ -267,9 +265,9 @@ spans multiple lines.''',
       await tester
           .createDocument()
           .fromMarkdown(
-            '''
+            """
 This is a paragraph of text that
-spans multiple lines.''',
+spans multiple lines.""",
           )
           .forDesktop()
           .pump();
@@ -314,10 +312,10 @@ spans multiple lines.''',
       await tester
           .createDocument()
           .fromMarkdown(
-            '''
+            """
 # This is a test
 This is a paragraph of text that
-spans multiple lines.''',
+spans multiple lines.""",
           )
           .forDesktop()
           .pump();
@@ -363,10 +361,10 @@ spans multiple lines.''',
       await tester
           .createDocument()
           .fromMarkdown(
-            '''
+            """
 # This is a test
 This is a paragraph of text that
-spans multiple lines.''',
+spans multiple lines.""",
           )
           .forDesktop()
           .pump();
@@ -409,10 +407,10 @@ spans multiple lines.''',
           .withEditorSize(const Size(300, 700))
           .withSelection(
             const DocumentSelection.collapsed(
-                position: DocumentPosition(nodeId: '1', nodePosition: TextNodePosition(offset: 0))),
+                position: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 0))),
           )
           .pump();
-      final offset = SuperEditorInspector.findOffsetOfLineBreak('1');
+      final offset = SuperEditorInspector.findOffsetOfLineBreak("1");
 
       // Tap to place the at the end of the first line
       await tester.placeCaretInParagraph("1", offset, affinity: TextAffinity.upstream);
@@ -437,11 +435,11 @@ spans multiple lines.''',
           .withEditorSize(const Size(300, 700))
           .withSelection(
             const DocumentSelection.collapsed(
-                position: DocumentPosition(nodeId: '1', nodePosition: TextNodePosition(offset: 0))),
+                position: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 0))),
           )
           .pump();
 
-      final offsetOfLineBreak = SuperEditorInspector.findOffsetOfLineBreak('1');
+      final offsetOfLineBreak = SuperEditorInspector.findOffsetOfLineBreak("1");
 
       // Tap to place the at the end of the first line
       await tester.placeCaretInParagraph("1", offsetOfLineBreak, affinity: TextAffinity.downstream);
@@ -458,7 +456,7 @@ spans multiple lines.''',
       );
     });
 
-    testWidgetsOnAndroid('configures default gesture mode', (tester) async {
+    testWidgetsOnAndroid("configures default gesture mode", (tester) async {
       await tester //
           .createDocument()
           .withSingleParagraph()
@@ -471,7 +469,7 @@ spans multiple lines.''',
       expect(find.byType(AndroidSelectionHandle), findsOneWidget);
     });
 
-    testWidgetsOnIos('configures default gesture mode', (tester) async {
+    testWidgetsOnIos("configures default gesture mode", (tester) async {
       await tester //
           .createDocument()
           .withSingleParagraph()
@@ -484,7 +482,7 @@ spans multiple lines.''',
       expect(find.byType(IosFloatingToolbarOverlay), findsOneWidget);
     });
 
-    testWidgetsOnDesktop('configures default gesture mode', (tester) async {
+    testWidgetsOnDesktop("configures default gesture mode", (tester) async {
       await tester //
           .createDocument()
           .withSingleParagraph()
@@ -497,7 +495,7 @@ spans multiple lines.''',
       expect(find.byType(IosFloatingToolbarOverlay), findsNothing);
     });
 
-    testWidgetsOnDesktop('scrolls the content when dragging the scrollbar down', (tester) async {
+    testWidgetsOnDesktop("scrolls the content when dragging the scrollbar down", (tester) async {
       final scrollController = ScrollController();
       await tester //
           .createDocument()
@@ -511,35 +509,16 @@ spans multiple lines.''',
 
       // Double tap to select "Lorem" to ensure the selection don't change
       // when dragging the scrollbar.
-      await tester.doubleTapInParagraph('1', 0);
+      await tester.doubleTapInParagraph("1", 0);
       expect(
         SuperEditorInspector.findDocumentSelection(),
         selectionEquivalentTo(const DocumentSelection(
-          base: DocumentPosition(nodeId: '1', nodePosition: TextNodePosition(offset: 0)),
-          extent: DocumentPosition(nodeId: '1', nodePosition: TextNodePosition(offset: 5)),
+          base: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 0)),
+          extent: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 5)),
         )),
       );
 
-      // Find the approximate position of the scrollbar thumb.
-      final thumbLocation = tester.getTopRight(find.byType(SuperEditor)) + const Offset(-10, 10);
-
-      // Hover to make the thumb visible with a duration long enough to run the fade in animation.
-      final testPointer = TestPointer(1, PointerDeviceKind.mouse);
-
-      await tester.sendEventToBinding(testPointer.hover(thumbLocation, timeStamp: const Duration(seconds: 1)));
-      await tester.pumpAndSettle();
-
-      // Press the thumb.
-      await tester.sendEventToBinding(testPointer.down(thumbLocation));
-      await tester.pump(kTapMinTime);
-
-      // Move the thumb down.
-      await tester.sendEventToBinding(testPointer.move(thumbLocation + const Offset(0, 300)));
-      await tester.pump();
-
-      // Release the pointer.
-      await tester.sendEventToBinding(testPointer.up());
-      await tester.pump();
+      await tester.dragScrollbarDown(300, find.byType(SuperEditor));
 
       // Ensure the content scrolled to the end of the document.
       expect(scrollController.position.pixels, moreOrLessEquals(770.0));
@@ -548,13 +527,13 @@ spans multiple lines.''',
       expect(
         SuperEditorInspector.findDocumentSelection(),
         selectionEquivalentTo(const DocumentSelection(
-          base: DocumentPosition(nodeId: '1', nodePosition: TextNodePosition(offset: 0)),
-          extent: DocumentPosition(nodeId: '1', nodePosition: TextNodePosition(offset: 5)),
+          base: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 0)),
+          extent: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 5)),
         )),
       );
     });
 
-    testWidgetsOnDesktop('scrolls the content when dragging the scrollbar up', (tester) async {
+    testWidgetsOnDesktop("scrolls the content when dragging the scrollbar up", (tester) async {
       final scrollController = ScrollController();
       await tester //
           .createDocument()
@@ -565,12 +544,12 @@ spans multiple lines.''',
 
       // Double tap to select "Lorem" to ensure the selection don't change
       // when dragging the scrollbar.
-      await tester.doubleTapInParagraph('1', 0);
+      await tester.doubleTapInParagraph("1", 0);
       expect(
         SuperEditorInspector.findDocumentSelection(),
         selectionEquivalentTo(const DocumentSelection(
-          base: DocumentPosition(nodeId: '1', nodePosition: TextNodePosition(offset: 0)),
-          extent: DocumentPosition(nodeId: '1', nodePosition: TextNodePosition(offset: 5)),
+          base: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 0)),
+          extent: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 5)),
         )),
       );
 
@@ -578,26 +557,7 @@ spans multiple lines.''',
       scrollController.jumpTo(scrollController.position.maxScrollExtent);
       await tester.pump();
 
-      // Find the approximate position of the scrollbar thumb.
-      final thumbLocation = tester.getBottomRight(find.byType(SuperEditor)) - const Offset(10, 10);
-
-      // Hover to make the thumb visible with a duration long enough to run the fade in animation.
-      final testPointer = TestPointer(1, PointerDeviceKind.mouse);
-
-      await tester.sendEventToBinding(testPointer.hover(thumbLocation, timeStamp: const Duration(seconds: 1)));
-      await tester.pumpAndSettle();
-
-      // Press the thumb.
-      await tester.sendEventToBinding(testPointer.down(thumbLocation));
-      await tester.pump(kTapMinTime);
-
-      // Move the thumb up.
-      await tester.sendEventToBinding(testPointer.move(thumbLocation - const Offset(0, 300)));
-      await tester.pump();
-
-      // Release the pointer.
-      await tester.sendEventToBinding(testPointer.up());
-      await tester.pump();
+      await tester.dragScrollbarUp(300, find.byType(SuperEditor));
 
       // Ensure the content scrolled to the beginning of the document.
       expect(scrollController.position.pixels, 0);
@@ -607,8 +567,8 @@ spans multiple lines.''',
         SuperEditorInspector.findDocumentSelection(),
         selectionEquivalentTo(
           const DocumentSelection(
-            base: DocumentPosition(nodeId: '1', nodePosition: TextNodePosition(offset: 0)),
-            extent: DocumentPosition(nodeId: '1', nodePosition: TextNodePosition(offset: 5)),
+            base: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 0)),
+            extent: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 5)),
           ),
         ),
       );

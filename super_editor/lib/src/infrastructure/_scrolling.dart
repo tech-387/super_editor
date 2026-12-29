@@ -1,19 +1,18 @@
-import 'dart:ui';
+import "dart:ui";
 
-import 'package:flutter/scheduler.dart';
-import 'package:flutter/widgets.dart';
+import "package:flutter/scheduler.dart";
+import "package:flutter/widgets.dart";
 
-import '_logging.dart';
+import "package:super_editor/src/infrastructure/_logging.dart";
 
 /// Animates the scroll offset of a given [scrollPosition] based on a
 /// given speed percent.
 class AutoScroller {
   AutoScroller({
     required TickerProvider vsync,
-    double maxScrollSpeed = 5,
-    ScrollPosition? scrollPosition,
-  })  : _maxScrollSpeed = maxScrollSpeed,
-        _scrollPosition = scrollPosition {
+    this._maxScrollSpeed = 5,
+    this._scrollPosition,
+  }) {
     _ticker = vsync.createTicker(_onTick);
   }
 
@@ -26,11 +25,11 @@ class AutoScroller {
   ScrollPosition? _scrollPosition;
   set scrollPosition(ScrollPosition? scrollPosition) => _scrollPosition = scrollPosition;
 
-  double _scrollSpeedPercent = 0.0;
+  var _scrollSpeedPercent = 0.0;
 
-  bool _scrollUpOnTick = false;
+  var _scrollUpOnTick = false;
 
-  bool _scrollDownOnTick = false;
+  var _scrollDownOnTick = false;
 
   late Ticker _ticker;
 
@@ -41,7 +40,7 @@ class AutoScroller {
       return;
     }
 
-    editorGesturesLog.finest('Starting to auto-scroll up');
+    editorGesturesLog.finest("Starting to auto-scroll up");
     _scrollUpOnTick = true;
     _ticker.start();
   }
@@ -68,7 +67,7 @@ class AutoScroller {
       return;
     }
 
-    editorGesturesLog.finest('Stopping auto-scroll up');
+    editorGesturesLog.finest("Stopping auto-scroll up");
     _scrollUpOnTick = false;
     _ticker.stop();
   }
@@ -80,7 +79,7 @@ class AutoScroller {
       return;
     }
 
-    editorGesturesLog.finest('Starting to auto-scroll down');
+    editorGesturesLog.finest("Starting to auto-scroll down");
     _scrollDownOnTick = true;
     _ticker.start();
   }
@@ -107,7 +106,7 @@ class AutoScroller {
       return;
     }
 
-    editorGesturesLog.finest('Stopping auto-scroll down');
+    editorGesturesLog.finest("Stopping auto-scroll down");
     _scrollDownOnTick = false;
     _ticker.stop();
   }
@@ -117,7 +116,7 @@ class AutoScroller {
     stopScrollingDown();
   }
 
-  void _onTick(elapsedTime) {
+  void _onTick(Duration elapsedTime) {
     if (_scrollUpOnTick) {
       _scrollUp();
     }

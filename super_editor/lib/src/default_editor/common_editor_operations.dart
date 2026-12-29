@@ -1,29 +1,29 @@
-import 'dart:math';
-import 'dart:ui';
+import "dart:async";
+import "dart:math";
+import "dart:ui";
 
-import 'package:attributed_text/attributed_text.dart';
-import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-import 'package:super_editor/src/core/document.dart';
-import 'package:super_editor/src/core/document_composer.dart';
-import 'package:super_editor/src/core/document_layout.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/core/editor.dart';
-import 'package:super_editor/src/default_editor/box_component.dart';
-import 'package:super_editor/src/default_editor/default_document_editor_reactions.dart';
-import 'package:super_editor/src/default_editor/list_items.dart';
-import 'package:super_editor/src/default_editor/paragraph.dart';
-import 'package:super_editor/src/default_editor/selection_upstream_downstream.dart';
-import 'package:super_editor/src/default_editor/tasks.dart';
-import 'package:super_editor/src/default_editor/text.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-
-import 'package:super_editor/src/default_editor/attributions.dart';
-import 'package:super_editor/src/default_editor/horizontal_rule.dart';
-import 'package:super_editor/src/default_editor/image.dart';
-import 'package:super_editor/src/default_editor/multi_node_editing.dart';
-import 'package:super_editor/src/default_editor/text_tools.dart';
+import "package:attributed_text/attributed_text.dart";
+import "package:collection/collection.dart";
+import "package:flutter/foundation.dart";
+import "package:flutter/services.dart";
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/document_composer.dart";
+import "package:super_editor/src/core/document_layout.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/core/editor.dart";
+import "package:super_editor/src/default_editor/attributions.dart";
+import "package:super_editor/src/default_editor/box_component.dart";
+import "package:super_editor/src/default_editor/default_document_editor_reactions.dart";
+import "package:super_editor/src/default_editor/horizontal_rule.dart";
+import "package:super_editor/src/default_editor/image.dart";
+import "package:super_editor/src/default_editor/list_items.dart";
+import "package:super_editor/src/default_editor/multi_node_editing.dart";
+import "package:super_editor/src/default_editor/paragraph.dart";
+import "package:super_editor/src/default_editor/selection_upstream_downstream.dart";
+import "package:super_editor/src/default_editor/tasks.dart";
+import "package:super_editor/src/default_editor/text.dart";
+import "package:super_editor/src/default_editor/text_tools.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
 
 /// Performs common, high-level editing and composition tasks
 /// with a simplified API.
@@ -41,6 +41,144 @@ import 'package:super_editor/src/default_editor/text_tools.dart';
 /// rest of your editor can use those behaviors as if they were
 /// implemented within [CommonEditorOperations].
 class CommonEditorOperations {
+  /// Returns the [DocumentPosition] where the caret should sit after deleting
+  /// the given [selection] from the given [document].
+  ///
+  /// Returns `null` if there are no deletable nodes within the [selection].
+  ///
+  /// This method doesn't delete any content. Instead, it determines what would
+  /// be deleted if a delete operation was run for the given [selection]. Based
+  /// on the shared understanding of content deletion rules, the resulting caret
+  /// position is returned.
+  // TODO: Move this method to an appropriate place. It was made public and static
+  //       because document_keyboard_actions.dart also uses this behavior.
+  static DocumentPosition? getDocumentPositionAfterExpandedDeletion({
+    required Document document,
+    required DocumentSelection selection,
+  }) {
+    // Figure out where the caret should appear after the
+    // deletion.
+
+    if (selection.isCollapsed) {
+      // There is no expanded deletion when the selection is collapsed. Therefore,
+      // no selection change is expected.
+      return null;
+    }
+
+    // TODO: This calculation depends upon the first
+    //       selected node still existing after the deletion. This
+    //       is a fragile expectation and should be revisited.
+    final basePosition = selection.base;
+    final baseNode = document.getNode(basePosition);
+    if (baseNode == null) {
+      throw Exception("Failed to _getDocumentPositionAfterDeletion because the base node no longer exists.");
+    }
+
+    final extentPosition = selection.extent;
+    final extentNode = document.getNode(extentPosition);
+    if (extentNode == null) {
+      throw Exception("Failed to _getDocumentPositionAfterDeletion because the extent node no longer exists.");
+    }
+
+    final selectionAffinity = document.getAffinityForSelection(selection);
+    final topPosition = selectionAffinity == TextAffinity.downstream //
+        ? selection.base
+        : selection.extent;
+    final topNodePosition = topPosition.nodePosition;
+    final topNode = document.getNodeById(topPosition.nodeId)!;
+
+    final bottomPosition = selectionAffinity == TextAffinity.downstream //
+        ? selection.extent
+        : selection.base;
+    final bottomNodePosition = bottomPosition.nodePosition;
+    final bottomNode = document.getNodeById(bottomPosition.nodeId)!;
+
+    final normalizedRange = selection.normalize(document);
+    final nodes = document.getNodesInside(normalizedRange.start, normalizedRange.end);
+    final firstDeletableNodeId = nodes.firstWhereOrNull((node) => node.isDeletable)?.id;
+
+    DocumentPosition newSelectionPosition;
+
+    if (topPosition.nodeId != bottomPosition.nodeId) {
+      if (topNodePosition.isEquivalentTo(topNode.beginningPosition) &&
+          bottomNodePosition.isEquivalentTo(bottomNode.endPosition)) {
+        // All deletable nodes in the selection will be deleted. Assume that one of the
+        // nodes will be retained and converted into a paragraph, if it's not
+        // already a paragraph.
+
+        final emptyParagraphId = topNode.isDeletable
+            ? topNode.id
+            : bottomNode.isDeletable
+                ? bottomNode.id
+                : firstDeletableNodeId;
+
+        if (emptyParagraphId == null) {
+          // There are no deletable nodes in the selection. Fizzle.
+          // We don't expect this method to be called if there are no deletable nodes.
+          return null;
+        }
+
+        newSelectionPosition = DocumentPosition(
+          nodeId: emptyParagraphId,
+          nodePosition: const TextNodePosition(offset: 0),
+        );
+      } else if (topNodePosition == topNode.beginningPosition) {
+        // The top node will be deleted, but only part of the bottom node
+        // will be deleted.
+        newSelectionPosition = DocumentPosition(
+          nodeId: bottomNode.id,
+          nodePosition: bottomNode.beginningPosition,
+        );
+      } else if (bottomNodePosition == bottomNode.endPosition) {
+        // The bottom node will be deleted, but only part of the top node
+        // will be deleted.
+        newSelectionPosition = DocumentPosition(
+          nodeId: topNode.id,
+          nodePosition: topNodePosition,
+        );
+      } else {
+        // Part of the top and bottom nodes will be deleted, but both of
+        // those nodes will remain.
+
+        // The caret should end up at the base position
+        newSelectionPosition = selectionAffinity == TextAffinity.downstream ? selection.base : selection.extent;
+      }
+    } else {
+      // Selection is within a single node. The final caret location will be
+      // at the upstream edge of the selection.
+      if (baseNode is EditableDocumentNode) {
+        final upstreamPosition = extentNode.selectUpstreamPosition(
+          basePosition.nodePosition,
+          extentPosition.nodePosition,
+        );
+
+        newSelectionPosition = DocumentPosition(
+          nodeId: baseNode.id,
+          nodePosition: upstreamPosition,
+        );
+      } else if (basePosition.nodePosition is UpstreamDownstreamNodePosition) {
+        // Assume that the node was replaced with an empty paragraph.
+        newSelectionPosition = DocumentPosition(
+          nodeId: baseNode.id,
+          nodePosition: const TextNodePosition(offset: 0),
+        );
+      } else if (basePosition.nodePosition is TextNodePosition) {
+        final baseOffset = (basePosition.nodePosition as TextNodePosition).offset;
+        final extentOffset = (extentPosition.nodePosition as TextNodePosition).offset;
+
+        newSelectionPosition = DocumentPosition(
+          nodeId: baseNode.id,
+          nodePosition: TextNodePosition(offset: min(baseOffset, extentOffset)),
+        );
+      } else {
+        throw Exception(
+            "Unknown selection position type: $basePosition, for node: $baseNode, within document selection: $selection");
+      }
+    }
+
+    return newSelectionPosition;
+  }
+
   CommonEditorOperations({
     required this.document,
     required this.editor,
@@ -48,12 +186,26 @@ class CommonEditorOperations {
     required this.documentLayoutResolver,
   });
 
-  // Marked as protected for extension methods and subclasses
-  @protected
-  final Document document;
-  // Marked as protected for extension methods and subclasses
-  @protected
-  final Editor editor;
+  /// Returns the first [DocumentNode] after [startingNode] whose
+  /// [DocumentComponent] is visually selectable.
+  DocumentNode? _getDownstreamSelectableNodeAfter(DocumentNode startingNode) {
+    var foundSelectableNode = false;
+    var prevNode = startingNode;
+    DocumentNode? selectableNode;
+    do {
+      selectableNode = document.getNodeAfterById(prevNode.id);
+
+      if (selectableNode != null) {
+        final nextComponent = documentLayoutResolver().getComponentByNodeId(selectableNode.id);
+        if (nextComponent != null) {
+          foundSelectableNode = nextComponent.isVisualSelectionSupported();
+        }
+        prevNode = selectableNode;
+      }
+    } while (!foundSelectableNode && selectableNode != null);
+
+    return selectableNode;
+  }
   // Marked as protected for extension methods and subclasses
   @protected
   final DocumentComposer composer;
@@ -99,7 +251,7 @@ class CommonEditorOperations {
     findNearestPosition = true,
   }) {
     DocumentPosition? position;
-    if (findNearestPosition) {
+    if (findNearestPosition as bool) {
       position = documentLayoutResolver().getDocumentPositionNearestToOffset(documentOffset);
     } else {
       position = documentLayoutResolver().getDocumentPositionAtOffset(documentOffset);
@@ -180,7 +332,7 @@ class CommonEditorOperations {
     );
     final selectedText = currentSelection.textInside(selectedNode.text.toPlainText());
 
-    if (selectedText.contains(' ')) {
+    if (selectedText.contains(" ")) {
       // The selection already spans multiple paragraphs. Nothing to do.
       return false;
     }
@@ -313,7 +465,7 @@ class CommonEditorOperations {
       return false;
     }
 
-    String newExtentNodeId = nodeId;
+    var newExtentNodeId = nodeId;
     NodePosition? newExtentNodePosition =
         extentComponent.movePositionLeft(currentExtent.nodePosition, movementModifier);
 
@@ -436,7 +588,7 @@ class CommonEditorOperations {
       return false;
     }
 
-    String newExtentNodeId = nodeId;
+    var newExtentNodeId = nodeId;
     NodePosition? newExtentNodePosition =
         extentComponent.movePositionRight(currentExtent.nodePosition, movementModifier);
 
@@ -460,7 +612,7 @@ class CommonEditorOperations {
       final nextComponent = documentLayoutResolver().getComponentByNodeId(nextNode.id);
       if (nextComponent == null) {
         throw Exception(
-            'Could not find next component to move the selection horizontally. Next node ID: ${nextNode.id}');
+            "Could not find next component to move the selection horizontally. Next node ID: ${nextNode.id}");
       }
       newExtentNodePosition = nextComponent.getBeginningPosition();
     }
@@ -546,7 +698,7 @@ class CommonEditorOperations {
       return false;
     }
 
-    String newExtentNodeId = nodeId;
+    var newExtentNodeId = nodeId;
     NodePosition? newExtentNodePosition = extentComponent.movePositionUp(currentExtent.nodePosition);
 
     if (newExtentNodePosition == null) {
@@ -573,7 +725,11 @@ class CommonEditorOperations {
       nodePosition: newExtentNodePosition,
     );
 
-    _updateSelectionExtent(position: newExtent, expandSelection: expand);
+    _updateSelectionExtent(
+      position: newExtent,
+      expandSelection: expand,
+      changeType: _selectionChangeTypeForPush(expand: expand),
+    );
 
     return true;
   }
@@ -617,7 +773,7 @@ class CommonEditorOperations {
       return false;
     }
 
-    String newExtentNodeId = nodeId;
+    var newExtentNodeId = nodeId;
     NodePosition? newExtentNodePosition = extentComponent.movePositionDown(currentExtent.nodePosition);
 
     if (newExtentNodePosition == null) {
@@ -644,7 +800,11 @@ class CommonEditorOperations {
       nodePosition: newExtentNodePosition,
     );
 
-    _updateSelectionExtent(position: newExtent, expandSelection: expand);
+    _updateSelectionExtent(
+      position: newExtent,
+      expandSelection: expand,
+      changeType: _selectionChangeTypeForPush(expand: expand),
+    );
 
     return true;
   }
@@ -828,16 +988,32 @@ class CommonEditorOperations {
     return true;
   }
 
+  /// Returns the [SelectionChangeType] for pushing the selection extent to a new
+  /// position, e.g., by pressing UP ARROW, when the selection [expand]s, or not.
+  SelectionChangeType _selectionChangeTypeForPush({required bool expand}) {
+    if (expand) {
+      return SelectionChangeType.pushExtent;
+    }
+    return composer.selection!.isCollapsed ? SelectionChangeType.pushCaret : SelectionChangeType.collapseSelection;
+  }
+
+  /// Moves the selection extent to [position], expanding the selection if
+  /// [expandSelection] is `true`, otherwise collapsing the selection at [position].
+  ///
+  /// By default, the selection change is reported as a [SelectionChangeType.expandSelection]
+  /// or a [SelectionChangeType.collapseSelection]. Pass a [changeType] to report a
+  /// different type of change.
   void _updateSelectionExtent({
     required DocumentPosition position,
     required bool expandSelection,
+    SelectionChangeType? changeType,
   }) {
     if (expandSelection) {
       // Selection should be expanded.
       editor.execute([
         ChangeSelectionRequest(
           composer.selection!.expandTo(position),
-          SelectionChangeType.expandSelection,
+          changeType ?? SelectionChangeType.expandSelection,
           SelectionReason.userInteraction,
         ),
         // Since we are moving the caret, we clear the composing region (if any)
@@ -851,7 +1027,7 @@ class CommonEditorOperations {
       editor.execute([
         ChangeSelectionRequest(
           DocumentSelection.collapsed(position: position),
-          SelectionChangeType.collapseSelection,
+          changeType ?? SelectionChangeType.collapseSelection,
           SelectionReason.userInteraction,
         ),
         // Since we are moving the caret, we clear the composing region (if any)
@@ -866,8 +1042,8 @@ class CommonEditorOperations {
   /// Returns the first [DocumentNode] before [startingNode] whose
   /// [DocumentComponent] is visually selectable.
   DocumentNode? _getUpstreamSelectableNodeBefore(DocumentNode startingNode) {
-    bool foundSelectableNode = false;
-    DocumentNode prevNode = startingNode;
+    var foundSelectableNode = false;
+    var prevNode = startingNode;
     DocumentNode? selectableNode;
     do {
       selectableNode = document.getNodeBeforeById(prevNode.id);
@@ -884,26 +1060,9 @@ class CommonEditorOperations {
     return selectableNode;
   }
 
-  /// Returns the first [DocumentNode] after [startingNode] whose
-  /// [DocumentComponent] is visually selectable.
-  DocumentNode? _getDownstreamSelectableNodeAfter(DocumentNode startingNode) {
-    bool foundSelectableNode = false;
-    DocumentNode prevNode = startingNode;
-    DocumentNode? selectableNode;
-    do {
-      selectableNode = document.getNodeAfterById(prevNode.id);
-
-      if (selectableNode != null) {
-        final nextComponent = documentLayoutResolver().getComponentByNodeId(selectableNode.id);
-        if (nextComponent != null) {
-          foundSelectableNode = nextComponent.isVisualSelectionSupported();
-        }
-        prevNode = selectableNode;
-      }
-    } while (!foundSelectableNode && selectableNode != null);
-
-    return selectableNode;
-  }
+  // Marked as protected for extension methods and subclasses
+  @protected
+  final Document document;
 
   /// Deletes a unit of content that comes after the [DocumentComposer]'s
   /// selection extent, or deletes all selected content if the selection
@@ -929,18 +1088,25 @@ class CommonEditorOperations {
       return true;
     }
 
-    if (composer.selection!.extent.nodePosition is UpstreamDownstreamNodePosition) {
+    final extent = composer.selection!.extent;
+    final extentNode = document.getNodeById(extent.nodeId);
+    if (extentNode is EditableDocumentNode) {
+      editor.execute([const DeleteDownstreamRequest()]);
+      return true;
+    }
+
+    if (extent.nodePosition is UpstreamDownstreamNodePosition) {
       final nodePosition = composer.selection!.extent.nodePosition as UpstreamDownstreamNodePosition;
       if (nodePosition.affinity == TextAffinity.upstream) {
         // The caret is sitting on the upstream edge of block-level content.
-        final nodeId = composer.selection!.extent.nodeId;
+        final nodeId = extent.nodeId;
 
         if (!document.getNodeById(nodeId)!.isDeletable) {
           // The node is not deletable. Fizzle.
           return false;
         }
 
-        //Delete the whole block by replacing it with an empty paragraph.
+        // Delete the whole block by replacing it with an empty paragraph.
         replaceBlockNodeWithEmptyParagraphAndCollapsedSelection(nodeId);
 
         return true;
@@ -953,11 +1119,11 @@ class CommonEditorOperations {
       }
     }
 
-    if (composer.selection!.extent.nodePosition is TextNodePosition) {
-      final textPosition = composer.selection!.extent.nodePosition as TextNodePosition;
-      final text = (document.getNodeById(composer.selection!.extent.nodeId) as TextNode).text;
+    if (extent.nodePosition is TextNodePosition) {
+      final textPosition = extent.nodePosition as TextNodePosition;
+      final text = (document.getNodeById(extent.nodeId)! as TextNode).text;
       if (textPosition.offset == text.length) {
-        final node = document.getNodeById(composer.selection!.extent.nodeId)!;
+        final node = document.getNodeById(extent.nodeId)!;
         final nodeAfter = document.getNodeAfterById(node.id);
 
         if (nodeAfter is TextNode) {
@@ -1077,7 +1243,7 @@ class CommonEditorOperations {
       return false;
     }
 
-    final textNode = document.getNode(composer.selection!.extent) as TextNode;
+    final textNode = document.getNode(composer.selection!.extent)! as TextNode;
     final text = textNode.text;
     final currentTextOffset = (composer.selection!.extent.nodePosition as TextNodePosition).offset;
     if (currentTextOffset >= text.length) {
@@ -1123,10 +1289,15 @@ class CommonEditorOperations {
       return true;
     }
 
-    final node = document.getNodeById(composer.selection!.extent.nodeId)!;
+    final extent = composer.selection!.extent;
+    final extentNode = document.getNodeById(extent.nodeId)!;
+    if (extentNode is EditableDocumentNode) {
+      editor.execute([const DeleteUpstreamRequest()]);
+      return true;
+    }
 
     // If the caret is at the beginning of a list item, unindent the list item.
-    if (node is ListItemNode && (composer.selection!.extent.nodePosition as TextNodePosition).offset == 0) {
+    if (extentNode is ListItemNode && (composer.selection!.extent.nodePosition as TextNodePosition).offset == 0) {
       return unindentListItem();
     }
 
@@ -1151,7 +1322,7 @@ class CommonEditorOperations {
         //  * If the node above is an empty paragraph, delete it.
         //  * If the node above is non-selectable, delete it.
         //  * Otherwise, move the caret up to the node above.
-        final nodeBefore = document.getNodeBeforeById(node.id);
+        final nodeBefore = document.getNodeBeforeById(extentNode.id);
         if (nodeBefore == null) {
           return false;
         }
@@ -1178,7 +1349,7 @@ class CommonEditorOperations {
     if (composer.selection!.extent.nodePosition is TextNodePosition) {
       final textPosition = composer.selection!.extent.nodePosition as TextNodePosition;
       if (textPosition.offset == 0) {
-        final nodeBefore = document.getNodeBeforeById(node.id);
+        final nodeBefore = document.getNodeBeforeById(extentNode.id);
         if (nodeBefore == null) {
           return false;
         }
@@ -1195,13 +1366,13 @@ class CommonEditorOperations {
           // The node/component above is not selectable. Delete it.
           deleteNonSelectedNode(nodeBefore);
           return true;
-        } else if ((node as TextNode).text.isEmpty) {
+        } else if ((extentNode as TextNode).text.isEmpty) {
           // The caret is at the beginning of an empty TextNode and the preceding
           // node is not a TextNode. Delete the current TextNode and move the
           // selection up to the preceding node if exist.
           if (moveSelectionToEndOfPrecedingNode()) {
             editor.execute([
-              DeleteNodeRequest(nodeId: node.id),
+              DeleteNodeRequest(nodeId: extentNode.id),
             ]);
           }
           return true;
@@ -1356,7 +1527,7 @@ class CommonEditorOperations {
       return false;
     }
 
-    final textNode = document.getNode(composer.selection!.extent) as TextNode;
+    final textNode = document.getNode(composer.selection!.extent)! as TextNode;
     final currentTextOffset = (composer.selection!.extent.nodePosition as TextNodePosition).offset;
 
     final previousCharacterOffset = getCharacterStartBounds(textNode.text.toPlainText(), currentTextOffset);
@@ -1425,142 +1596,13 @@ class CommonEditorOperations {
       DeleteSelectionRequest(affinity),
     ]);
   }
-
-  /// Returns the [DocumentPosition] where the caret should sit after deleting
-  /// the given [selection] from the given [document].
-  ///
-  /// Returns `null` if there are no deletable nodes within the [selection].
-  ///
-  /// This method doesn't delete any content. Instead, it determines what would
-  /// be deleted if a delete operation was run for the given [selection]. Based
-  /// on the shared understanding of content deletion rules, the resulting caret
-  /// position is returned.
-  // TODO: Move this method to an appropriate place. It was made public and static
-  //       because document_keyboard_actions.dart also uses this behavior.
-  static DocumentPosition? getDocumentPositionAfterExpandedDeletion({
-    required Document document,
-    required DocumentSelection selection,
-  }) {
-    // Figure out where the caret should appear after the
-    // deletion.
-
-    if (selection.isCollapsed) {
-      // There is no expanded deletion when the selection is collapsed. Therefore,
-      // no selection change is expected.
-      return null;
-    }
-
-    // TODO: This calculation depends upon the first
-    //       selected node still existing after the deletion. This
-    //       is a fragile expectation and should be revisited.
-    final basePosition = selection.base;
-    final baseNode = document.getNode(basePosition);
-    if (baseNode == null) {
-      throw Exception('Failed to _getDocumentPositionAfterDeletion because the base node no longer exists.');
-    }
-
-    final extentPosition = selection.extent;
-    final extentNode = document.getNode(extentPosition);
-    if (extentNode == null) {
-      throw Exception('Failed to _getDocumentPositionAfterDeletion because the extent node no longer exists.');
-    }
-
-    final selectionAffinity = document.getAffinityForSelection(selection);
-    final topPosition = selectionAffinity == TextAffinity.downstream //
-        ? selection.base
-        : selection.extent;
-    final topNodePosition = topPosition.nodePosition;
-    final topNode = document.getNodeById(topPosition.nodeId)!;
-
-    final bottomPosition = selectionAffinity == TextAffinity.downstream //
-        ? selection.extent
-        : selection.base;
-    final bottomNodePosition = bottomPosition.nodePosition;
-    final bottomNode = document.getNodeById(bottomPosition.nodeId)!;
-
-    final normalizedRange = selection.normalize(document);
-    final nodes = document.getNodesInside(normalizedRange.start, normalizedRange.end);
-    final firstDeletableNodeId = nodes.firstWhereOrNull((node) => node.isDeletable)?.id;
-
-    DocumentPosition newSelectionPosition;
-
-    if (topPosition.nodeId != bottomPosition.nodeId) {
-      if (topNodePosition == topNode.beginningPosition && bottomNodePosition == bottomNode.endPosition) {
-        // All deletable nodes in the selection will be deleted. Assume that one of the
-        // nodes will be retained and converted into a paragraph, if it's not
-        // already a paragraph.
-
-        final emptyParagraphId = topNode.isDeletable
-            ? topNode.id
-            : bottomNode.isDeletable
-                ? bottomNode.id
-                : firstDeletableNodeId;
-
-        if (emptyParagraphId == null) {
-          // There are no deletable nodes in the selection. Fizzle.
-          // We don't expect this method to be called if there are no deletable nodes.
-          return null;
-        }
-
-        newSelectionPosition = DocumentPosition(
-          nodeId: emptyParagraphId,
-          nodePosition: const TextNodePosition(offset: 0),
-        );
-      } else if (topNodePosition == topNode.beginningPosition) {
-        // The top node will be deleted, but only part of the bottom node
-        // will be deleted.
-        newSelectionPosition = DocumentPosition(
-          nodeId: bottomNode.id,
-          nodePosition: bottomNode.beginningPosition,
-        );
-      } else if (bottomNodePosition == bottomNode.endPosition) {
-        // The bottom node will be deleted, but only part of the top node
-        // will be deleted.
-        newSelectionPosition = DocumentPosition(
-          nodeId: topNode.id,
-          nodePosition: topNodePosition,
-        );
-      } else {
-        // Part of the top and bottom nodes will be deleted, but both of
-        // those nodes will remain.
-
-        // The caret should end up at the base position
-        newSelectionPosition = selectionAffinity == TextAffinity.downstream ? selection.base : selection.extent;
-      }
-    } else {
-      // Selection is within a single node.
-      //
-      // If it's an upstream/downstream selection node, then the whole node
-      // is selected, and it will be replaced by a Paragraph Node.
-      //
-      // Otherwise, it must be a TextNode, in which case we need to figure
-      // out which DocumentPosition contains the earlier TextNodePosition.
-      if (basePosition.nodePosition is UpstreamDownstreamNodePosition) {
-        // Assume that the node was replace with an empty paragraph.
-        newSelectionPosition = DocumentPosition(
-          nodeId: baseNode.id,
-          nodePosition: const TextNodePosition(offset: 0),
-        );
-      } else if (basePosition.nodePosition is TextNodePosition) {
-        final baseOffset = (basePosition.nodePosition as TextNodePosition).offset;
-        final extentOffset = (extentPosition.nodePosition as TextNodePosition).offset;
-
-        newSelectionPosition = DocumentPosition(
-          nodeId: baseNode.id,
-          nodePosition: TextNodePosition(offset: min(baseOffset, extentOffset)),
-        );
-      } else {
-        throw Exception(
-            'Unknown selection position type: $basePosition, for node: $baseNode, within document selection: $selection');
-      }
-    }
-
-    return newSelectionPosition;
-  }
+  // Marked as protected for extension methods and subclasses
+  @protected
+  final Editor editor;
 
   void deleteNonSelectedNode(DocumentNode node) {
-    assert(composer.selection?.base.nodeId != node.id);
-    assert(composer.selection?.extent.nodeId != node.id);
+    assert(composer.selection?.base.nodeId != node.id, "Can't delete a non-selected node when the selection base is in that node (${node.id})");
+    assert(composer.selection?.extent.nodeId != node.id, "Can't delete a non-selected node when the selection extent is in that node (${node.id})");
 
     editor.execute([DeleteNodeRequest(nodeId: node.id)]);
   }
@@ -1657,13 +1699,20 @@ class CommonEditorOperations {
     return true;
   }
 
-  /// Toggles the presence of the given [attributions] within the
-  /// [DocumentComposer]'s input mode.
-  ///
-  /// Always returns [true].
-  bool toggleComposerAttributions(Set<Attribution> attributions) {
-    composer.preferences.toggleStyles(attributions);
-    return true;
+  Future<void> _paste({
+    required Document document,
+    required Editor editor,
+    required DocumentComposer composer,
+    required DocumentPosition pastePosition,
+  }) async {
+    final content = (await Clipboard.getData("text/plain"))?.text ?? "";
+
+    editor.execute([
+      PasteEditorRequest(
+        content: content,
+        pastePosition: pastePosition,
+      ),
+    ]);
   }
 
   /// Removes all [attributions] within the [DocumentComposer]'s
@@ -1697,7 +1746,7 @@ class CommonEditorOperations {
       // and then insert the new text.
       editorOpsLog.fine("The selection is expanded. Deleting the selection before inserting text.");
 
-      // As we are replacing text by deleting the selection and then inserting the new text,
+      // We are replacing text by deleting the selection and then inserting the new text,
       // we need to store the current attributions.
       // This is required as deleting text can clear the composer current attributions.
       // Without this, the new text doesn't preserve the attributions of the replaced text.
@@ -1712,8 +1761,8 @@ class CommonEditorOperations {
     }
 
     final extentNodePosition = composer.selection!.extent.nodePosition;
-    if (extentNodePosition is UpstreamDownstreamNodePosition) {
-      editorOpsLog.fine("The selected position is an UpstreamDownstreamPosition. Inserting new paragraph first.");
+    if (extentNodePosition is! TextNodePosition) {
+      editorOpsLog.fine("The selected position is not a text position. Inserting new paragraph first.");
       insertBlockLevelNewline();
     }
 
@@ -1764,8 +1813,8 @@ class CommonEditorOperations {
     }
 
     final extentNodePosition = composer.selection!.extent.nodePosition;
-    if (extentNodePosition is UpstreamDownstreamNodePosition) {
-      editorOpsLog.fine("The selected position is an UpstreamDownstreamPosition. Inserting new paragraph first.");
+    if (extentNodePosition is! TextNodePosition) {
+      editorOpsLog.fine("The selected position is not a text position. Inserting new paragraph first.");
       editor.execute([InsertNewlineAtCaretRequest()]);
     }
 
@@ -2211,7 +2260,7 @@ class CommonEditorOperations {
       return false;
     }
 
-    final newNode = ParagraphNode(id: nodeId, metadata: {'blockType': blockquoteAttribution}, text: text);
+    final newNode = ParagraphNode(id: nodeId, metadata: const {"blockType": blockquoteAttribution}, text: text);
 
     editor.execute([
       ReplaceNodeRequest(existingNodeId: node.id, newNode: newNode),
@@ -2241,7 +2290,7 @@ class CommonEditorOperations {
     if (extentNode is! TextNode) {
       return false;
     }
-    if (extentNode is ParagraphNode && extentNode.getMetadataValue('blockType') == paragraphAttribution) {
+    if (extentNode is ParagraphNode && extentNode.getMetadataValue("blockType") == paragraphAttribution) {
       // This content is already a regular paragraph.
       return false;
     }
@@ -2271,7 +2320,7 @@ class CommonEditorOperations {
     );
     // TODO: figure out a general approach for asynchronous behaviors that
     //       need to be carried out in response to user input.
-    _saveToClipboard(textToCopy);
+    unawaited(_saveToClipboard(textToCopy));
   }
 
   /// Serializes the current selection to plain text, adds it to the
@@ -2283,7 +2332,7 @@ class CommonEditorOperations {
     );
     // TODO: figure out a general approach for asynchronous behaviors that
     //       need to be carried out in response to user input.
-    _saveToClipboard(textToCut);
+    unawaited(_saveToClipboard(textToCut));
 
     deleteSelection(TextAffinity.downstream);
   }
@@ -2302,7 +2351,7 @@ class CommonEditorOperations {
     );
 
     final buffer = StringBuffer();
-    for (int i = 0; i < selectedNodes.length; ++i) {
+    for (var i = 0; i < selectedNodes.length; ++i) {
       final selectedNode = selectedNodes[i];
       dynamic nodeSelection;
 
@@ -2337,7 +2386,7 @@ class CommonEditorOperations {
         );
       }
 
-      final nodeContent = selectedNode.copyContent(nodeSelection);
+      final nodeContent = selectedNode.copyContent(nodeSelection as NodeSelection);
       if (nodeContent != null) {
         buffer.write(nodeContent);
         if (i < selectedNodes.length - 1) {
@@ -2386,30 +2435,23 @@ class CommonEditorOperations {
 
     // TODO: figure out a general approach for asynchronous behaviors that
     //       need to be carried out in response to user input.
-    _paste(
+    unawaited(_paste(
       document: document,
       editor: editor,
       composer: composer,
       pastePosition: pastePosition,
-    );
+    ));
 
     editor.endTransaction();
   }
 
-  Future<void> _paste({
-    required Document document,
-    required Editor editor,
-    required DocumentComposer composer,
-    required DocumentPosition pastePosition,
-  }) async {
-    final content = (await Clipboard.getData('text/plain'))?.text ?? '';
-
-    editor.execute([
-      PasteEditorRequest(
-        content: content,
-        pastePosition: pastePosition,
-      ),
-    ]);
+  /// Toggles the presence of the given [attributions] within the
+  /// [DocumentComposer]'s input mode.
+  ///
+  /// Always returns [true].
+  bool toggleComposerAttributions(Set<Attribution> attributions) {
+    composer.preferences.toggleStyles(attributions);
+    return true;
   }
 }
 
@@ -2425,10 +2467,9 @@ class PasteEditorRequest implements EditRequest {
 
 class PasteEditorCommand extends EditCommand {
   PasteEditorCommand({
-    required String content,
-    required DocumentPosition pastePosition,
-  })  : _content = content,
-        _pastePosition = pastePosition;
+    required this._content,
+    required this._pastePosition,
+  });
 
   final String _content;
   final DocumentPosition _pastePosition;
@@ -2457,46 +2498,83 @@ class PasteEditorCommand extends EditCommand {
     final composer = context.find<MutableDocumentComposer>(Editor.composerKey);
     final currentNodeWithSelection = document.getNodeById(_pastePosition.nodeId);
     if (currentNodeWithSelection is! TextNode) {
-      throw Exception('Can\'t handle pasting text within node of type: $currentNodeWithSelection');
+      throw Exception("Can't handle pasting text within node of type: $currentNodeWithSelection");
     }
 
     editorOpsLog.info("Pasting clipboard content in document.");
 
-    final textNode = document.getNode(_pastePosition) as TextNode;
+    final textNode = document.getNode(_pastePosition)! as TextNode;
     final pasteTextOffset = (_pastePosition.nodePosition as TextPosition).offset;
 
+    String? trailingTextNodeId;
     if (parsedContent.length > 1 && pasteTextOffset < textNode.endPosition.offset) {
       // There is more than 1 node of content being pasted. Therefore,
       // new nodes will need to be added, which means that the currently
       // selected text node will be split at the current text offset.
-      // Configure a new node to be added at the end of the pasted content
-      // which contains the trailing text from the currently selected
-      // node.
+      // Move the text after the paste position into a new node, which
+      // ends up after the pasted content.
+      trailingTextNodeId = Editor.createNodeId();
       executor.executeCommand(
         SplitParagraphCommand(
           nodeId: currentNodeWithSelection.id,
           splitPosition: TextPosition(offset: pasteTextOffset),
-          newNodeId: Editor.createNodeId(),
+          newNodeId: trailingTextNodeId,
           replicateExistingMetadata: true,
         ),
       );
     }
 
+    // Where the caret should go after pasting, when the pasted content ends
+    // within existing text, rather than at the end of a node.
+    DocumentPosition? caretPositionWithinText;
+
     if (parsedContent.first is TextNode) {
       // Paste the first piece of attributed content into the existing selected TextNode.
+      final firstText = (parsedContent.first as TextNode).text;
       executor.executeCommand(
         InsertAttributedTextCommand(
           documentPosition: _pastePosition,
-          textToInsert: (parsedContent.first as TextNode).text,
+          textToInsert: firstText,
         ),
+      );
+
+      if (parsedContent.length == 1) {
+        // The first piece of content is all that we're pasting. The caret goes
+        // right after it, which might be in the middle of the selected node.
+        caretPositionWithinText = DocumentPosition(
+          nodeId: _pastePosition.nodeId,
+          nodePosition: TextNodePosition(offset: pasteTextOffset + firstText.length),
+        );
+      }
+    }
+
+    final remainingContent = parsedContent.sublist(1);
+    if (trailingTextNodeId != null && remainingContent.last is TextNode) {
+      // The last piece of pasted content is text, and we split the selected node.
+      // Paste that text at the beginning of the text that followed the paste
+      // position, rather than in a node of its own, so that the pasted content
+      // flows into the existing text, like it does at the start of the paste.
+      final lastText = (remainingContent.removeLast() as TextNode).text;
+      executor.executeCommand(
+        InsertAttributedTextCommand(
+          documentPosition: DocumentPosition(
+            nodeId: trailingTextNodeId,
+            nodePosition: const TextNodePosition(offset: 0),
+          ),
+          textToInsert: lastText,
+        ),
+      );
+      caretPositionWithinText = DocumentPosition(
+        nodeId: trailingTextNodeId,
+        nodePosition: TextNodePosition(offset: lastText.length),
       );
     }
 
     // The first line of pasted text was added to the selected paragraph.
-    // Now, add all remaining pasted nodes to the document..
+    // Now, add all remaining pasted nodes to the document.
     DocumentNode previousNode = document.getNodeById(_pastePosition.nodeId)!;
     // ^ re-query the node where the first paragraph was pasted because nodes are immutable.
-    for (final pastedNode in parsedContent.sublist(1)) {
+    for (final pastedNode in remainingContent) {
       document.insertNodeAfter(
         existingNodeId: previousNode.id,
         newNode: pastedNode,
@@ -2511,23 +2589,23 @@ class PasteEditorCommand extends EditCommand {
     }
 
     // Place the caret at the end of the pasted content.
-    final pastedNode = document.getNodeById(previousNode.id)!;
-    // ^ re-query the node where we pasted content because nodes are immutable.
+    final caretPosition = caretPositionWithinText ??
+        DocumentPosition(
+          nodeId: previousNode.id,
+          nodePosition: document.getNodeById(previousNode.id)!.endPosition,
+          // ^ re-query the node where we pasted content because nodes are immutable.
+        );
 
     executor.executeCommand(
       ChangeSelectionCommand(
-        DocumentSelection.collapsed(
-          position: DocumentPosition(
-            nodeId: pastedNode.id,
-            nodePosition: pastedNode.endPosition,
-          ),
-        ),
+        DocumentSelection.collapsed(position: caretPosition),
         SelectionChangeType.insertContent,
         SelectionReason.userInteraction,
       ),
     );
-    editorOpsLog.fine('New selection after paste operation: ${composer.selection}');
-    editorOpsLog.fine('Done with paste command.');
+    editorOpsLog
+      ..fine("New selection after paste operation: ${composer.selection}")
+      ..fine("Done with paste command.");
   }
 
   List<DocumentNode> _parseContent() {
@@ -2543,9 +2621,10 @@ class PasteEditorCommand extends EditCommand {
   List<AttributedText> _inferAttributionsForLinesOfPastedText(String content) {
     // Split the pasted content by newlines, because each new line of content
     // needs to placed in its own ParagraphNode.
-    final lines = content.split('\n');
-    editorOpsLog.fine("Breaking pasted content into lines and adding attributions:");
-    editorOpsLog.fine("Lines of content:");
+    final lines = content.split("\n");
+    editorOpsLog
+      ..fine("Breaking pasted content into lines and adding attributions:")
+      ..fine("Lines of content:");
     for (final line in lines) {
       editorOpsLog.fine(' - "$line"');
     }
@@ -2565,28 +2644,28 @@ class PasteEditorCommand extends EditCommand {
   /// Finds all URLs in the [pastedText] and returns an [AttributedSpans], which
   /// contains [LinkAttribution]s that span each URL.
   AttributedSpans _findUrlSpansInText({required String pastedText}) {
-    final AttributedSpans linkAttributionSpans = AttributedSpans();
+    final linkAttributionSpans = AttributedSpans();
 
     final wordBoundaries = pastedText.calculateAllWordBoundaries();
 
     for (final wordBoundary in wordBoundaries) {
       final word = wordBoundary.textInside(pastedText);
 
-      // The word is a single URL. Linkify it.
-      final uri = tryToParseUrl(word);
-      if (uri == null) {
+      // The word contains a single URL. Linkify it.
+      final url = tryToFindUrlInWord(word);
+      if (url == null) {
         // This word isn't a URI.
         continue;
       }
 
-      final startOffset = wordBoundary.start;
+      final startOffset = wordBoundary.start + url.range.start;
       // -1 because TextPosition's offset indexes the character after the
       // selection, not the final character in the selection.
-      final endOffset = wordBoundary.end - 1;
+      final endOffset = wordBoundary.start + url.range.end - 1;
 
       // Add link attribution.
       linkAttributionSpans.addAttribution(
-        newAttribution: LinkAttribution.fromUri(uri),
+        newAttribution: LinkAttribution.fromUri(url.uri),
         start: startOffset,
         end: endOffset,
       );
@@ -2603,6 +2682,227 @@ class PasteEditorCommand extends EditCommand {
         text: pastedLine,
       ),
     );
+  }
+}
+
+class DeleteUpstreamRequest implements EditRequest {
+  const DeleteUpstreamRequest();
+}
+
+class DeleteUpstreamCommand extends EditCommand {
+  const DeleteUpstreamCommand();
+
+  @override
+  void execute(EditContext context, CommandExecutor executor) {
+    final document = context.document;
+    final composer = context.find<MutableDocumentComposer>(Editor.composerKey);
+    final selection = composer.selection;
+
+    if (selection == null) {
+      throw Exception("Tried to delete upstream character but there's no selection.");
+    }
+    if (!selection.isCollapsed) {
+      throw Exception("Tried to delete upstream character but the selection isn't collapsed.");
+    }
+
+    final nodeWithCaret = document.getNode(selection.extent);
+    // TODO: Remove TextNode special case when TextNode implements EditableDocumentNode.
+    if (nodeWithCaret is TextNode) {
+      const DeleteUpstreamCharacterCommand().execute(context, executor);
+      return;
+    }
+
+    if (nodeWithCaret is! EditableDocumentNode) {
+      throw Exception("Tried to delete upstream on a node that isn't an EditableDocumentNode: $nodeWithCaret");
+    }
+
+    final updatedNodeAndPosition = nodeWithCaret.deleteUpstream(selection.extent.nodePosition);
+    if (updatedNodeAndPosition == null) {
+      // There was no upstream content within the node to delete. Try to merge
+      // this node with the node above it.
+      final nodeBefore = document.getNodeBeforeById(nodeWithCaret.id);
+      if (nodeBefore == null) {
+        // The caret is at the beginning of the document. Nothing we can do.
+        return;
+      }
+
+      if (!nodeWithCaret.canMergeWithEndOf(nodeBefore)) {
+        // We can't merge with the node before.
+
+        // If the node above is an empty paragraph, delete the empty paragraph.
+        if (nodeBefore is ParagraphNode && nodeBefore.text.isEmpty) {
+          executor.executeCommand(DeleteNodeCommand(nodeId: nodeBefore.id));
+          return;
+        }
+
+        // The node above isn't an empty paragraph, so we can't delete it.
+        // As a reasonable middle-ground action, move the caret to the end
+        // of the node above.
+        executor
+          ..executeCommand(
+            ChangeSelectionCommand(
+              DocumentSelection.collapsed(
+                position: DocumentPosition(nodeId: nodeBefore.id, nodePosition: nodeBefore.endPosition),
+              ),
+              SelectionChangeType.pushCaret,
+              SelectionReason.userInteraction,
+            ),
+          )
+          ..executeCommand(ChangeComposingRegionCommand(null));
+        return;
+      }
+
+      // We can merge with the node above. Do it.
+      final (mergedNode, mergedNodePosition) = nodeWithCaret.mergeWithEndOf(nodeBefore);
+
+      executor
+        ..executeCommand(DeleteNodeCommand(nodeId: nodeWithCaret.id))
+        ..executeCommand(
+          ReplaceNodeCommand(existingNodeId: nodeBefore.id, newNode: mergedNode),
+        )
+        ..executeCommand(
+          ChangeSelectionCommand(
+            DocumentSelection.collapsed(
+              position: DocumentPosition(nodeId: nodeBefore.id, nodePosition: mergedNodePosition),
+            ),
+            SelectionChangeType.deleteContent,
+            SelectionReason.userInteraction,
+          ),
+        )
+        ..executeCommand(ChangeComposingRegionCommand(null));
+
+      return;
+    }
+
+    // There is upstream content to delete. Delete it.
+    final updatedNode = updatedNodeAndPosition.$1;
+    final newCaretPosition = updatedNodeAndPosition.$2;
+
+    executor
+      ..executeCommand(
+        ReplaceNodeCommand(existingNodeId: nodeWithCaret.id, newNode: updatedNode),
+      )
+      ..executeCommand(
+        ChangeSelectionCommand(
+          DocumentSelection.collapsed(
+            position: selection.extent.copyWith(nodePosition: newCaretPosition),
+          ),
+          SelectionChangeType.deleteContent,
+          SelectionReason.userInteraction,
+        ),
+      )
+      ..executeCommand(ChangeComposingRegionCommand(null));
+  }
+}
+
+class DeleteDownstreamRequest implements EditRequest {
+  const DeleteDownstreamRequest();
+}
+
+class DeleteDownstreamCommand extends EditCommand {
+  const DeleteDownstreamCommand();
+
+  @override
+  void execute(EditContext context, CommandExecutor executor) {
+    final document = context.document;
+    final composer = context.find<MutableDocumentComposer>(Editor.composerKey);
+    final selection = composer.selection;
+
+    if (selection == null) {
+      throw Exception("Tried to delete upstream character but there's no selection.");
+    }
+    if (!selection.isCollapsed) {
+      throw Exception("Tried to delete upstream character but the selection isn't collapsed.");
+    }
+
+    final nodeWithCaret = document.getNode(selection.extent);
+    // TODO: Remove TextNode special case when TextNode implements EditableDocumentNode.
+    if (nodeWithCaret is TextNode) {
+      const DeleteDownstreamCharacterCommand().execute(context, executor);
+      return;
+    }
+
+    if (nodeWithCaret is! EditableDocumentNode) {
+      throw Exception("Tried to delete upstream on a node that isn't an EditableDocumentNode: $nodeWithCaret");
+    }
+
+    final updatedNodeAndPosition = nodeWithCaret.deleteDownstream(selection.extent.nodePosition);
+    if (updatedNodeAndPosition == null) {
+      // There was no downstream content within the node to delete.
+      final nodeAfter = document.getNodeAfterById(nodeWithCaret.id);
+      if (nodeAfter == null) {
+        // The caret is at the end of the document. Nothing we can do.
+        return;
+      }
+
+      if (!nodeWithCaret.canMergeWithStartOf(nodeAfter)) {
+        // We can't merge with the node after.
+
+        // If the node after this one is an empty paragraph, delete that node.
+        if (nodeAfter is ParagraphNode && nodeAfter.text.isEmpty) {
+          executor.executeCommand(DeleteNodeCommand(nodeId: nodeAfter.id));
+          return;
+        }
+
+        // We couldn't delete the node after this one. As a reasonable middle-ground
+        // action, move the caret to the beginning of the node below.
+        executor
+          ..executeCommand(
+            ChangeSelectionCommand(
+              DocumentSelection.collapsed(
+                position: DocumentPosition(nodeId: nodeAfter.id, nodePosition: nodeAfter.beginningPosition),
+              ),
+              SelectionChangeType.pushCaret,
+              SelectionReason.userInteraction,
+            ),
+          )
+          ..executeCommand(ChangeComposingRegionCommand(null));
+        return;
+      }
+
+      // We can merge with the node below. Do it.
+      final (mergedNode, mergedNodePosition) = nodeWithCaret.mergeWithStartOf(nodeAfter);
+
+      executor
+        ..executeCommand(DeleteNodeCommand(nodeId: nodeAfter.id))
+        ..executeCommand(
+          ReplaceNodeCommand(existingNodeId: nodeWithCaret.id, newNode: mergedNode),
+        )
+        ..executeCommand(
+          ChangeSelectionCommand(
+            DocumentSelection.collapsed(
+              position: DocumentPosition(nodeId: nodeWithCaret.id, nodePosition: mergedNodePosition),
+            ),
+            SelectionChangeType.deleteContent,
+            SelectionReason.userInteraction,
+          ),
+        )
+        ..executeCommand(ChangeComposingRegionCommand(null));
+
+      return;
+    }
+
+    // There is downstream content to delete. Delete it.
+    final updatedNode = updatedNodeAndPosition.$1;
+    final newCaretPosition = updatedNodeAndPosition.$2;
+
+    document.replaceNodeById(nodeWithCaret.id, updatedNode);
+    executor
+      ..logChanges([
+        DocumentEdit(
+          NodeChangeEvent(nodeWithCaret.id),
+        )
+      ])
+      ..executeCommand(
+          ChangeSelectionCommand(
+            DocumentSelection.collapsed(
+              position: selection.extent.copyWith(nodePosition: newCaretPosition),
+            ),
+            SelectionChangeType.deleteContent,
+            SelectionReason.userInteraction,
+          ),
+        )
+        ..executeCommand(ChangeComposingRegionCommand(null));
   }
 }
 
@@ -2635,7 +2935,7 @@ class DeleteUpstreamCharacterCommand extends EditCommand {
       throw Exception("Tried to delete upstream character but the caret is at the beginning of the text.");
     }
 
-    final textNode = document.getNode(selection.extent) as TextNode;
+    final textNode = document.getNode(selection.extent)! as TextNode;
     final currentTextOffset = (selection.extent.nodePosition as TextNodePosition).offset;
 
     final previousCharacterOffset = getCharacterStartBounds(textNode.text.toPlainText(), currentTextOffset);
@@ -2656,7 +2956,10 @@ class DeleteUpstreamCharacterCommand extends EditCommand {
           SelectionChangeType.deleteContent,
           SelectionReason.userInteraction,
         ),
-      );
+      )
+      // We changed the content, and moved the selection. Clear the composing region
+      // so that it's not incorrect or invalid.
+      ..executeCommand(ChangeComposingRegionCommand(null));
   }
 }
 
@@ -2686,7 +2989,7 @@ class DeleteDownstreamCharacterCommand extends EditCommand {
       throw Exception("Tried to delete downstream character but the selected node isn't a TextNode.");
     }
 
-    final textNode = document.getNode(selection.extent) as TextNode;
+    final textNode = document.getNode(selection.extent)! as TextNode;
     final text = textNode.text;
     final currentTextPositionOffset = (selection.extent.nodePosition as TextNodePosition).offset;
     if (currentTextPositionOffset >= text.length) {
@@ -2696,6 +2999,10 @@ class DeleteDownstreamCharacterCommand extends EditCommand {
     final nextCharacterOffset = getCharacterEndBounds(text.toPlainText(), currentTextPositionOffset);
 
     // Delete the selected content.
+    //
+    // Note: We don't clear the composing region because the selection and upstream content
+    //       are both unchanged. If we ever find a use-case where this is wrong, and we should
+    //       clear the composing region, add that command here, and document why.
     executor.executeCommand(
       DeleteContentCommand(
         documentRange: textNode.selectionBetween(

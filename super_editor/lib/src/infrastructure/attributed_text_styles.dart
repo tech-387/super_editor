@@ -1,6 +1,6 @@
-import 'package:attributed_text/attributed_text.dart';
-import 'package:flutter/widgets.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
+import "package:attributed_text/attributed_text.dart";
+import "package:flutter/widgets.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
 
 /// Creates the desired [TextStyle] given the [attributions] associated
 /// with a span of text.
@@ -21,14 +21,23 @@ extension ComputeTextSpan on AttributedText {
   ///
   /// The given [inlineWidgetBuilders] interprets every placeholder `Object`
   /// and builds a corresponding inline widget.
+  ///
+  /// If [defaultTextStyle] is non-`null`, the [TextStyle] computed by [styleBuilder]
+  /// is applied on top of the [defaultTextStyle], taking priority.
   InlineSpan computeInlineSpan(
     BuildContext context,
     AttributionStyleBuilder styleBuilder,
-    InlineWidgetBuilderChain inlineWidgetBuilders,
-  ) {
+    InlineWidgetBuilderChain inlineWidgetBuilders, {
+    TextStyle? defaultTextStyle,
+  }) {
     if (isEmpty) {
       // There is no text and therefore no attributions.
-      return TextSpan(text: '', style: styleBuilder({}));
+      return TextSpan(
+        text: "",
+        style: defaultTextStyle != null //
+            ? defaultTextStyle.merge(styleBuilder({}))
+            : styleBuilder({}),
+      );
     }
 
     final inlineSpans = <InlineSpan>[];
@@ -36,7 +45,9 @@ extension ComputeTextSpan on AttributedText {
     final collapsedSpans = spans.collapseSpans(contentLength: length);
 
     for (final span in collapsedSpans) {
-      final textStyle = styleBuilder(span.attributions);
+      final textStyle = defaultTextStyle != null
+          ? defaultTextStyle.merge(styleBuilder(span.attributions))
+          : styleBuilder(span.attributions);
 
       // A single span might be divided in multiple inline spans if there are placeholders.
       // Keep track of the start of the current inline span.
@@ -104,14 +115,15 @@ extension ComputeTextSpan on AttributedText {
   /// attribution and constructs [TextStyle]s accordingly.
   @Deprecated("Use computeInlineSpan() instead, which adds support for inline widgets.")
   TextSpan computeTextSpan(AttributionStyleBuilder styleBuilder) {
-    attributionsLog.fine('text length: ${text.length}');
-    attributionsLog.fine('attributions used to compute spans:');
-    attributionsLog.fine(spans.toString());
+    attributionsLog
+      ..fine("text length: ${text.length}")
+      ..fine("attributions used to compute spans:")
+      ..fine(spans.toString());
 
     if (text.isEmpty) {
       // There is no text and therefore no attributions.
-      attributionsLog.fine('text is empty. Returning empty TextSpan.');
-      return TextSpan(text: '', style: styleBuilder({}));
+      attributionsLog.fine("text is empty. Returning empty TextSpan.");
+      return TextSpan(text: "", style: styleBuilder({}));
     }
 
     final collapsedSpans = spans.collapseSpans(contentLength: text.length);
@@ -158,9 +170,9 @@ typedef InlineWidgetBuilder = Widget? Function(
 /// the build pipeline will already mark the layout as dirty.
 class _LayoutOptimizedWidgetSpan extends WidgetSpan {
   const _LayoutOptimizedWidgetSpan({
-    required Widget child,
-    required PlaceholderAlignment alignment,
-  }) : super(child: child, alignment: alignment);
+    required super.child,
+    required super.alignment,
+  });
 
   @override
   RenderComparison compareTo(InlineSpan other) {

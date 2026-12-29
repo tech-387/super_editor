@@ -1,62 +1,63 @@
 // ignore_for_file: avoid_print
 
-import 'package:logging/logging.dart' as logging;
+import "package:logging/logging.dart" as logging;
 
-export 'package:logging/logging.dart' show Level;
+export "package:logging/logging.dart" show Level;
 
 class LogNames {
-  static const editor = 'editor';
-  static const editorEdits = 'editor.edits';
-  static const editorPolicies = 'editor.policies';
-  static const editorScrolling = 'editor.scrolling';
-  static const editorGestures = 'editor.gestures';
-  static const editorKeys = 'editor.keys';
-  static const editorIme = 'editor.ime';
-  static const editorImeConnection = 'editor.ime.connection';
-  static const editorImeDeltas = 'editor.ime.deltas';
-  static const editorIosFloatingCursor = 'editor.ios.floatingCursor';
-  static const editorLayout = 'editor.layout';
-  static const editorStyle = 'editor.style';
-  static const editorDocument = 'editor.document';
-  static const editorCommonOps = 'editor.ops';
-  static const editorTokens = 'editor.tokens';
-  static const editorTags = 'editor.tokens.tags';
-  static const editorUserTags = 'editor.tokens.tags.users';
-  static const editorHashTags = 'editor.tokens.tags.hash';
-  static const editorActionTags = 'editor.tokens.tags.action';
-  static const editorSpellingAndGrammar = 'editor.spellingAndGrammar';
+  static const editor = "editor";
+  static const editorEdits = "editor.edits";
+  static const editorPolicies = "editor.policies";
+  static const editorScrolling = "editor.scrolling";
+  static const editorGestures = "editor.gestures";
+  static const editorKeys = "editor.keys";
+  static const editorIme = "editor.ime";
+  static const editorImeConnection = "editor.ime.connection";
+  static const editorImeDeltas = "editor.ime.deltas";
+  static const editorIosFloatingCursor = "editor.ios.floatingCursor";
+  static const editorLayout = "editor.layout";
+  static const editorStyle = "editor.style";
+  static const editorDocument = "editor.document";
+  static const editorCommonOps = "editor.ops";
+  static const editorTokens = "editor.tokens";
+  static const editorTags = "editor.tokens.tags";
+  static const editorUserTags = "editor.tokens.tags.users";
+  static const editorHashTags = "editor.tokens.tags.hash";
+  static const editorActionTags = "editor.tokens.tags.action";
+  static const editorSpellingAndGrammar = "editor.spellingAndGrammar";
 
-  static const reader = 'reader';
-  static const readerScrolling = 'reader.scrolling';
-  static const readerGestures = 'reader.gestures';
-  static const readerKeys = 'reader.keys';
-  static const readerIme = 'reader.ime';
-  static const readerLayout = 'reader.layout';
-  static const readerStyle = 'reader.style';
-  static const readerDocument = 'reader.document';
-  static const readerCommonOps = 'reader.ops';
+  static const reader = "reader";
+  static const readerScrolling = "reader.scrolling";
+  static const readerGestures = "reader.gestures";
+  static const readerKeys = "reader.keys";
+  static const readerIme = "reader.ime";
+  static const readerLayout = "reader.layout";
+  static const readerStyle = "reader.style";
+  static const readerDocument = "reader.document";
+  static const readerCommonOps = "reader.ops";
 
-  static const documentGestures = 'document.gestures';
+  static const documentGestures = "document.gestures";
 
-  static const textField = 'textfield';
-  static const scrollingTextField = 'textfield.scrolling';
-  static const imeTextField = 'textfield.ime';
-  static const androidTextField = 'textfield.android';
-  static const iosTextField = 'textfield.ios';
+  static const textField = "textfield";
+  static const scrollingTextField = "textfield.scrolling";
+  static const imeTextField = "textfield.ime";
+  static const androidTextField = "textfield.android";
+  static const iosTextField = "textfield.ios";
 
-  static const infrastructure = 'infrastructure';
-  static const keyboardPanel = 'infrastructure.keyboardPanel';
-  static const longPressSelection = 'infrastructure.gestures.longPress';
-  static const scheduler = 'infrastructure.scheduler';
-  static const contentLayers = 'infrastructure.content_layers';
-  static const attributions = 'infrastructure.attributions';
+  static const superIme = "superime";
+  static const infrastructure = "infrastructure";
+  static const keyboardPanel = "infrastructure.keyboardPanel";
+  static const longPressSelection = "infrastructure.gestures.longPress";
+  static const scheduler = "infrastructure.scheduler";
+  static const contentLayers = "infrastructure.content_layers";
+  static const attributions = "infrastructure.attributions";
 }
 
 // Chat
-final messagePageElementLog = logging.Logger('chat.messagePage.element');
-final messagePageLayoutLog = logging.Logger('chat.messagePage.layout');
-final messagePagePaintLog = logging.Logger('chat.messagePage.paint');
-final messageEditorHeightLog = logging.Logger('chat.messagePage.editorHeight');
+final messagePageElementLog = logging.Logger("chat.messagePage.element");
+final messagePageLayoutLog = logging.Logger("chat.messagePage.layout");
+final messagePagePaintLog = logging.Logger("chat.messagePage.paint");
+final messageEditorHeightLog = logging.Logger("chat.messagePage.editorHeight");
 
 // Super Editor
 final editorLog = logging.Logger(LogNames.editor);
@@ -91,13 +92,16 @@ final readerStyleLog = logging.Logger(LogNames.readerStyle);
 final readerDocLog = logging.Logger(LogNames.readerDocument);
 final readerOpsLog = logging.Logger(LogNames.readerCommonOps);
 
+// Text Fields.
 final textFieldLog = logging.Logger(LogNames.textField);
 final scrollingTextFieldLog = logging.Logger(LogNames.scrollingTextField);
 final imeTextFieldLog = logging.Logger(LogNames.imeTextField);
 final androidTextFieldLog = logging.Logger(LogNames.androidTextField);
 final iosTextFieldLog = logging.Logger(LogNames.iosTextField);
 
+// Infrastructure.
 final docGesturesLog = logging.Logger(LogNames.documentGestures);
+final superImeLog = logging.Logger(LogNames.superIme);
 final infrastructureLog = logging.Logger(LogNames.infrastructure);
 final keyboardPanelLog = logging.Logger(LogNames.keyboardPanel);
 final longPressSelectionLog = logging.Logger(LogNames.longPressSelection);
@@ -116,7 +120,7 @@ void initLoggers(logging.Level level, Set<logging.Logger> loggers) {
 
   for (final logger in loggers) {
     if (!_activeLoggers.contains(logger)) {
-      print('Initializing logger: ${logger.name}');
+      print("Initializing logger: ${logger.name}");
       logger
         ..level = level
         ..onRecord.listen(printLog);
@@ -141,7 +145,7 @@ bool isLogActive(logging.Logger logger) {
 void deactivateLoggers(Set<logging.Logger> loggers) {
   for (final logger in loggers) {
     if (_activeLoggers.contains(logger)) {
-      print('Deactivating logger: ${logger.name}');
+      print("Deactivating logger: ${logger.name}");
       logger.clearListeners();
 
       _activeLoggers.remove(logger);
@@ -156,14 +160,14 @@ void printLog(logging.LogRecord record) {
 
 // TODO: get rid of this custom Logger when all references are replaced with logging package
 class Logger {
-  static bool _printLogs = false;
+  static var _printLogs = false;
   static void setLoggingMode(bool enabled) {
     _printLogs = enabled;
   }
 
   Logger({
-    required scope,
-  }) : _scope = scope;
+    required this._scope,
+  });
 
   final String _scope;
 
@@ -172,9 +176,9 @@ class Logger {
       return;
     }
 
-    print('[$_scope] - $tag: $message');
+    print("[$_scope] - $tag: $message");
     if (exception != null) {
-      print(' - ${exception.toString()}');
+      print(" - $exception");
     }
   }
 }

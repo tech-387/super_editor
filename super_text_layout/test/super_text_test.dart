@@ -1,14 +1,14 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:super_text_layout/super_text_layout.dart';
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
-import 'test_tools.dart';
+import "test_tools.dart";
 
 void main() {
-  group("SuperText", () {
+  group("Super Text >", () {
     testWidgets("renders text and layers in a single frame", (tester) async {
-      bool didBuildLayerBeneath = false;
-      bool didBuildLayerAbove = false;
+      var didBuildLayerBeneath = false;
+      var didBuildLayerAbove = false;
 
       await tester.pumpWidget(
         buildTestScaffold(
@@ -50,10 +50,10 @@ void main() {
     });
 
     testWidgets("doesn't rebuild text layout when text stays the same", (tester) async {
-      int layerAboveBuildCount = 0;
-      int highlightBuildCount = 0;
-      int layerBeneathBuildCount = 0;
-      int caretBuildCount = 0;
+      var layerAboveBuildCount = 0;
+      var highlightBuildCount = 0;
+      var layerBeneathBuildCount = 0;
+      var caretBuildCount = 0;
 
       final userSelection = ValueNotifier<UserSelection?>(
         const UserSelection(
@@ -163,11 +163,31 @@ void main() {
       final state = superTextKey.currentState;
       expect(state, isA<ProseTextBlock>());
 
-      final textBlock = state as ProseTextBlock;
+      final textBlock = state! as ProseTextBlock;
       expect(textBlock.textLayout, isA<TextLayout>());
     });
 
-    group("RenderSuperTextLayout", () {
+    group("selection highlight >", () {
+      testWidgets("covers the text in LTR", (tester) async {
+        await _pumpSuperTextWithSelectionHighlight(tester, TextDirection.ltr);
+
+        expect(
+          tester.getRect(find.byType(TextLayoutSelectionHighlight)),
+          tester.getRect(find.byKey(superTextKey)),
+        );
+      });
+
+      testWidgets("covers the text in RTL", (tester) async {
+        await _pumpSuperTextWithSelectionHighlight(tester, TextDirection.rtl);
+
+        expect(
+          tester.getRect(find.byType(TextLayoutSelectionHighlight)),
+          tester.getRect(find.byKey(superTextKey)),
+        );
+      });
+    });
+
+    group("text layout >", () {
       // TODO: getOffsetAtPosition()
       // TODO: getLineHeightAtPosition()
       // TODO: getOffsetForCaret()
@@ -181,7 +201,7 @@ void main() {
       // TODO: isTextAtOffset
       // TODO: getSelectionInRect()
 
-      group("calculates line count", () {
+      group("calculates line count >", () {
         testWidgets("for empty text", (tester) async {
           await _pumpEmptyText(tester);
 
@@ -211,7 +231,54 @@ void main() {
         });
       });
 
-      group("finds precise", () {
+      group("empty text sizing >", () {
+        testWidgets("empty text is as tall as one line of text", (tester) async {
+          await _pumpEmptyText(tester);
+          final emptyHeight = _textHeight(tester);
+
+          await _pumpSingleCharacterText(tester);
+
+          expect(emptyHeight, _textHeight(tester));
+        });
+
+        testWidgets("empty text is as tall as one line of scaled text", (tester) async {
+          // Empty text has no glyphs, so its height comes from a stand-in
+          // character (the Flutter #155620 workaround in performLayout). That
+          // stand-in has to be measured with the same scaler as the real
+          // paragraph, or an empty line keeps its unscaled height while every
+          // non-empty line around it grows.
+          const textScaler = TextScaler.linear(2.0);
+
+          await _pumpEmptyText(tester, textScaler: textScaler);
+          final emptyHeight = _textHeight(tester);
+
+          await _pumpSingleCharacterText(tester, textScaler: textScaler);
+
+          expect(emptyHeight, _textHeight(tester));
+        });
+
+        testWidgets("empty text grows taller as the text scaler grows", (tester) async {
+          await _pumpEmptyText(tester, textScaler: TextScaler.noScaling);
+          final unscaledHeight = _textHeight(tester);
+
+          await _pumpEmptyText(tester, textScaler: const TextScaler.linear(2.0));
+
+          expect(_textHeight(tester), greaterThan(unscaledHeight));
+        });
+
+        testWidgets("empty text uses the ambient text scaler when none is given", (tester) async {
+          await _pumpEmptyText(tester);
+          final unscaledHeight = _textHeight(tester);
+
+          tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await _pumpEmptyText(tester);
+
+          expect(_textHeight(tester), greaterThan(unscaledHeight));
+        });
+      });
+
+      group("finds precise >", () {
         testWidgets("character when text is empty", (tester) async {
           await _pumpEmptyText(tester);
 
@@ -230,7 +297,7 @@ void main() {
           await _pumpThreeLinePlainText(tester);
 
           final textLayout = RenderSuperTextLayout.textLayoutFrom(_textKey)!;
-          final textBox = _textKey.currentContext!.findRenderObject() as RenderBox;
+          final textBox = _textKey.currentContext!.findRenderObject()! as RenderBox;
 
           final firstLineEstimatedMiddle = textBox.size.height / 6;
           expect(
@@ -254,7 +321,7 @@ void main() {
           await _pumpThreeLinePlainText(tester);
 
           final textLayout = RenderSuperTextLayout.textLayoutFrom(_textKey)!;
-          final textBox = _textKey.currentContext!.findRenderObject() as RenderBox;
+          final textBox = _textKey.currentContext!.findRenderObject()! as RenderBox;
 
           final secondLineEstimatedMiddle = (textBox.size.height / 6) * 3;
           expect(
@@ -278,7 +345,7 @@ void main() {
           await _pumpThreeLinePlainText(tester);
 
           final textLayout = RenderSuperTextLayout.textLayoutFrom(_textKey)!;
-          final textBox = _textKey.currentContext!.findRenderObject() as RenderBox;
+          final textBox = _textKey.currentContext!.findRenderObject()! as RenderBox;
 
           final thirdLineEstimatedMiddle = (textBox.size.height / 6) * 5;
           expect(
@@ -299,12 +366,12 @@ void main() {
         });
       });
 
-      group("finds nearest", () {
+      group("finds nearest >", () {
         testWidgets("TextPosition on the left side", (tester) async {
           await _pumpThreeLinePlainText(tester);
 
           final textLayout = RenderSuperTextLayout.textLayoutFrom(_textKey)!;
-          final textBox = _textKey.currentContext!.findRenderObject() as RenderBox;
+          final textBox = _textKey.currentContext!.findRenderObject()! as RenderBox;
 
           final firstLineEstimatedMiddle = textBox.size.height / 6;
           expect(
@@ -329,7 +396,7 @@ void main() {
           await _pumpThreeLinePlainText(tester);
 
           final textLayout = RenderSuperTextLayout.textLayoutFrom(_textKey)!;
-          final textBox = _textKey.currentContext!.findRenderObject() as RenderBox;
+          final textBox = _textKey.currentContext!.findRenderObject()! as RenderBox;
 
           final firstLineEstimatedMiddle = textBox.size.height / 6;
           expect(
@@ -354,7 +421,7 @@ void main() {
           await _pumpThreeLinePlainText(tester);
 
           final textLayout = RenderSuperTextLayout.textLayoutFrom(_textKey)!;
-          final textBox = _textKey.currentContext!.findRenderObject() as RenderBox;
+          final textBox = _textKey.currentContext!.findRenderObject()! as RenderBox;
 
           expect(
             textLayout.getPositionNearestToOffset(const Offset(0, -50)),
@@ -376,7 +443,7 @@ void main() {
           await _pumpThreeLinePlainText(tester);
 
           final textLayout = RenderSuperTextLayout.textLayoutFrom(_textKey)!;
-          final textBox = _textKey.currentContext!.findRenderObject() as RenderBox;
+          final textBox = _textKey.currentContext!.findRenderObject()! as RenderBox;
 
           expect(
             textLayout.getPositionNearestToOffset(Offset(0, textBox.size.height + 50)),
@@ -441,8 +508,8 @@ void main() {
         );
       });
 
-      group("moves a line", () {
-        group("up", () {
+      group("moves a line >", () {
+        group("up >", () {
           testWidgets("from the first line", (tester) async {
             await _pumpThreeLinePlainText(tester);
 
@@ -461,7 +528,7 @@ void main() {
           });
         });
 
-        group("down", () {
+        group("down >", () {
           testWidgets("from the last line", (tester) async {
             await _pumpThreeLinePlainText(tester);
 
@@ -495,18 +562,33 @@ Future<void> _pumpThreeLinePlainText(WidgetTester tester) async {
   );
 }
 
-Future<void> _pumpEmptyText(WidgetTester tester) async {
+Future<void> _pumpEmptyText(WidgetTester tester, {TextScaler? textScaler}) async {
   await tester.pumpWidget(
     _buildScaffold(
       child: SuperText(
         key: _textKey,
         richText: const TextSpan(text: "", style: _testTextStyle),
+        textScaler: textScaler,
       ),
     ),
   );
 }
 
-final _textKey = GlobalKey(debugLabel: "super_text");
+Future<void> _pumpSingleCharacterText(WidgetTester tester, {TextScaler? textScaler}) async {
+  await tester.pumpWidget(
+    _buildScaffold(
+      child: SuperText(
+        key: _textKey,
+        richText: _singleCharacterSpan,
+        textScaler: textScaler,
+      ),
+    ),
+  );
+}
+
+double _textHeight(WidgetTester tester) => tester.renderObject<RenderBox>(find.byKey(_textKey)).size.height;
+
+final GlobalKey<State<StatefulWidget>> _textKey = GlobalKey(debugLabel: "super_text");
 
 const _threeLineSpan = TextSpan(
   text: "This is some text. It is explicitly laid out in\n" // Line indices: 0 -> 47/48 (upstream/downstream)
@@ -520,9 +602,14 @@ const _oneLineSpan = TextSpan(
   style: _testTextStyle,
 );
 
+const _singleCharacterSpan = TextSpan(
+  text: "a",
+  style: _testTextStyle,
+);
+
 const _testTextStyle = TextStyle(
   color: Color(0xFF000000),
-  fontFamily: 'Roboto',
+  fontFamily: "Roboto",
   fontSize: 20,
 );
 
@@ -541,6 +628,35 @@ Widget _buildScaffold({
     home: Scaffold(
       body: Center(
         child: child,
+      ),
+    ),
+  );
+}
+
+/// Pumps a [SuperText] with the given [textDirection], displaying a selection
+/// highlight beneath the text, inside a non-positioned [Stack], which is how
+/// apps typically compose text layers.
+Future<void> _pumpSuperTextWithSelectionHighlight(WidgetTester tester, TextDirection textDirection) async {
+  await tester.pumpWidget(
+    buildTestScaffold(
+      child: Directionality(
+        textDirection: textDirection,
+        child: SuperText(
+          key: superTextKey,
+          richText: const TextSpan(text: "مرحبا بالعالم", style: _testTextStyle),
+          textDirection: textDirection,
+          layerBeneathBuilder: (context, textLayout) {
+            return Stack(
+              children: [
+                TextLayoutSelectionHighlight(
+                  textLayout: textLayout,
+                  style: _primaryHighlightStyle,
+                  selection: const TextSelection(baseOffset: 0, extentOffset: 5),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     ),
   );

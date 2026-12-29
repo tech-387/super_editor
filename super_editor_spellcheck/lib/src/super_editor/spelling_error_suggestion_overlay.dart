@@ -1,23 +1,30 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:follow_the_leader/follow_the_leader.dart';
-import 'package:overlord/follow_the_leader.dart';
-import 'package:overlord/overlord.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor_spellcheck/src/super_editor/spell_checker_popover_controller.dart';
-import 'package:super_editor_spellcheck/src/super_editor/spelling_and_grammar_plugin.dart';
-import 'package:super_editor_spellcheck/src/super_editor/spelling_error_suggestions.dart';
+import "package:flutter/foundation.dart";
+import "package:follow_the_leader/follow_the_leader.dart";
+import "package:material_ui/material_ui.dart";
+import "package:overlord/follow_the_leader.dart";
+import "package:overlord/overlord.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor_spellcheck/src/super_editor/spell_checker_popover_controller.dart";
+import "package:super_editor_spellcheck/src/super_editor/spelling_and_grammar_plugin.dart";
+import "package:super_editor_spellcheck/src/super_editor/spelling_error_suggestions.dart";
 
 class SpellingErrorSuggestionOverlayBuilder implements SuperEditorLayerBuilder {
   const SpellingErrorSuggestionOverlayBuilder(
     this.suggestions,
     this.selectedWordLink, {
     this.toolbarBuilder = defaultSpellingSuggestionToolbarBuilder,
+    this.toolbarBoundary = const ScreenFollowerBoundary(),
     required this.popoverController,
   });
 
   final SpellingErrorSuggestions suggestions;
   final LeaderLink selectedWordLink;
+
+  /// The boundary within which the spelling suggestion toolbar is kept.
+  ///
+  /// When the toolbar doesn't fit on its preferred side of the misspelled word,
+  /// within this boundary, the toolbar flips to the other side.
+  final FollowerBoundary toolbarBoundary;
 
   /// Builder that creates the spelling suggestion toolbar, which appears near
   /// the currently selected mis-spelled word.
@@ -35,6 +42,7 @@ class SpellingErrorSuggestionOverlayBuilder implements SuperEditorLayerBuilder {
       suggestions: suggestions,
       selectedWordLink: selectedWordLink,
       toolbarBuilder: toolbarBuilder,
+      toolbarBoundary: toolbarBoundary,
       popoverController: popoverController,
     );
   }
@@ -48,6 +56,7 @@ class SpellingErrorSuggestionOverlay extends DocumentLayoutLayerStatefulWidget {
     required this.suggestions,
     required this.selectedWordLink,
     this.toolbarBuilder = defaultSpellingSuggestionToolbarBuilder,
+    this.toolbarBoundary = const ScreenFollowerBoundary(),
     this.popoverController,
     this.showDebugLeaderBounds = false,
   });
@@ -69,6 +78,14 @@ class SpellingErrorSuggestionOverlay extends DocumentLayoutLayerStatefulWidget {
   /// the currently selected mis-spelled word.
   final SpellingErrorSuggestionToolbarBuilder toolbarBuilder;
 
+  /// The boundary within which the spelling suggestion toolbar is kept.
+  ///
+  /// When the toolbar doesn't fit on its preferred side of the misspelled word,
+  /// within this boundary, the toolbar flips to the other side. For example, pass
+  /// a [KeyboardFollowerBoundary] to flip the toolbar above the misspelled word,
+  /// instead of placing it behind the software keyboard.
+  final FollowerBoundary toolbarBoundary;
+
   /// A controller to which this overlay will attach itself as the delegate for
   /// showing/hiding the spelling suggestions popover.
   final SpellCheckerPopoverController? popoverController;
@@ -86,13 +103,13 @@ class _SpellingErrorSuggestionOverlayState
     implements SpellCheckerPopoverDelegate {
   final _suggestionToolbarOverlayController = OverlayPortalController();
 
-  var _toolbarOrientation = SpellcheckToolbarOrientation.auto;
+  SpellcheckToolbarOrientation _toolbarOrientation = SpellcheckToolbarOrientation.auto;
 
   DocumentRange? _ignoredSpellingErrorRange;
 
   final _suggestionListenable = ValueNotifier<SpellingError?>(null);
 
-  final _boundsKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _boundsKey = GlobalKey();
 
   SpellingError? _currentSpellingSuggestions;
 
@@ -362,7 +379,7 @@ class _SpellingErrorSuggestionOverlayState
       return null;
     }
 
-    final textNode = widget.editor.context.document.getNodeById(selection.end.nodeId) as TextNode;
+    final textNode = widget.editor.context.document.getNodeById(selection.end.nodeId)! as TextNode;
 
     final selectionBaseOffset = (selection.start.nodePosition as TextNodePosition).offset;
     final spellingSuggestionsAtBase = allSuggestions.getSuggestionsAtTextOffset(textNode.id, selectionBaseOffset);
@@ -462,24 +479,25 @@ class _SpellingErrorSuggestionOverlayState
         return Follower.withAligner(
           link: widget.selectedWordLink,
           aligner: CupertinoPopoverToolbarAligner(),
-          boundary: const ScreenFollowerBoundary(),
+          boundary: widget.toolbarBoundary,
           child: child,
         );
       case TargetPlatform.android:
-        late final Alignment leaderAnchor;
-        late final Alignment followerAnchor;
-        late final Offset offset;
-        if (_toolbarOrientation == SpellcheckToolbarOrientation.above) {
-          // Show toolbar above.
-          leaderAnchor = Alignment.topLeft;
-          followerAnchor = Alignment.bottomLeft;
-          offset = const Offset(0, -16);
-        } else {
-          // "Auto" or explicitly "below".
-          leaderAnchor = Alignment.bottomLeft;
-          followerAnchor = Alignment.topLeft;
-          offset = const Offset(0, 16);
-        }
+        // Prefer the requested side of the misspelled word, but flip to the other
+        // side when the toolbar doesn't fit within the boundary, e.g., when the
+        // toolbar would otherwise appear behind the software keyboard.
+        final aligner = _toolbarOrientation == SpellcheckToolbarOrientation.above
+            ? PreferredPositionAligner.top(
+                leaderCrossAxisAnchor: Alignment.topLeft,
+                followerCrossAxisAnchor: Alignment.bottomLeft,
+                gap: 16,
+              )
+            // "Auto" or explicitly "below".
+            : PreferredPositionAligner.bottom(
+                leaderCrossAxisAnchor: Alignment.bottomLeft,
+                followerCrossAxisAnchor: Alignment.topLeft,
+                gap: 16,
+              );
 
         return Stack(
           children: [
@@ -492,23 +510,24 @@ class _SpellingErrorSuggestionOverlayState
                 hideSuggestionsPopover();
               },
             ),
-            Follower.withOffset(
+            Follower.withAligner(
               link: widget.selectedWordLink,
-              leaderAnchor: leaderAnchor,
-              followerAnchor: followerAnchor,
-              offset: offset,
-              boundary: const ScreenFollowerBoundary(),
+              aligner: aligner,
+              boundary: widget.toolbarBoundary,
               child: child,
             ),
           ],
         );
-      default:
+      case TargetPlatform.fuchsia:
+      case TargetPlatform.linux:
+      case TargetPlatform.macOS:
+      case TargetPlatform.windows:
         return Follower.withOffset(
           link: widget.selectedWordLink,
           leaderAnchor: Alignment.bottomLeft,
           followerAnchor: Alignment.topLeft,
           offset: const Offset(0, 16),
-          boundary: const ScreenFollowerBoundary(),
+          boundary: widget.toolbarBoundary,
           child: child,
         );
     }
@@ -582,7 +601,10 @@ Widget defaultSpellingSuggestionToolbarBuilder(
         suggestions: suggestions,
         closeToolbar: closeToolbar,
       );
-    default:
+    case TargetPlatform.fuchsia:
+    case TargetPlatform.linux:
+    case TargetPlatform.macOS:
+    case TargetPlatform.windows:
       return DesktopSpellingSuggestionToolbar(
         editorFocusNode: editorFocusNode,
         editor: editor,
@@ -682,6 +704,8 @@ class _DesktopSpellingSuggestionToolbarState extends State<DesktopSpellingSugges
       parentNode: widget.editorFocusNode,
       child: TapRegion(
         groupId: widget.tapRegionId,
+        // A Container, not a DecoratedBox, so the child is inset by the border width.
+        // ignore: use_decorated_box
         child: Container(
           decoration: BoxDecoration(
             color: _getBackgroundColor(brightness),
@@ -858,7 +882,7 @@ class _AndroidSpellingSuggestionToolbarState extends State<AndroidSpellingSugges
             ),
           ],
           _buildButton(
-            title: 'Delete',
+            title: "Delete",
             onPressed: _removeWord,
             brightness: brightness,
           ),

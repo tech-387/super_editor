@@ -1,13 +1,18 @@
-import 'dart:math';
+import "dart:math";
 
-import 'package:attributed_text/attributed_text.dart';
-import 'package:characters/characters.dart';
-import 'package:super_editor/src/core/document.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/default_editor/text.dart';
+import "package:attributed_text/attributed_text.dart";
+import "package:characters/characters.dart";
+import "package:flutter/foundation.dart";
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/default_editor/text.dart";
+
+/// Common whitespace characters suitable for [TagRule.validPrecedingCharacters]
+/// when a tag trigger should only activate at the start of a text node or after whitespace.
+const whitespaceCharacters = {" ", "\t", "\n", "\u00A0"};
 
 /// A set of tools for finding tags within document text.
-class TagFinder {
+abstract final class TagFinder {
   /// Finds a tag that touches the given [expansionPosition] and returns that tag,
   /// indexed within the document, along with the [expansionPosition].
   static TagAroundPosition? findTagAroundPosition({
@@ -25,39 +30,23 @@ class TagFinder {
     int splitIndex = min(expansionPosition.offset, rawText.length);
     splitIndex = max(splitIndex, 0);
 
-    // Create 2 splits of characters to navigate upstream and downstream the caret position.
-    // ex: "this is a very|long string"
-    // -> split around the caret into charactersBefore="this is a very" and charactersAfter="long string"
-    final charactersBefore = rawText.substring(0, splitIndex).characters;
-    final iteratorUpstream = charactersBefore.iteratorAtEnd;
-
-    final charactersAfter = rawText.substring(splitIndex).characters;
-    final iteratorDownstream = charactersAfter.iterator;
-
-    if (charactersBefore.isNotEmpty && tagRule.excludedCharacters.contains(charactersBefore.last)) {
-      // The character where we're supposed to begin our expansion is a
-      // character that's not allowed in a tag. Therefore, no tag exists
-      // around the search offset.
+    final upstreamMatch = _findTriggerUpstream(
+      rawText: rawText,
+      splitIndex: splitIndex,
+      tagRule: tagRule,
+      allowTriggerCrossingSplitIndex: true,
+    );
+    if (upstreamMatch == null) {
       return null;
     }
 
-    // Move upstream until we find the trigger character or an excluded character.
-    while (iteratorUpstream.moveBack()) {
-      final currentCharacter = iteratorUpstream.current;
-      if (tagRule.excludedCharacters.contains(currentCharacter)) {
-        // The upstream character isn't allowed to appear in a tag. end the search.
-        return null;
-      }
+    final (tokenStartOffset, matchedTrigger) = upstreamMatch;
 
-      if (currentCharacter == tagRule.trigger) {
-        // The character we are reading is the trigger.
-        // We move the iteratorUpstream one last time to include the trigger in the tokenRange and stop looking any further upstream
-        iteratorUpstream.moveBack();
-        break;
-      }
-    }
-
-    // Move downstream the caret position until we find excluded character or reach the end of the text.
+    // Move downstream from the caret (or right after the trigger, if the caret sits inside
+    // a multi-character trigger) until we find an excluded character or reach the end of text.
+    final downstreamStart = max(splitIndex, tokenStartOffset + matchedTrigger.length);
+    final charactersAfter = rawText.substring(downstreamStart).characters;
+    final iteratorDownstream = charactersAfter.iterator;
     while (iteratorDownstream.moveNext()) {
       final current = iteratorDownstream.current;
       if (tagRule.excludedCharacters.contains(current)) {
@@ -65,11 +54,10 @@ class TagFinder {
       }
     }
 
-    final tokenStartOffset = splitIndex - iteratorUpstream.stringAfterLength;
-    final tokenRange = SpanRange(tokenStartOffset, splitIndex + iteratorDownstream.stringBeforeLength);
-
+    final tokenEndOffset = downstreamStart + iteratorDownstream.stringBeforeLength;
+    final tokenRange = SpanRange(tokenStartOffset, tokenEndOffset);
     final tagText = text.substringInRange(tokenRange);
-    if (!tagText.startsWith(tagRule.trigger)) {
+    if (!tagText.startsWith(matchedTrigger)) {
       return null;
     }
 
@@ -80,7 +68,7 @@ class TagFinder {
 
     return TagAroundPosition(
       indexedTag: IndexedTag(
-        Tag(tagRule.trigger, tagText.substring(1)),
+        Tag(matchedTrigger, tagText.substring(matchedTrigger.length)),
         nodeId,
         tokenStartOffset,
       ),
@@ -88,53 +76,232 @@ class TagFinder {
     );
   }
 
+  /// Finds a tag that starts upstream of [caretPosition] and ends at [caretPosition].
+  ///
+  /// Unlike [findTagAroundPosition], this method does not scan downstream of [caretPosition].
+  /// For example, considering the following text, where '|' represents the caret:
+  ///
+  ///   "hello/wo|rld"
+  ///
+  /// This method extracts "/wo" as the tag.
+  static TagAroundPosition? findTagUpstream({
+    required TagRule tagRule,
+    required String nodeId,
+    required AttributedText text,
+    required TextNodePosition caretPosition,
+    required bool Function(Set<Attribution> tokenAttributions) isTokenCandidate,
+  }) {
+    final rawText = text.toPlainText();
+    if (rawText.isEmpty) {
+      return null;
+    }
+
+    int splitIndex = min(caretPosition.offset, rawText.length);
+    splitIndex = max(splitIndex, 0);
+
+    final upstreamMatch = _findTriggerUpstream(
+      rawText: rawText,
+      splitIndex: splitIndex,
+      tagRule: tagRule,
+      allowTriggerCrossingSplitIndex: false,
+    );
+    if (upstreamMatch == null) {
+      return null;
+    }
+
+    final (tokenStartOffset, matchedTrigger) = upstreamMatch;
+    final tokenRange = SpanRange(tokenStartOffset, splitIndex);
+    final tagText = text.substringInRange(tokenRange);
+    if (!tagText.startsWith(matchedTrigger)) {
+      return null;
+    }
+
+    final tokenAttributions = text.getAttributionSpansInRange(attributionFilter: (a) => true, range: tokenRange);
+    if (!isTokenCandidate(tokenAttributions.map((span) => span.attribution).toSet())) {
+      return null;
+    }
+
+    return TagAroundPosition(
+      indexedTag: IndexedTag(
+        Tag(matchedTrigger, tagText.substring(matchedTrigger.length)),
+        nodeId,
+        tokenStartOffset,
+      ),
+      searchOffset: caretPosition.offset,
+    );
+  }
+
+  /// Walks upstream from [splitIndex] in [rawText] to locate the nearest valid trigger
+  /// according to [tagRule], returning `(startOffset, trigger)` or `null`.
+  static (int startOffset, String trigger)? _findTriggerUpstream({
+    required String rawText,
+    required int splitIndex,
+    required TagRule tagRule,
+    required bool allowTriggerCrossingSplitIndex,
+  }) {
+    final searchBoundary = allowTriggerCrossingSplitIndex ? rawText.length : splitIndex;
+
+    // If splitIndex is at 0, check only if a trigger starts at 0 (when downstream scanning is allowed).
+    if (splitIndex == 0) {
+      if (!allowTriggerCrossingSplitIndex) {
+        return null;
+      }
+      final trigger = tagRule.extractTriggerFrom(rawText);
+      if (trigger != null && tagRule.isValidPrecedingCharacter(null)) {
+        return (0, trigger);
+      }
+      return null;
+    }
+
+    final charactersBefore = rawText.substring(0, splitIndex).characters;
+    final iteratorUpstream = charactersBefore.iteratorAtEnd;
+
+    // Quick check: if the character right before splitIndex is excluded and isn't part of a trigger
+    // ending at/crossing splitIndex, then no tag touches splitIndex.
+    final lastChar = charactersBefore.last;
+    if (tagRule.excludedCharacters.contains(lastChar)) {
+      final endingTrigger = _findLongestTriggerCovering(
+        rawText: rawText,
+        coverOffset: splitIndex - lastChar.length,
+        searchBoundary: searchBoundary,
+        tagRule: tagRule,
+      );
+      if (endingTrigger == null) {
+        return null;
+      }
+      final (triggerStart, trigger) = endingTrigger;
+      if (!tagRule.isValidPrecedingCharacter(precedingCharacterAt(rawText, triggerStart))) {
+        return null;
+      }
+      return (triggerStart, trigger);
+    }
+
+    // Walk upstream character-by-character until we find a trigger or an excluded character.
+    while (iteratorUpstream.moveBack()) {
+      final currentStart = iteratorUpstream.stringBeforeLength;
+      final currentCharacter = iteratorUpstream.current;
+
+      // Check if a trigger starts at (or overlaps and covers) currentStart.
+      final triggerMatch = _findLongestTriggerCovering(
+        rawText: rawText,
+        coverOffset: currentStart,
+        searchBoundary: searchBoundary,
+        tagRule: tagRule,
+      );
+      if (triggerMatch != null) {
+        final (triggerStart, trigger) = triggerMatch;
+        if (!tagRule.isValidPrecedingCharacter(precedingCharacterAt(rawText, triggerStart))) {
+          return null;
+        }
+        return (triggerStart, trigger);
+      }
+
+      if (tagRule.excludedCharacters.contains(currentCharacter)) {
+        // The upstream character isn't allowed to appear in a tag. End the search.
+        return null;
+      }
+    }
+
+    return null;
+  }
+
+  /// Checks whether any trigger in [tagRule] starts at [coverOffset] or starts earlier
+  /// (within `maxTriggerLength - 1` code units) and covers [coverOffset], without
+  /// extending past [searchBoundary]. Prefers the longest matching trigger.
+  static (int startOffset, String trigger)? _findLongestTriggerCovering({
+    required String rawText,
+    required int coverOffset,
+    required int searchBoundary,
+    required TagRule tagRule,
+  }) {
+    final maxTriggerLen = tagRule.maxTriggerLength;
+    final earliestStart = max(0, coverOffset - (maxTriggerLen - 1));
+
+    (int startOffset, String trigger)? bestMatch;
+    for (var candidateStart = earliestStart; candidateStart <= coverOffset; candidateStart += 1) {
+      if (candidateStart >= searchBoundary) {
+        break;
+      }
+      final trigger = tagRule.extractTriggerFrom(rawText.substring(candidateStart, searchBoundary));
+      if (trigger == null) {
+        continue;
+      }
+      if (candidateStart + trigger.length <= coverOffset) {
+        // This trigger ends before coverOffset; it doesn't cover coverOffset.
+        continue;
+      }
+      if (bestMatch == null || trigger.length > bestMatch.$2.length) {
+        bestMatch = (candidateStart, trigger);
+      }
+    }
+
+    return bestMatch;
+  }
+
+  /// Returns the grapheme cluster immediately preceding [offset] in [text], or `null`
+  /// if [offset] is `0`.
+  static String? precedingCharacterAt(String text, int offset) {
+    if (offset <= 0) {
+      return null;
+    }
+    return text.substring(0, min(offset, text.length)).characters.last;
+  }
+
   /// Finds and returns all tags in the given [textNode], which meet the given [rule].
   static Set<IndexedTag> findAllTagsInTextNode(TextNode textNode, TagRule rule) {
     final plainText = textNode.text.toPlainText();
     final tags = <IndexedTag>{};
 
-    int characterIndex = 0;
+    var offset = 0;
     int? tagStartIndex;
+    String? activeTrigger;
     late StringBuffer tagBuffer;
-    for (final character in plainText.characters) {
-      if (character == rule.trigger) {
-        if (tagStartIndex != null) {
-          // We found a trigger, but we're still accumulating a tag from an earlier
-          // trigger. End the tag we were accumulating.
+
+    while (offset < plainText.length) {
+      final remaining = plainText.substring(offset);
+      final trigger = rule.extractTriggerFrom(remaining);
+
+      if (trigger != null && rule.isValidPrecedingCharacter(precedingCharacterAt(plainText, offset))) {
+        if (tagStartIndex != null && activeTrigger != null) {
+          // We found a new valid trigger while still accumulating an earlier tag.
           tags.add(IndexedTag(
-            Tag.fromRaw(tagBuffer.toString()),
+            Tag(activeTrigger, tagBuffer.toString()),
             textNode.id,
             tagStartIndex,
           ));
         }
 
-        // Start accumulating a new tag, because we hit a trigger character.
-        tagStartIndex = characterIndex;
+        tagStartIndex = offset;
+        activeTrigger = trigger;
         tagBuffer = StringBuffer();
+        offset += trigger.length;
+        continue;
       }
 
-      if (tagStartIndex != null && rule.excludedCharacters.contains(character)) {
-        // We're accumulating a tag and we hit a character that isn't allowed to
-        // appear in a tag. End the tag we were accumulating.
-        tags.add(IndexedTag(
-          Tag.fromRaw(tagBuffer.toString()),
-          textNode.id,
-          tagStartIndex,
-        ));
+      final character = remaining.characters.first;
+      if (tagStartIndex != null && activeTrigger != null) {
+        if (rule.excludedCharacters.contains(character) ||
+            (trigger != null && !rule.isValidPrecedingCharacter(precedingCharacterAt(plainText, offset)))) {
+          tags.add(IndexedTag(
+            Tag(activeTrigger, tagBuffer.toString()),
+            textNode.id,
+            tagStartIndex,
+          ));
 
-        tagStartIndex = null;
-      } else if (tagStartIndex != null) {
-        // We're accumulating a tag. Add this character to the tag.
-        tagBuffer.write(character);
+          tagStartIndex = null;
+          activeTrigger = null;
+        } else {
+          tagBuffer.write(character);
+        }
       }
 
-      characterIndex += 1;
+      offset += character.length;
     }
 
-    if (tagStartIndex != null) {
+    if (tagStartIndex != null && activeTrigger != null) {
       // We were assembling a tag and it went to the end of the text. End the tag.
       tags.add(IndexedTag(
-        Tag.fromRaw(tagBuffer.toString()),
+        Tag(activeTrigger, tagBuffer.toString()),
         textNode.id,
         tagStartIndex,
       ));
@@ -142,13 +309,12 @@ class TagFinder {
 
     return tags;
   }
-
-  const TagFinder._();
 }
 
 /// An [IndexedTag], along with a text position about which the tag was found.
 ///
 /// This data structure is useful for inspecting active typing into a token.
+@immutable
 class TagAroundPosition {
   const TagAroundPosition({
     required this.indexedTag,
@@ -182,15 +348,147 @@ class TagAroundPosition {
 
 /// A rule for matching a text token to a tag.
 ///
-/// A tag begins with a [trigger] character, and is then followed by one or more
-/// non-whitespace characters, except for [excludedCharacters].
+/// A tag begins with one of [triggers] (which may be one or more characters long),
+/// and is then followed by characters other than [excludedCharacters].
+///
+/// Optionally, [validPrecedingCharacters] restricts which characters may appear
+/// immediately before a trigger (the start of a text node is always allowed).
 class TagRule {
-  const TagRule({
-    required this.trigger,
+  TagRule.multiple(
+    this.triggers, {
     this.excludedCharacters = const {},
-  }) : assert(trigger.length == 1, "Trigger must be exactly one character long");
+    this.validPrecedingCharacters,
+  }) : assert(triggers.isNotEmpty, "At least one trigger must be provided") {
+    for (final trigger in triggers) {
+      assert(trigger.isNotEmpty, "Triggers must not be empty");
+    }
+    _initSortedTriggers();
+  }
 
-  final String trigger;
+  TagRule({
+    required String trigger,
+    this.excludedCharacters = const {},
+    this.validPrecedingCharacters,
+  }) : assert(trigger.isNotEmpty, "Trigger must not be empty") {
+    triggers = {trigger};
+    _initSortedTriggers();
+  }
+
+  void _initSortedTriggers() {
+    _triggersByDescendingLength = triggers.toList()..sort((a, b) => b.length.compareTo(a.length));
+    maxTriggerLength = _triggersByDescendingLength.first.length;
+  }
+
+  /// The set of `String`s that constitute the start of a "tag", within the context
+  /// of this rule.
+  late final Set<String> triggers;
+
+  late final List<String> _triggersByDescendingLength;
+
+  /// The length (in UTF-16 code units) of the longest trigger in [triggers].
+  late final int maxTriggerLength;
+
+  /// Characters that are allowed to appear immediately before a trigger, or `null`
+  /// if any character may precede a trigger.
+  ///
+  /// The start of a text node (no preceding character) is always considered valid.
+  ///
+  /// For example, pass [whitespaceCharacters] (or `{" "}`) to prevent triggers
+  /// from activating in the middle of words or email addresses like `user@example.com`.
+  final Set<String>? validPrecedingCharacters;
+
+  /// Returns `true` if [precedingCharacter] is allowed immediately before a trigger.
+  ///
+  /// A `null` [precedingCharacter] (meaning the trigger is at the start of a text node)
+  /// is always valid.
+  bool isValidPrecedingCharacter(String? precedingCharacter) {
+    if (validPrecedingCharacters == null || precedingCharacter == null) {
+      return true;
+    }
+    return validPrecedingCharacters!.contains(precedingCharacter);
+  }
+
+  /// Returns `true` if the given [text] matches any one of this rule's [triggers].
+  bool isTrigger(String text) => triggers.contains(text);
+
+  /// Returns `true` if the given [text] starts with any one of this rule's [triggers].
+  bool doesTextStartWithTrigger(String text) => extractTriggerFrom(text) != null;
+
+  /// Returns `true` if the given [text] contains any [triggers] anywhere within the
+  /// text, or `false` if it doesn't.
+  bool doesTextContainTriggers(String text) {
+    for (final trigger in _triggersByDescendingLength) {
+      if (text.contains(trigger)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Searches [candidate] for triggers, starting from the beginning, to the end, and
+  /// returns a list with every trigger and that trigger's index in [candidate].
+  List<(int index, String trigger)> findAllTriggers(String candidate) {
+    final foundTriggers = <(int index, String trigger)>[];
+    var searchIndex = 0;
+    while (searchIndex < candidate.length) {
+      final nextTrigger = findNextTrigger(candidate, searchIndex);
+      if (nextTrigger == null) {
+        break;
+      }
+
+      foundTriggers.add(nextTrigger);
+      searchIndex = nextTrigger.$1 + nextTrigger.$2.length;
+    }
+
+    return foundTriggers;
+  }
+
+  /// Inspects text in [candidate], beginning at [start], and returns the index and trigger
+  /// for the first trigger found at or after [start], or `null` if no trigger is found in
+  /// the remaining text.
+  (int index, String trigger)? findNextTrigger(String candidate, [int start = 0]) {
+    var index = start;
+    while (index < candidate.length) {
+      final trigger = extractTriggerFrom(candidate.substring(index));
+      if (trigger != null) {
+        return (index, trigger);
+      }
+
+      index += 1;
+    }
+
+    return null;
+  }
+
+  /// Extracts the longest trigger in [triggers] that [candidate] starts with,
+  /// or returns `null` if [candidate] does not start with any trigger.
+  String? extractTriggerFrom(String candidate) {
+    for (final trigger in _triggersByDescendingLength) {
+      if (candidate.startsWith(trigger)) {
+        return trigger;
+      }
+    }
+    return null;
+  }
+
+  /// Parses [raw] into a [Tag] using this rule's [triggers], or returns `null`
+  /// if [raw] does not start with any trigger in [triggers].
+  Tag? parseTag(String raw) {
+    final trigger = extractTriggerFrom(raw);
+    if (trigger == null) {
+      return null;
+    }
+    return Tag(trigger, raw.substring(trigger.length));
+  }
+
+  @Deprecated("Use 'triggers' and 'hasTrigger' instead - plugin now supports multiple triggers")
+  String get trigger {
+    assert(triggers.length == 1,
+        "The deprecated 'trigger' getter only works with exactly one trigger, but there are ${triggers.length}");
+
+    return triggers.first;
+  }
+
   final Set<String> excludedCharacters;
 
   /// Returns `true` if the entire [candidate] complies with this [TagRule].
@@ -204,12 +502,14 @@ class TagRule {
   ///     "flutter" returns `false`.
   ///
   bool isTag(String candidate) {
-    if (!candidate.startsWith(trigger)) {
+    final trigger = extractTriggerFrom(candidate);
+    if (trigger == null) {
       return false;
     }
 
+    final token = candidate.substring(trigger.length);
     for (final excludedCharacter in excludedCharacters) {
-      if (candidate.contains(excludedCharacter)) {
+      if (token.contains(excludedCharacter)) {
         return false;
       }
     }
@@ -227,12 +527,13 @@ class TagRule {
   ///     "flutter" -> `null`
   ///
   String? findTagAtBeginning(String candidate) {
-    if (!candidate.startsWith(trigger)) {
+    final trigger = extractTriggerFrom(candidate);
+    if (trigger == null) {
       return null;
     }
 
     final buffer = StringBuffer(trigger);
-    for (final character in candidate.characters.toList().sublist(1)) {
+    for (final character in candidate.substring(trigger.length).characters) {
       if (excludedCharacters.contains(character)) {
         break;
       }
@@ -240,7 +541,7 @@ class TagRule {
       buffer.write(character);
     }
 
-    if (buffer.length == 1) {
+    if (buffer.length == trigger.length) {
       // We didn't find any non-excluded characters after the trigger.
       return null;
     }
@@ -259,6 +560,7 @@ class TagRule {
 /// that the attribution is currently out of sync with the tag text bounds. It's the client's
 /// responsibility to monitor the attribution bounds and keep them in sync with the content.
 /// The [IndexedTag] data structure is a tool that makes such management easier.
+@immutable
 class IndexedTag {
   const IndexedTag(this.tag, this.nodeId, this.startOffset);
 
@@ -289,14 +591,14 @@ class IndexedTag {
   /// Collects and returns all attributions in this tag's [TextNode], between the
   /// [start] of the tag and the [end] of the tag.
   AttributedSpans computeTagSpans(Document document) =>
-      (document.getNodeById(nodeId) as TextNode).text.copyText(startOffset, endOffset - 1).spans;
+      (document.getNodeById(nodeId)! as TextNode).text.copyText(startOffset, endOffset - 1).spans;
 
   /// Assuming that this tag begins with the given [attribution], this method returns
   /// the [SpanRange] for the given [attribution], beginning at the [start] of this tag.
   ///
   /// This is useful to determine whether a tag attribution fully spans the tag.
   SpanRange computeLeadingSpanForAttribution(Document document, Attribution attribution) {
-    final text = (document.getNodeById(nodeId) as TextNode).text;
+    final text = (document.getNodeById(nodeId)! as TextNode).text;
     if (!text.hasAttributionAt(startOffset, attribution: attribution)) {
       return SpanRange.empty;
     }
@@ -322,6 +624,7 @@ class IndexedTag {
 }
 
 /// A text tag, e.g., "@dash", "#flutter".
+@immutable
 class Tag {
   factory Tag.fromRaw(String tag) => Tag(tag[0], tag.substring(1));
 

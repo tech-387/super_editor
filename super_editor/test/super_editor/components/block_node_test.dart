@@ -1,12 +1,10 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:super_editor/src/test/super_editor_test/supereditor_inspector.dart';
-import 'package:super_editor/src/test/super_editor_test/supereditor_robot.dart';
-import 'package:super_editor/super_editor.dart';
+import "package:flutter/services.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
 
-import '../supereditor_test_tools.dart';
-import '../test_documents.dart';
+import "../test_documents.dart";
 
 /// Upstream/downstream selection refers components that only support
 /// a caret position at the upstream edge, or downstream edge. For
@@ -570,8 +568,8 @@ void main() {
 
         expect(composer.selection!.isCollapsed, true);
         expect(document.nodeCount, 2);
-        expect(document.getNodeAt(0)!, isA<ParagraphNode>());
-        expect(document.getNodeAt(1)!, isA<HorizontalRuleNode>());
+        expect(document.getNodeAt(0), isA<ParagraphNode>());
+        expect(document.getNodeAt(1), isA<HorizontalRuleNode>());
         expect(composer.selection!.extent.nodePosition, const TextNodePosition(offset: 1));
       });
 
@@ -589,8 +587,8 @@ void main() {
 
         expect(composer.selection!.isCollapsed, true);
         expect(document.nodeCount, 2);
-        expect(document.getNodeAt(0)!, isA<HorizontalRuleNode>());
-        expect(document.getNodeAt(1)!, isA<ParagraphNode>());
+        expect(document.getNodeAt(0), isA<HorizontalRuleNode>());
+        expect(document.getNodeAt(1), isA<ParagraphNode>());
         expect(composer.selection!.extent.nodePosition, const TextNodePosition(offset: 1));
       });
 
@@ -613,7 +611,7 @@ void main() {
 
         expect(composer.selection!.isCollapsed, true);
         expect(document.nodeCount, 1);
-        expect(document.getNodeAt(0)!, isA<HorizontalRuleNode>());
+        expect(document.getNodeAt(0), isA<HorizontalRuleNode>());
         expect(composer.selection!.extent.nodePosition, const UpstreamDownstreamNodePosition.upstream());
       });
     });

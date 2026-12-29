@@ -1,18 +1,18 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
-import 'package:super_editor/src/core/document_composer.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/core/editor.dart';
-import 'package:super_editor/src/default_editor/document_ime/shared_ime.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart';
+import "package:flutter/foundation.dart";
+import "package:flutter/services.dart";
+import "package:flutter/widgets.dart";
+import "package:super_editor/src/core/document_composer.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/core/editor.dart";
+import "package:super_editor/src/default_editor/document_ime/shared_ime.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart";
 
 /// Widget that opens and closes an [imeConnection] based on the [focusNode] gaining
 /// and losing primary focus.
 class ImeFocusPolicy extends StatefulWidget {
   const ImeFocusPolicy({
-    Key? key,
+    super.key,
     this.focusNode,
     required this.inputId,
     required this.imeClientFactory,
@@ -22,7 +22,7 @@ class ImeFocusPolicy extends StatefulWidget {
     this.openImeOnNonPrimaryFocusGain = true,
     this.closeImeOnNonPrimaryFocusLost = true,
     required this.child,
-  }) : super(key: key);
+  });
 
   /// The document editor's [FocusNode], which is watched for changes based
   /// on this widget's [closeImeOnPrimaryFocusLost] policy.
@@ -98,6 +98,7 @@ class _ImeFocusPolicyState extends State<ImeFocusPolicy> {
 
   @override
   void dispose() {
+    _focusNode.removeListener(_onFocusChange);
     if (widget.focusNode == null) {
       _focusNode.dispose();
     }
@@ -105,22 +106,28 @@ class _ImeFocusPolicyState extends State<ImeFocusPolicy> {
   }
 
   void _onFocusChange() {
+    if (!mounted) {
+      return;
+    }
+
+    var didTakeOwnership = false;
     if (_focusNode.hasFocus && !SuperIme.instance.isOwner(widget.inputId)) {
       // We have focus but we don't own the IME. Take it over.
       SuperIme.instance.takeOwnership(widget.inputId);
+      didTakeOwnership = true;
     }
 
-    bool shouldOpenIme = false;
+    var shouldOpenIme = false;
     if (_focusNode.hasPrimaryFocus &&
         widget.openImeOnPrimaryFocusGain &&
-        !SuperIme.instance.isInputAttachedToOS(widget.inputId)) {
+        (!SuperIme.instance.isInputAttachedToOS(widget.inputId) || didTakeOwnership)) {
       editorPoliciesLog
           .info("[${widget.runtimeType}] - Document editor gained primary focus. Opening an IME connection.");
       shouldOpenIme = true;
     } else if (!_focusNode.hasPrimaryFocus &&
         _focusNode.hasFocus &&
         widget.openImeOnNonPrimaryFocusGain &&
-        !SuperIme.instance.isInputAttachedToOS(widget.inputId)) {
+        (!SuperIme.instance.isInputAttachedToOS(widget.inputId) || didTakeOwnership)) {
       editorPoliciesLog
           .info("[${widget.runtimeType}] - Document editor gained non-primary focus. Opening an IME connection.");
       shouldOpenIme = true;
@@ -139,10 +146,10 @@ class _ImeFocusPolicyState extends State<ImeFocusPolicy> {
           widget.imeConfiguration,
           showKeyboard: true,
         );
-      }, debugLabel: 'Open IME Connection on Primary Focus Change');
+      }, debugLabel: "Open IME Connection on Primary Focus Change");
     }
 
-    bool shouldCloseIme = false;
+    var shouldCloseIme = false;
     if (!_focusNode.hasPrimaryFocus && widget.closeImeOnPrimaryFocusLost && SuperIme.instance.isOwner(widget.inputId)) {
       editorPoliciesLog
           .info("[${widget.runtimeType}] - Document editor lost primary focus. Closing the IME connection.");
@@ -176,7 +183,7 @@ class _ImeFocusPolicyState extends State<ImeFocusPolicy> {
 /// This widget can automatically remove the document selection when the editor loses focus.
 class DocumentSelectionOpenAndCloseImePolicy extends StatefulWidget {
   const DocumentSelectionOpenAndCloseImePolicy({
-    Key? key,
+    super.key,
     required this.focusNode,
     this.isEnabled = true,
     required this.editor,
@@ -189,7 +196,7 @@ class DocumentSelectionOpenAndCloseImePolicy extends StatefulWidget {
     this.clearSelectionWhenEditorLosesFocus = true,
     this.clearSelectionWhenImeConnectionCloses = true,
     required this.child,
-  }) : super(key: key);
+  });
 
   /// The document editor's [FocusNode].
   ///
@@ -268,7 +275,7 @@ class DocumentSelectionOpenAndCloseImePolicy extends StatefulWidget {
 }
 
 class _DocumentSelectionOpenAndCloseImePolicyState extends State<DocumentSelectionOpenAndCloseImePolicy> {
-  bool _wasAttached = false;
+  var _wasAttached = false;
 
   @override
   void initState() {
@@ -351,11 +358,13 @@ class _DocumentSelectionOpenAndCloseImePolicyState extends State<DocumentSelecti
     if (widget.selection.value != null && widget.focusNode.hasPrimaryFocus && widget.openKeyboardOnSelectionChange) {
       // There's a new document selection, and our policy wants the keyboard to be
       // displayed whenever the selection changes. Show the keyboard.
+      var didTakeOwnership = false;
       if (!SuperIme.instance.isOwner(widget.inputId)) {
         SuperIme.instance.takeOwnership(widget.inputId);
+        didTakeOwnership = true;
       }
 
-      if (!SuperIme.instance.isInputAttachedToOS(widget.inputId)) {
+      if (!SuperIme.instance.isInputAttachedToOS(widget.inputId) || didTakeOwnership) {
         WidgetsBinding.instance.runAsSoonAsPossible(() {
           if (!mounted) {
             return;
@@ -378,7 +387,7 @@ class _DocumentSelectionOpenAndCloseImePolicyState extends State<DocumentSelecti
             widget.imeConfiguration,
             showKeyboard: true,
           );
-        }, debugLabel: 'Open IME Connection on Selection Change');
+        }, debugLabel: "Open IME Connection on Selection Change");
       } else {
         SuperIme.instance.getImeConnectionForOwner(widget.inputId)!.show();
       }
@@ -416,7 +425,17 @@ class _DocumentSelectionOpenAndCloseImePolicyState extends State<DocumentSelecti
 
     if (!_wasAttached || SuperIme.instance.isInputAttachedToOS(widget.inputId)) {
       // We didn't go from closed to open. Our policy doesn't apply.
+      return;
+    }
 
+    if (SuperIme.instance.owner != widget.inputId && SuperIme.instance.owner?.role == widget.inputId.role) {
+      // Our SuperEditor has been replaced by a different one, which now owns the IME,
+      // but the other SuperEditor is playing the same role. Our widget tree got
+      // disposed and replaced by another widget tree.
+      //
+      // Since the role of the owning SuperEditor didn't change, we don't want to
+      // mess with selection, IME, or anything else. Leave it alone for the new
+      // version of us.
       return;
     }
 

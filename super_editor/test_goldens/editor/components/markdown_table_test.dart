@@ -1,133 +1,132 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:golden_toolkit/golden_toolkit.dart';
-import 'package:super_editor/super_editor.dart';
-
-import '../../../test/super_editor/supereditor_test_tools.dart';
-import '../../test_tools_goldens.dart';
+import "package:flutter_test/flutter_test.dart";
+import "package:golden_toolkit/golden_toolkit.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
+import "package:super_editor/super_test.dart";
 
 void main() {
-  group('SuperEditor > Markdown Table >', () {
-    group('layout >', () {
-      testGoldensOnMac('expands to fill width', (tester) async {
+  group("SuperEditor > Markdown Table >", () {
+    group("layout >", () {
+      testGoldensOnMac("expands to fill width", (tester) async {
         await tester //
             .createDocument()
-            .fromMarkdown('''
+            .fromMarkdown("""
 | Header 1 |
 |---|
 | Cell 1 |
 | Cell 2 |
-| Cell 3 |''')
+| Cell 3 |""")
             .withAddedComponents([const MarkdownTableComponentBuilder()])
             .useStylesheet(markdownTableStylesheet)
             .pump();
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_fills_width');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_fills_width");
       }, windowSize: goldenSizeMedium);
 
-      testGoldensOnMac('shrinks to fit width', (tester) async {
+      testGoldensOnMac("shrinks to fit width", (tester) async {
         await tester //
             .createDocument()
-            .fromMarkdown('''
+            .fromMarkdown("""
 | Header 1 | Header 2 | Header 3 | Header 4 | Header 5 | 
 |---|---|---|---|---|
 | Cell 1 | Cell 2 | Cell 3 | Cell 4 | Cell 5 |
-| Cell 1 | Cell 2 | Cell 3 | Cell 4 | Cell 5 |''')
+| Cell 1 | Cell 2 | Cell 3 | Cell 4 | Cell 5 |""")
             .withAddedComponents([const MarkdownTableComponentBuilder()])
             .useStylesheet(markdownTableStylesheet)
             .pump();
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_shrinks_to_fit_width');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_shrinks_to_fit_width");
       }, windowSize: goldenSizeMedium);
 
-      testGoldensOnMac('without data rows', (tester) async {
+      testGoldensOnMac("without data rows", (tester) async {
         await tester //
             .createDocument()
-            .fromMarkdown('''
+            .fromMarkdown("""
 | Header 1 | Header 2 |
-|---|---|''')
+|---|---|""")
             .withAddedComponents([const MarkdownTableComponentBuilder()])
             .useStylesheet(markdownTableStylesheet)
             .pump();
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_without_data_rows');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_without_data_rows");
       }, windowSize: goldenSizeMedium);
 
-      testGoldensOnMac('missing columns', (tester) async {
+      testGoldensOnMac("missing columns", (tester) async {
         await tester //
             .createDocument()
-            .fromMarkdown('''
+            .fromMarkdown("""
 | Header 1 | Header 2 | Header 3 |
 |---|---|---|
 | Cell 1 | Cell 2 |
 | Cell 3 |
-''')
+""")
             .withAddedComponents([const MarkdownTableComponentBuilder()])
             .useStylesheet(markdownTableStylesheet)
             .pump();
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_missing_columns');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_missing_columns");
       }, windowSize: goldenSizeMedium);
 
-      testGoldensOnMac('single header cell', (tester) async {
+      testGoldensOnMac("single header cell", (tester) async {
         await tester //
             .createDocument()
-            .fromMarkdown('''
+            .fromMarkdown("""
 | Header 1 |
-|---|''')
+|---|""")
             .withAddedComponents([const MarkdownTableComponentBuilder()])
             .useStylesheet(markdownTableStylesheet)
             .pump();
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_single_header_cell');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_single_header_cell");
       }, windowSize: goldenSizeMedium);
 
-      testGoldensOnMac('different alignments', (tester) async {
+      testGoldensOnMac("different alignments", (tester) async {
         await tester //
             .createDocument()
-            .fromMarkdown('''
+            .fromMarkdown("""
 | Column 1 | Column 2 | Column 3 |
 |---|:---:|---:|
 | Cell 1 | Cell 2 | Cell 3 |
 | Cell 1 | Cell 2 | Cell 3 |
 | Cell 1 | Cell 2 | Cell 3 |
 | Cell 1 | Cell 2 | Cell 3 |
-''')
+""")
             .withAddedComponents([const MarkdownTableComponentBuilder()])
             .useStylesheet(markdownTableStylesheet)
             .pump();
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_different_alignments');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_different_alignments");
       }, windowSize: goldenSizeMedium);
 
-      testGoldensOnMac('different alignments', (tester) async {
+      testGoldensOnMac("different alignments", (tester) async {
         await tester //
             .createDocument()
-            .fromMarkdown('''
+            .fromMarkdown("""
 | Column 1 | Column 2 | Column 3 |
 |---|:---:|---:|
 | Cell 1 | Cell 2 | Cell 3 |
 | Cell 1 | Cell 2 | Cell 3 |
 | Cell 1 | Cell 2 | Cell 3 |
 | Cell 1 | Cell 2 | Cell 3 |
-''')
+""")
             .withAddedComponents([const MarkdownTableComponentBuilder()])
             .useStylesheet(markdownTableStylesheet)
             .pump();
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_different_alignments');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_different_alignments");
       }, windowSize: goldenSizeMedium);
 
-      testGoldensOnMac('inline styles', (tester) async {
+      testGoldensOnMac("inline styles", (tester) async {
         await tester //
             .createDocument()
-            .fromMarkdown('''
+            .fromMarkdown("""
 | Column 1 | ~Column 2~ | ¬Column 3¬ |
 |---|---|---|
 | **Cell 1** | Cell 2 | Cell 3 |
 | Cell 1 | *Cell 2* | Cell 3 |
 | Cell 1 | Cell 2 | *Cell 3* |
-''')
+""")
             .withAddedComponents([const MarkdownTableComponentBuilder()])
             .useStylesheet(markdownTableStylesheet.copyWith(
               addRulesAfter: [
@@ -136,7 +135,7 @@ void main() {
                   (document, node) {
                     return {
                       Styles.textStyle: const TextStyle(
-                        fontFamily: 'Roboto',
+                        fontFamily: "Roboto",
                       ),
                     };
                   },
@@ -145,12 +144,12 @@ void main() {
             ))
             .pump();
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_inline_styles');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_inline_styles");
       }, windowSize: goldenSizeMedium);
     });
 
-    group('customization >', () {
-      testGoldensOnMac('text style', (tester) async {
+    group("customization >", () {
+      testGoldensOnMac("text style", (tester) async {
         await _pumpCustomizationTestApp(
           tester,
           stylesheet: markdownTableStylesheet.copyWith(
@@ -169,10 +168,10 @@ void main() {
           ),
         );
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_customization_text_style');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_customization_text_style");
       }, windowSize: goldenSizeMedium);
 
-      testGoldensOnMac('header text style', (tester) async {
+      testGoldensOnMac("header text style", (tester) async {
         await _pumpCustomizationTestApp(
           tester,
           stylesheet: markdownTableStylesheet.copyWith(
@@ -191,10 +190,10 @@ void main() {
           ),
         );
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_customization_header_text_style');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_customization_header_text_style");
       }, windowSize: goldenSizeMedium);
 
-      testGoldensOnMac('border', (tester) async {
+      testGoldensOnMac("border", (tester) async {
         await _pumpCustomizationTestApp(
           tester,
           stylesheet: markdownTableStylesheet.copyWith(
@@ -211,10 +210,10 @@ void main() {
           ),
         );
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_customization_border');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_customization_border");
       }, windowSize: goldenSizeMedium);
 
-      testGoldensOnMac('cell padding', (tester) async {
+      testGoldensOnMac("cell padding", (tester) async {
         await _pumpCustomizationTestApp(
           tester,
           stylesheet: markdownTableStylesheet.copyWith(
@@ -231,10 +230,10 @@ void main() {
           ),
         );
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_customization_cell_padding');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_customization_cell_padding");
       }, windowSize: goldenSizeMedium);
 
-      testGoldensOnMac('header row decoration', (tester) async {
+      testGoldensOnMac("header row decoration", (tester) async {
         await _pumpCustomizationTestApp(
           tester,
           stylesheet: markdownTableStylesheet.copyWith(
@@ -263,10 +262,10 @@ void main() {
           ),
         );
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_customization_header_decoration');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_customization_header_decoration");
       }, windowSize: goldenSizeMedium);
 
-      testGoldensOnMac('data row decoration', (tester) async {
+      testGoldensOnMac("data row decoration", (tester) async {
         await _pumpCustomizationTestApp(
           tester,
           stylesheet: markdownTableStylesheet.copyWith(
@@ -281,7 +280,7 @@ void main() {
                       required AttributedText cellText,
                       required Map<String, dynamic> cellMetadata,
                     }) {
-                      if (rowIndex > 0 && rowIndex % 2 == 0) {
+                      if (rowIndex > 0 && rowIndex.isEven) {
                         // Even data row.
                         return const BoxDecoration(
                           color: Colors.green,
@@ -297,10 +296,10 @@ void main() {
           ),
         );
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_customization_row_decoration');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_customization_row_decoration");
       }, windowSize: goldenSizeMedium);
 
-      testGoldensOnMac('cell decoration', (tester) async {
+      testGoldensOnMac("cell decoration", (tester) async {
         await _pumpCustomizationTestApp(
           tester,
           stylesheet: markdownTableStylesheet.copyWith(
@@ -328,7 +327,7 @@ void main() {
           ),
         );
 
-        await screenMatchesGolden(tester, 'super_editor_markdown_table_customization_cell_decoration');
+        await screenMatchesGolden(tester, "super_editor_markdown_table_customization_cell_decoration");
       }, windowSize: goldenSizeMedium);
     });
   });
@@ -340,7 +339,7 @@ Future<void> _pumpCustomizationTestApp(
 }) async {
   await tester //
       .createDocument()
-      .fromMarkdown('''
+      .fromMarkdown("""
 | Header 1 | Header 2 | Header 3 |
 |---|---|---|
 | Cell 1 | Cell 2 | Cell 3 |
@@ -348,14 +347,14 @@ Future<void> _pumpCustomizationTestApp(
 | Cell 1 | Cell 2 |
 | Cell 1 | Cell 2 |
 | Cell 1 | Cell 2 |
-''')
+""")
       .withAddedComponents([const MarkdownTableComponentBuilder()])
       .useStylesheet(stylesheet)
       .pump();
 }
 
 /// Applies the markdown table styles to the default stylesheet.
-final markdownTableStylesheet = defaultStylesheet.copyWith(
+final Stylesheet markdownTableStylesheet = defaultStylesheet.copyWith(
   addRulesAfter: [
     markdownTableStyles,
   ],

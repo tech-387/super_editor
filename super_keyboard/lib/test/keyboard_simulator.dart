@@ -1,11 +1,11 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Icons, Colors;
-import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_keyboard/src/keyboard.dart';
-import 'package:super_keyboard/src/super_keyboard_unified.dart';
+import "package:flutter/foundation.dart";
+import "package:flutter/services.dart";
+import "package:flutter/widgets.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:material_ui/material_ui.dart" show Colors, Icons;
+import "package:super_keyboard/src/keyboard.dart";
+import "package:super_keyboard/src/super_keyboard_unified.dart";
 
 /// A widget that simulates the software keyboard appearance and disappearance.
 ///
@@ -21,7 +21,6 @@ import 'package:super_keyboard/src/super_keyboard_unified.dart';
 class SoftwareKeyboardHeightSimulator extends StatefulWidget {
   const SoftwareKeyboardHeightSimulator({
     super.key,
-    required this.tester,
     this.isEnabled = true,
     this.enableForAllPlatforms = false,
     this.initialKeyboardState = KeyboardState.closed,
@@ -30,10 +29,6 @@ class SoftwareKeyboardHeightSimulator extends StatefulWidget {
     this.renderSimulatedKeyboard = false,
     required this.child,
   });
-
-  /// Flutter's [WidgetTester], which is used to intercept platform messages
-  /// about opening/closing the keyboard.
-  final WidgetTester tester;
 
   /// Whether or not to enable the simulated software keyboard insets.
   ///
@@ -75,7 +70,7 @@ class SoftwareKeyboardHeightSimulator extends StatefulWidget {
 
 class _SoftwareKeyboardHeightSimulatorState extends State<SoftwareKeyboardHeightSimulator>
     with SingleTickerProviderStateMixin {
-  static int _nextTestKeyboardId = 1;
+  static var _nextTestKeyboardId = 1;
 
   late final String _testKeyboardId;
 
@@ -88,8 +83,8 @@ class _SoftwareKeyboardHeightSimulatorState extends State<SoftwareKeyboardHeight
 
     if (widget.isEnabled) {
       TestSuperKeyboard.install(
-        widget.tester,
         id: _testKeyboardId,
+        vsync: this,
         initialKeyboardState: widget.initialKeyboardState,
         fakeKeyboardHeight: widget.keyboardHeight,
         keyboardAnimationTime: widget.animateKeyboard ? const Duration(milliseconds: 600) : Duration.zero,
@@ -103,8 +98,8 @@ class _SoftwareKeyboardHeightSimulatorState extends State<SoftwareKeyboardHeight
 
     if (widget.animateKeyboard != oldWidget.animateKeyboard || widget.keyboardHeight != oldWidget.keyboardHeight) {
       TestSuperKeyboard.install(
-        widget.tester,
         id: _testKeyboardId,
+        vsync: this,
         initialKeyboardState: widget.initialKeyboardState,
         fakeKeyboardHeight: widget.keyboardHeight,
         keyboardAnimationTime: widget.animateKeyboard ? const Duration(milliseconds: 600) : Duration.zero,
@@ -179,25 +174,33 @@ class _SoftwareKeyboardHeightSimulatorState extends State<SoftwareKeyboardHeight
 }
 
 class TestSuperKeyboard implements SuperKeyboard {
-  static void install(
-    WidgetTester tester, {
+  static TestSuperKeyboard? _instance;
+
+  /// The summary that [findKeyboardInfo] returns, when no other is given.
+  static const defaultFakeKeyboardInfo = "platform=test";
+
+  static void install({
     required String id,
+    required TickerProvider vsync,
     KeyboardState initialKeyboardState = KeyboardState.closed,
     double fakeKeyboardHeight = _defaultKeyboardHeight,
     Duration keyboardAnimationTime = const Duration(milliseconds: 600),
+    String fakeKeyboardInfo = defaultFakeKeyboardInfo,
   }) {
     if (_instance != null) {
       forceUninstall();
     }
 
     _instance = TestSuperKeyboard(
-      tester,
       id: id,
+      vsync: vsync,
       initialKeyboardState: initialKeyboardState,
       fakeKeyboardHeight: fakeKeyboardHeight,
       keyboardAnimationTime: keyboardAnimationTime,
+      fakeKeyboardInfo: fakeKeyboardInfo,
     );
 
+    // ignore: invalid_use_of_visible_for_testing_member
     SuperKeyboard.testInstance = _instance;
   }
 
@@ -209,6 +212,7 @@ class TestSuperKeyboard implements SuperKeyboard {
     _instance!.dispose();
     _instance = null;
 
+    // ignore: invalid_use_of_visible_for_testing_member
     SuperKeyboard.testInstance = null;
   }
 
@@ -220,14 +224,13 @@ class TestSuperKeyboard implements SuperKeyboard {
     uninstall(_instance!.id);
   }
 
-  static TestSuperKeyboard? _instance;
-
-  TestSuperKeyboard(
-    this.tester, {
+  TestSuperKeyboard({
     required this.id,
+    required TickerProvider vsync,
     KeyboardState initialKeyboardState = KeyboardState.closed,
     this.fakeKeyboardHeight = 400.0,
     Duration keyboardAnimationTime = const Duration(milliseconds: 600),
+    this.fakeKeyboardInfo = defaultFakeKeyboardInfo,
   }) {
     _interceptPlatformChannel();
 
@@ -238,7 +241,7 @@ class TestSuperKeyboard implements SuperKeyboard {
 
     _keyboardHeightController = AnimationController(
       duration: keyboardAnimationTime,
-      vsync: tester,
+      vsync: vsync,
     )
       ..addListener(() {
         _geometry.value = _geometry.value.updateWith(
@@ -251,30 +254,30 @@ class TestSuperKeyboard implements SuperKeyboard {
   }
 
   void _interceptPlatformChannel() {
-    tester.interceptChannel(SystemChannels.textInput.name) //
+    TestDefaultBinaryMessengerBinding.instance.interceptChannel(SystemChannels.textInput.name) //
       ..interceptMethod(
-        'TextInput.setClient',
+        "TextInput.setClient",
         (methodCall) {
           _simulatePlatformOpeningKeyboard();
           return null;
         },
       )
       ..interceptMethod(
-        'TextInput.show',
+        "TextInput.show",
         (methodCall) {
           _simulatePlatformOpeningKeyboard();
           return null;
         },
       )
       ..interceptMethod(
-        'TextInput.hide',
+        "TextInput.hide",
         (methodCall) {
           _simulatePlatformClosingKeyboard();
           return null;
         },
       )
       ..interceptMethod(
-        'TextInput.clearClient',
+        "TextInput.clearClient",
         (methodCall) {
           _simulatePlatformClosingKeyboard();
           return null;
@@ -283,7 +286,8 @@ class TestSuperKeyboard implements SuperKeyboard {
   }
 
   void dispose() {
-    tester.binding.defaultBinaryMessenger.setMockMessageHandler(SystemChannels.textInput.name, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMessageHandler(SystemChannels.textInput.name, null);
     _keyboardHeightController.dispose();
   }
 
@@ -292,7 +296,11 @@ class TestSuperKeyboard implements SuperKeyboard {
     // no-op
   }
 
-  final WidgetTester tester;
+  /// The summary that [findKeyboardInfo] returns.
+  final String fakeKeyboardInfo;
+
+  @override
+  Future<String> findKeyboardInfo() async => fakeKeyboardInfo;
 
   /// An ID for this specific test keyboard instance, which is used primarily to
   /// ensure that one test keyboard doesn't accidentally uninstall some other
@@ -305,7 +313,7 @@ class TestSuperKeyboard implements SuperKeyboard {
 
   @override
   ValueListenable<MobileWindowGeometry> get mobileGeometry => _geometry;
-  final _geometry = ValueNotifier(const MobileWindowGeometry());
+  final ValueNotifier<MobileWindowGeometry> _geometry = ValueNotifier(const MobileWindowGeometry());
 
   void _simulatePlatformOpeningKeyboard() {
     _keyboardHeightController.forward();
@@ -371,14 +379,14 @@ class SoftwareKeyboard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: _buildCharacterKeys(
-              ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+              ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
               buttonColor: letterButtonBackgroundColor,
               characterColor: letterButtonForegroundColor,
             ),
           ),
           Row(
             children: _buildCharacterKeys(
-              ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+              ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
               buttonColor: letterButtonBackgroundColor,
               characterColor: letterButtonForegroundColor,
             ),
@@ -396,7 +404,7 @@ class SoftwareKeyboard extends StatelessWidget {
               ),
             ),
             ..._buildCharacterKeys(
-              ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
+              ["Z", "X", "C", "V", "B", "N", "M"],
               buttonColor: letterButtonBackgroundColor,
               characterColor: letterButtonForegroundColor,
             ),
@@ -419,7 +427,7 @@ class SoftwareKeyboard extends StatelessWidget {
                 child: _SoftwareKeyboardButton(
                   backgroundColor: controlButtonBackgroundColor,
                   child: Text(
-                    '123',
+                    "123",
                     style: TextStyle(
                       fontSize: 10,
                       color: controlButtonForegroundColor,
@@ -444,7 +452,7 @@ class SoftwareKeyboard extends StatelessWidget {
                   child: _SoftwareKeyboardButton(
                     backgroundColor: controlButtonBackgroundColor,
                     child: Text(
-                      'Space',
+                      "Space",
                       style: TextStyle(
                         fontSize: 14,
                         color: controlButtonForegroundColor,
@@ -458,7 +466,7 @@ class SoftwareKeyboard extends StatelessWidget {
                 child: _SoftwareKeyboardButton(
                   backgroundColor: controlButtonBackgroundColor,
                   child: Text(
-                    'Return',
+                    "Return",
                     style: TextStyle(
                       fontSize: 10,
                       color: controlButtonForegroundColor,
@@ -537,3 +545,15 @@ class _SoftwareKeyboardButton extends StatelessWidget {
 }
 
 const _defaultKeyboardHeight = 300.0;
+
+extension on TestDefaultBinaryMessengerBinding {
+  PlatformMessageHandler interceptChannel(String channel) {
+    final handler = PlatformMessageHandler();
+
+    defaultBinaryMessenger.setMockMessageHandler(channel, (message) async {
+      return await handler.handleMessage(message);
+    });
+
+    return handler;
+  }
+}

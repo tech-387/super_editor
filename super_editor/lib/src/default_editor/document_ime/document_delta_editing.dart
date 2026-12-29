@@ -1,18 +1,18 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-import 'package:super_editor/src/core/document.dart';
-import 'package:super_editor/src/core/document_composer.dart';
-import 'package:super_editor/src/core/document_layout.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/core/editor.dart';
-import 'package:super_editor/src/default_editor/common_editor_operations.dart';
-import 'package:super_editor/src/default_editor/multi_node_editing.dart';
-import 'package:super_editor/src/default_editor/selection_upstream_downstream.dart';
-import 'package:super_editor/src/default_editor/text.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/platforms/platform.dart';
-
-import 'document_serialization.dart';
+import "package:collection/collection.dart";
+import "package:flutter/foundation.dart";
+import "package:flutter/services.dart";
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/document_composer.dart";
+import "package:super_editor/src/core/document_layout.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/core/editor.dart";
+import "package:super_editor/src/default_editor/common_editor_operations.dart";
+import "package:super_editor/src/default_editor/document_ime/document_serialization.dart";
+import "package:super_editor/src/default_editor/multi_node_editing.dart";
+import "package:super_editor/src/default_editor/selection_upstream_downstream.dart";
+import "package:super_editor/src/default_editor/text.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/platforms/platform.dart";
 
 /// Applies software keyboard text deltas to a document.
 class TextDeltasDocumentEditor {
@@ -25,6 +25,7 @@ class TextDeltasDocumentEditor {
     required this.composingRegion,
     required this.commonOps,
     required this.onPerformAction,
+    this.log,
   });
 
   final Editor editor;
@@ -38,18 +39,27 @@ class TextDeltasDocumentEditor {
   /// Handles newlines that are inserted as text, e.g., "\n" in deltas.
   final void Function(TextInputAction) onPerformAction;
 
+  /// A logger that is notified of events specifically to [TextDeltasDocumentEditor],
+  /// which lets apps report those specific events to their own issue tracker.
+  final TextDeltasDocumentEditorLog? log;
+
   late DocumentImeSerializer _serializedDoc;
   late TextEditingValue _previousImeValue;
   TextEditingValue? _nextImeValue;
 
   /// Applies the given [textEditingDeltas] to the [Document].
   void applyDeltas(List<TextEditingDelta> textEditingDeltas) {
-    editorImeLog.info("Applying ${textEditingDeltas.length} IME deltas to document");
-
-    editorImeDeltasLog.fine("Incoming deltas:");
-    for (final delta in textEditingDeltas) {
-      editorImeDeltasLog.fine(delta);
+    // Check for GBoard aggressive trailing space deletion, which prevents
+    // inserting a paragraph after an empty paragraph.
+    final isGBoardNewlineSpaceRemoval = _isGBoardTrailingSpaceRemoval(textEditingDeltas);
+    if (isGBoardNewlineSpaceRemoval) {
+      log?.onGBoardNewlineTrailingSpaceRemoval(textEditingDeltas);
+      return;
     }
+
+    editorImeLog.info("Applying ${textEditingDeltas.length} IME deltas to document");
+    editorImeDeltasLog.fine("Incoming deltas:");
+    textEditingDeltas.forEach(editorImeDeltasLog.fine);
 
     // Apply deltas to the document.
     editorImeLog.fine("Serializing document to perform IME operations");
@@ -71,35 +81,93 @@ class TextDeltasDocumentEditor {
     // application is considered a single undo-able change.
     editor.startTransaction();
 
-    for (final delta in textEditingDeltas) {
-      editorImeLog.info("---------------------------------------------------");
+    try {
+      for (final delta in textEditingDeltas) {
+        editorImeLog
+          ..info("---------------------------------------------------")
+          ..info("Applying delta: $delta");
 
-      editorImeLog.info("Applying delta: $delta");
+        _nextImeValue = delta.apply(_previousImeValue);
+        if (delta is TextEditingDeltaInsertion) {
+          _applyInsertion(delta);
+        } else if (delta is TextEditingDeltaReplacement) {
+          _applyReplacement(delta);
+        } else if (delta is TextEditingDeltaDeletion) {
+          _applyDeletion(delta);
+        } else if (delta is TextEditingDeltaNonTextUpdate) {
+          _applyNonTextChange(delta);
+        } else {
+          editorImeLog.shout("Unknown IME delta type: ${delta.runtimeType}");
+        }
 
-      _nextImeValue = delta.apply(_previousImeValue);
-      if (delta is TextEditingDeltaInsertion) {
-        _applyInsertion(delta);
-      } else if (delta is TextEditingDeltaReplacement) {
-        _applyReplacement(delta);
-      } else if (delta is TextEditingDeltaDeletion) {
-        _applyDeletion(delta);
-      } else if (delta is TextEditingDeltaNonTextUpdate) {
-        _applyNonTextChange(delta);
-      } else {
-        editorImeLog.shout("Unknown IME delta type: ${delta.runtimeType}");
+        editorImeLog.info("---------------------------------------------------");
       }
-
-      editorImeLog.info("---------------------------------------------------");
+    } on FailedToMapImePositionToDocumentPositionException catch (exception, stacktrace) {
+      // We fail silently on this error due to a Samsung delta ordering issue. When the user
+      // presses `newline` button, we receive 2 events, but in the wrong order. We *should*
+      // receive:
+      //
+      //  1. Text replacement for upstream word auto-correction
+      //  2. `ENTER` key pressed
+      //
+      // But what we get is:
+      //
+      //  1. `ENTER` key pressed
+      //  2. Text replacement for upstream word auto-correction (which is now in previous paragraph)
+      //
+      // The best we can do is stop the delta applications right now, serialize what we've got
+      // and send our current state to the IME to get us back in sync. This might still erase
+      // some changes that the user applied, but hopefully the editor will continue to respond
+      // to future input.
+      //
+      // Note: We added this specifically to get around a Samsung bug (https://github.com/Flutter-Bounty-Hunters/super_editor/issues/2979)
+      // but this error could appear for any number of reasons, and so there may be situations in which
+      // we shouldn't swallow this error. If we find those, update this logic accordingly.
+      log?.onFailedToMapImePositionToDocumentPosition(exception, stacktrace);
+    } on FailedToMapDocumentPositionToImePositionException catch (exception, stacktrace) {
+      // We added this catch at the same time as `FailedToMapImePositionToDocumentPositionException`.
+      // The other catch was added for a specific Samsung bug. That bug doesn't trigger this
+      // exception, nor have we seen this exception elsewhere, but I thought that if we're going
+      // to swallow and short-circuit deltas when the mapping fails one direction, then we should
+      // do the same thing in the other direction.
+      //
+      // The hope is that if we ever fail to map from the document to the IME, we short-circuit
+      // here and immediately send our current document to the IME, thus returning the IME to a
+      // valid state for future editing. Similar to the other error that we swallow, by swallowing
+      // this one, there might be missed content changes from the user's perspective. However, it's
+      // more important that we keep a working editor than that we avoid the appearance of buggy input.
+      log?.onFailedToMapDocumentPositionToImePosition(exception, stacktrace);
+    } catch (exception, stacktrace) {
+      // This is an unknown error, and therefore it would be dangerous to swallow it. Rethrow it
+      // so that apps can catch this issue, and also maybe report it to their issue tracker.
+      log?.onFailedToApplyDeltasForUnknownReason(exception, stacktrace);
+      rethrow;
+    } finally {
+      // We must always end the transaction, even if an error occurred. Otherwise, we'll get
+      // stuck with an open transaction and the editor will never stabilize.
+      //
+      // End the editor transaction for all deltas in this call.
+      editorImeLog.info("Done with deltas. Ending transaction.");
+      editor.endTransaction();
     }
+
+    // Re-serialize document after end of transaction because reactions may have
+    // run and further changed it.
+    _serializedDoc = DocumentImeSerializer(
+      document,
+      selection.value!,
+      composingRegion.value,
+    );
 
     // Update the editor's IME composing region based on the composing region
     // for the last delta. If the version of our document serialized hidden
     // characters in the IME, adjust for those hidden characters before setting
     // the IME composing region.
-    editorImeLog.fine("After applying all deltas, converting the final composing region to a document range.");
-    editorImeLog.fine("Raw IME delta composing region: ${textEditingDeltas.last.composing}");
+    editorImeLog
+      ..fine("After applying all deltas, converting the final composing region to a document range.")
+      ..fine("Raw IME delta composing region: ${textEditingDeltas.last.composing}");
 
-    DocumentRange? docComposingRegion = _calculateNewComposingRegion(textEditingDeltas);
+    final DocumentRange? docComposingRegion = _calculateNewComposingRegion(textEditingDeltas);
 
     if (docComposingRegion != composingRegion.value) {
       editor.execute([
@@ -110,18 +178,99 @@ class TextDeltasDocumentEditor {
     }
     editorImeLog.fine("Document composing region: ${composingRegion.value}");
 
-    // End the editor transaction for all deltas in this call.
-    editor.endTransaction();
-
     _nextImeValue = null;
   }
 
+  /// Returns `true` if we believe the given batch of [deltas] represent a GBoard
+  /// automatically deleting the trailing space of an empty paragraph when the user
+  /// presses "newline".
+  ///
+  /// ## Explanation of Problem
+  /// We encode empty paragraphs as ". ". We do this for two reasons:
+  ///
+  ///  1. We need some non-empty content so we can detect a "backspace" at the beginning
+  ///     of a paragraph.
+  ///  2. We need to trick the IME into giving us auto-capitalization, which happens
+  ///     naturally after the end of a sentence, hence the ". ".
+  ///
+  /// Our hidden ". " encoding works fine almost everywhere, and it almost call cases.
+  /// The except is when the user tries press "newline" on a GBoard. the GBoard interprets
+  /// this situation as the user going to a new line while leaving a dangling space after
+  /// the end of a sentence, and therefore the GBoard tries to remove that space.
+  ///
+  /// Example of deltas in a real interaction:
+  ///
+  /// ```text
+  /// TextEditingDeltaNonTextUpdate - old text: '. ', offset: 2
+  /// TextEditingDeltaNonTextUpdate - old text: '. ', offset: 2
+  /// TextEditingDeltaNonTextUpdate - old text: '. ', offset: 2
+  /// TextEditingDeltaNonTextUpdate - old text: '. ', offset: 2
+  /// TextEditingDeltaNonTextUpdate - old text: '. ', offset: 2
+  /// TextEditingDeltaNonTextUpdate - old text: '. ', offset: 2
+  /// TextEditingDeltaDeletion - old text: '. ', offset: 1
+  /// ```
+  ///
+  /// We don't know for sure why there are so many repeat non-text updates. This might be
+  /// a consequence of how the GBoard IME reporting implementation works with Flutter's
+  /// batching system.
+  bool _isGBoardTrailingSpaceRemoval(List<TextEditingDelta> deltas) {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      // As far as we know, this issue only happens on GBoards, which only runs
+      // on Android. iOS legitimately uses deltas for almost everything, including
+      // backspace deletion, so we have to very careful if we don't gate this on
+      // the platform.
+      return false;
+    }
+
+    if (deltas.length < 2) {
+      // We expect at least 2 deltas when the GBoard tries to remove a trailing space.
+      return false;
+    }
+
+    final lastDelta = deltas.last;
+    if (lastDelta is! TextEditingDeltaDeletion) {
+      // We expect the last delta to be a trailing space deletion, but this one isn't
+      // a deletion at all.
+      return false;
+    }
+
+    final deltasBeforeDeletion = deltas.sublist(0, deltas.length - 1);
+    if (deltasBeforeDeletion.firstWhereOrNull((delta) => delta is! TextEditingDeltaNonTextUpdate) != null) {
+      // We expect all deltas before the deletion to be repeated composing region changes.
+      // But in this case, there are some mutating deltas (insert, replace, delete) before the
+      // final deletion. So this isn't an automatic GBoard space removal in an empty paragraph.
+      return false;
+    }
+
+    for (final nonTextDelta in deltasBeforeDeletion) {
+      // We expect the reported text in every non-text delta to be an empty paragraph encoding.
+      if (nonTextDelta.oldText != ". ") {
+        // This delta has a text value that isn't an empty paragraph, so this looks like
+        // some other kind of delta batch.
+        return false;
+      }
+
+      if (!nonTextDelta.selection.isCollapsed) {
+        // When iOS backspaces with a delta at the start of a paragraph, it reports
+        // a selection from offset 1 -> 2. Even though we're gating this whole method
+        // on the Android platform, we explicitly exclude this situation as well, just
+        // in case.
+        return false;
+      }
+    }
+
+    // We believe that this situation represents the GBoard auto-deleting the trailing
+    // space in an empty paragraph, because we encode an empty paragraph as ". ".
+    return true;
+  }
+
   void _applyInsertion(TextEditingDeltaInsertion delta) {
-    editorImeLog.fine('Inserted text: "${delta.textInserted}"');
-    editorImeLog.fine("Insertion offset: ${delta.insertionOffset}");
-    editorImeLog.fine("Selection: ${delta.selection}");
-    editorImeLog.fine("Composing: ${delta.composing}");
-    editorImeLog.fine('Old text: "${delta.oldText}"');
+    editorImeLog
+      ..fine('Inserted text: "${delta.textInserted}"')
+      ..fine("Insertion offset: ${delta.insertionOffset}")
+      ..fine("Selection: ${delta.selection}")
+      ..fine("Composing: ${delta.composing}")
+      ..fine('Old text: "${delta.oldText}"');
 
     if (delta.textInserted == "\n") {
       // On iOS native and Android Web, newlines are reported here and also to performAction().
@@ -158,7 +307,7 @@ class TextDeltasDocumentEditor {
       affinity: delta.selection.affinity,
     );
 
-    if (delta.textInserted == ' ' && _serializedDoc.isPositionInsidePlaceholder(insertionPosition)) {
+    if (delta.textInserted == " " && _serializedDoc.isPositionInsidePlaceholder(insertionPosition)) {
       // The IME is trying to insert a space inside the invisible range. This is a situation that happens
       // on iOS when the user is composing a character at the beginning of a node using a korean keyboard.
       // The IME deletes the first visible character and the space from the invisible characters,
@@ -173,6 +322,7 @@ class TextDeltasDocumentEditor {
     final insertionSelection = _serializedDoc.imeToDocumentSelection(
       TextSelection.fromPosition(insertionPosition),
     )!;
+    // FIXME: ClickUp is getting NPE's on this line ^ (from Sentry error reports)
 
     // Update the local IME value that changes with each delta.
     _previousImeValue = delta.apply(_previousImeValue);
@@ -189,12 +339,13 @@ class TextDeltasDocumentEditor {
   }
 
   void _applyReplacement(TextEditingDeltaReplacement delta) {
-    editorImeLog.fine("Text replaced: '${delta.textReplaced}'");
-    editorImeLog.fine("Replacement text: '${delta.replacementText}'");
-    editorImeLog.fine("Replaced range: ${delta.replacedRange}");
-    editorImeLog.fine("Selection: ${delta.selection}");
-    editorImeLog.fine("Composing: ${delta.composing}");
-    editorImeLog.fine('Old text: "${delta.oldText}"');
+    editorImeLog
+      ..fine("Text replaced: '${delta.textReplaced}'")
+      ..fine("Replacement text: '${delta.replacementText}'")
+      ..fine("Replaced range: ${delta.replacedRange}")
+      ..fine("Selection: ${delta.selection}")
+      ..fine("Composing: ${delta.composing}")
+      ..fine('Old text: "${delta.oldText}"');
 
     if (delta.replacementText == "\n") {
       // On iOS native and Android Web, newlines are reported here and also to performAction().
@@ -248,12 +399,13 @@ class TextDeltasDocumentEditor {
   }
 
   void _applyNonTextChange(TextEditingDeltaNonTextUpdate delta) {
-    editorImeLog.fine("Non-text change:");
-    editorImeLog.fine("OS-side selection - ${delta.selection}");
-    editorImeLog.fine("OS-side composing - ${delta.composing}");
+    editorImeLog
+      ..fine("Non-text change:")
+      ..fine("OS-side selection - ${delta.selection}")
+      ..fine("OS-side composing - ${delta.composing}");
 
-    DocumentSelection? docSelection = _calculateNewDocumentSelection(delta);
-    DocumentRange? docComposingRegion = _calculateNewComposingRegion([delta]);
+    var docSelection = _calculateNewDocumentSelection(delta);
+    final DocumentRange? docComposingRegion = _calculateNewComposingRegion([delta]);
 
     if (docSelection != null) {
       // We got a selection from the platform.
@@ -291,6 +443,15 @@ class TextDeltasDocumentEditor {
       return documentSelection;
     }
 
+    if (documentSelection.isCollapsed) {
+      // A caret never means "Select all". This check matters for an empty node,
+      // whose beginning and end are the same position, so a caret in it would
+      // otherwise look like a selection of the entire node. iOS reports a caret
+      // like that whenever it sends a selection change, e.g., right after the
+      // user moves the floating cursor onto an empty paragraph.
+      return documentSelection;
+    }
+
     final extentNode = document.getNodeById(documentSelection.extent.nodeId)!;
     final isWholeNodeSelected = documentSelection.start.nodeId == documentSelection.end.nodeId &&
         documentSelection.start.nodePosition == extentNode.beginningPosition &&
@@ -316,9 +477,9 @@ class TextDeltasDocumentEditor {
   }
 
   void insert(DocumentSelection insertionSelection, String textInserted) {
-    editorImeLog.fine('Inserting "$textInserted" at position "$insertionSelection"');
     editorImeLog
-        .fine("Updating the Document Composer's selection to place caret at insertion offset:\n$insertionSelection");
+      ..fine('Inserting "$textInserted" at position "$insertionSelection"')
+      ..fine("Updating the Document Composer's selection to place caret at insertion offset:\n$insertionSelection");
     final selectionBeforeInsertion = selection.value;
 
     editorImeLog.fine("Inserting the text at the Document Composer's selection");
@@ -344,41 +505,44 @@ class TextDeltasDocumentEditor {
     DocumentPosition insertionPosition,
     String text,
   ) {
-    editorOpsLog.fine('Attempting to insert "$text" at position: $insertionPosition');
+    var position = insertionPosition;
 
-    DocumentNode? insertionNode = document.getNodeById(insertionPosition.nodeId);
+    editorOpsLog.fine('Attempting to insert "$text" at position: $position');
+
+    DocumentNode? insertionNode = document.getNodeById(position.nodeId);
     if (insertionNode == null) {
-      editorOpsLog.warning('Attempted to insert text using a non-existing node');
+      editorOpsLog.warning("Attempted to insert text using a non-existing node");
       return false;
     }
 
-    if (insertionPosition.nodePosition is UpstreamDownstreamNodePosition) {
+    if (position.nodePosition is UpstreamDownstreamNodePosition) {
       editorOpsLog.fine("The selected position is an UpstreamDownstreamPosition. Inserting new paragraph first.");
       editor.execute([InsertNewlineAtCaretRequest()]);
 
       // After inserting a block level new line, the selection changes to another node.
       // Therefore, we need to update the insertion position.
       insertionNode = document.getNodeById(selection.value!.extent.nodeId)!;
-      insertionPosition = DocumentPosition(nodeId: insertionNode.id, nodePosition: insertionNode.endPosition);
+      position = DocumentPosition(nodeId: insertionNode.id, nodePosition: insertionNode.endPosition);
     }
 
-    if (insertionNode is! TextNode || insertionPosition.nodePosition is! TextNodePosition) {
+    if (insertionNode is! TextNode || position.nodePosition is! TextNodePosition) {
       editorOpsLog.fine(
-          "Couldn't insert text because Super Editor doesn't know how to handle a node of type: $insertionNode, with position: ${insertionPosition.nodePosition}");
+          "Couldn't insert text because Super Editor doesn't know how to handle a node of type: $insertionNode, with position: ${position.nodePosition}");
       return false;
     }
 
-    editorOpsLog.fine("Executing text insertion command.");
-    editorOpsLog.finer("Text before insertion: '${insertionNode.text.toPlainText()}'");
+    editorOpsLog
+      ..fine("Executing text insertion command.")
+      ..finer("Text before insertion: '${insertionNode.text.toPlainText()}'");
     editor.execute([
-      if (selection.value != DocumentSelection.collapsed(position: insertionPosition))
+      if (selection.value != DocumentSelection.collapsed(position: position))
         ChangeSelectionRequest(
-          DocumentSelection.collapsed(position: insertionPosition),
+          DocumentSelection.collapsed(position: position),
           SelectionChangeType.placeCaret,
           SelectionReason.userInteraction,
         ),
       InsertTextRequest(
-        documentPosition: insertionPosition,
+        documentPosition: position,
         textToInsert: text,
         attributions: composerPreferences.currentAttributions,
       ),
@@ -407,8 +571,9 @@ class TextDeltasDocumentEditor {
         ),
       ]);
     }
-    editorImeLog.fine("Replacing selection: $replacementSelection");
-    editorImeLog.fine('With text: "$replacementText"');
+    editorImeLog
+      ..fine("Replacing selection: $replacementSelection")
+      ..fine('With text: "$replacementText"');
 
     if (replacementText == "\n") {
       onPerformAction(TextInputAction.newline);
@@ -435,11 +600,28 @@ class TextDeltasDocumentEditor {
       // that there's more content before this node. Instruct the editor
       // to run a delete action upstream, which will take the desired
       // "backspace" behavior at the start of this node.
-      editor.execute([
-        DeleteUpstreamAtBeginningOfNodeRequest(
-          document.getNodeById(selection.value!.extent.nodeId)!,
-        ),
-      ]);
+
+      final node = editor.document.getNodeById(selection.value!.extent.nodeId);
+
+      // Before adding `AttachmentListNode` and `EditableDocumentNode` we were
+      // running the explicit "delete upstream at beginning of node" request.
+      // To prevent breaking those, we only run the generic "delete upstream
+      // request" when editing an `EditableDocumentNode`.
+      // TODO: Convert the other nodes to `EditableDocumentNode` and then
+      //       get rid of the need for an explicit "delete upstream at beginning
+      //       of node" request.
+      if (node is EditableDocumentNode) {
+        editor.execute([
+          const DeleteUpstreamRequest(),
+        ]);
+      } else {
+        editor.execute([
+          DeleteUpstreamAtBeginningOfNodeRequest(
+            document.getNodeById(selection.value!.extent.nodeId)!,
+          ),
+        ]);
+      }
+
       return;
     }
 
@@ -468,7 +650,7 @@ class TextDeltasDocumentEditor {
     // communication between the IME and the app text editing state, we have
     // to handle the update with a bit of extra tracking. See below...
     editorOpsLog.fine("Inserting block-level newline");
-    assert(selection.value != null && selection.value!.isCollapsed);
+    assert(selection.value != null && selection.value!.isCollapsed, "Inserting a block-level newline requires a collapsed selection, but the selection was ${selection.value}");
 
     // Log the node that will receive the newline. We only care about node
     // splits, which only happens with text nodes.
@@ -574,5 +756,64 @@ class TextDeltasDocumentEditor {
     }
 
     return _serializedDoc.imeToDocumentRange(lastDelta.composing);
+  }
+}
+
+abstract class TextDeltasDocumentEditorLog {
+  void onGBoardNewlineTrailingSpaceRemoval(List<TextEditingDelta> textEditingDeltas);
+
+  void onFailedToMapImePositionToDocumentPosition(
+    FailedToMapImePositionToDocumentPositionException exception,
+    StackTrace stacktrace,
+  );
+
+  void onFailedToMapDocumentPositionToImePosition(
+    FailedToMapDocumentPositionToImePositionException exception,
+    StackTrace stacktrace,
+  );
+
+  void onFailedToApplyDeltasForUnknownReason(Object exception, StackTrace stacktrace);
+}
+
+class ConsolePrintTextDeltasDocumentEditorLog implements TextDeltasDocumentEditorLog {
+  const ConsolePrintTextDeltasDocumentEditorLog();
+
+  @override
+  void onGBoardNewlineTrailingSpaceRemoval(List<TextEditingDelta> textEditingDeltas) {
+    editorImeLog.fine("Detected a GBoard newline trailing space removal. Deltas:");
+    for (final delta in textEditingDeltas) {
+      editorImeLog
+          .fine(" > ${delta.runtimeType} - old text: ${delta.oldText}, selection: ${delta.selection.extentOffset}");
+    }
+  }
+
+  @override
+  void onFailedToMapImePositionToDocumentPosition(
+    FailedToMapImePositionToDocumentPositionException exception,
+    StackTrace stacktrace,
+  ) {
+    editorImeLog
+      ..warning("Failed to apply some deltas due to bad IME-to-document mapping.")
+      ..warning(exception)
+      ..warning("$stacktrace");
+  }
+
+  @override
+  void onFailedToMapDocumentPositionToImePosition(
+    FailedToMapDocumentPositionToImePositionException exception,
+    StackTrace stacktrace,
+  ) {
+    editorImeLog
+      ..warning("Failed to apply some deltas due to bad document-to-IME mapping.")
+      ..warning(exception)
+      ..warning("$stacktrace");
+  }
+
+  @override
+  void onFailedToApplyDeltasForUnknownReason(Object exception, StackTrace stacktrace) {
+    editorImeLog
+      ..shout("Unknown exception while applying deltas:")
+      ..shout(exception)
+      ..shout(stacktrace);
   }
 }

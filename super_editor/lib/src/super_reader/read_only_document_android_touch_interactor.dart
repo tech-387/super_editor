@@ -1,45 +1,42 @@
-import 'dart:async';
-import 'dart:math';
+import "dart:async";
+import "dart:math";
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
-import 'package:follow_the_leader/follow_the_leader.dart';
-import 'package:super_editor/src/core/document.dart';
-import 'package:super_editor/src/core/document_composer.dart';
-import 'package:super_editor/src/core/document_layout.dart';
-import 'package:super_editor/src/core/document_selection.dart';
-import 'package:super_editor/src/default_editor/document_gestures_touch_android.dart';
-import 'package:super_editor/src/document_operations/selection_operations.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/blinking_caret.dart';
-import 'package:super_editor/src/infrastructure/document_gestures.dart';
-import 'package:super_editor/src/infrastructure/document_gestures_interaction_overrides.dart';
-import 'package:super_editor/src/infrastructure/documents/selection_leader_document_layer.dart';
-import 'package:super_editor/src/infrastructure/flutter/build_context.dart';
-import 'package:super_editor/src/infrastructure/flutter/eager_pan_gesture_recognizer.dart';
-import 'package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart';
-import 'package:super_editor/src/infrastructure/flutter/overlay_with_groups.dart';
-import 'package:super_editor/src/infrastructure/multi_tap_gesture.dart';
-import 'package:super_editor/src/infrastructure/platforms/android/android_document_controls.dart';
-import 'package:super_editor/src/infrastructure/platforms/android/long_press_selection.dart';
-import 'package:super_editor/src/infrastructure/platforms/android/magnifier.dart';
-import 'package:super_editor/src/infrastructure/platforms/android/selection_handles.dart';
-import 'package:super_editor/src/infrastructure/platforms/mobile_documents.dart';
-import 'package:super_editor/src/infrastructure/platforms/platform.dart';
-import 'package:super_editor/src/infrastructure/render_sliver_ext.dart';
-import 'package:super_editor/src/infrastructure/signal_notifier.dart';
-import 'package:super_editor/src/infrastructure/sliver_hybrid_stack.dart';
-import 'package:super_editor/src/infrastructure/toolbar_position_delegate.dart';
-import 'package:super_editor/src/infrastructure/touch_controls.dart';
-import 'package:super_editor/src/super_reader/reader_context.dart';
-import 'package:super_editor/src/super_textfield/metrics.dart';
-import 'package:super_text_layout/super_text_layout.dart';
-
-import '../core/editor.dart';
-import '../default_editor/text_tools.dart';
+import "package:flutter/gestures.dart";
+import "package:flutter/rendering.dart";
+import "package:flutter/services.dart";
+import "package:follow_the_leader/follow_the_leader.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/core/document.dart";
+import "package:super_editor/src/core/document_composer.dart";
+import "package:super_editor/src/core/document_layout.dart";
+import "package:super_editor/src/core/document_selection.dart";
+import "package:super_editor/src/default_editor/document_gestures_touch_android.dart";
+import "package:super_editor/src/default_editor/text_tools.dart";
+import "package:super_editor/src/document_operations/selection_operations.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/blinking_caret.dart";
+import "package:super_editor/src/infrastructure/document_context.dart";
+import "package:super_editor/src/infrastructure/document_gestures.dart";
+import "package:super_editor/src/infrastructure/document_gestures_interaction_overrides.dart";
+import "package:super_editor/src/infrastructure/documents/selection_leader_document_layer.dart";
+import "package:super_editor/src/infrastructure/flutter/build_context.dart";
+import "package:super_editor/src/infrastructure/flutter/eager_pan_gesture_recognizer.dart";
+import "package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart";
+import "package:super_editor/src/infrastructure/flutter/overlay_with_groups.dart";
+import "package:super_editor/src/infrastructure/multi_tap_gesture.dart";
+import "package:super_editor/src/infrastructure/platforms/android/android_document_controls.dart";
+import "package:super_editor/src/infrastructure/platforms/android/long_press_selection.dart";
+import "package:super_editor/src/infrastructure/platforms/android/magnifier.dart";
+import "package:super_editor/src/infrastructure/platforms/android/selection_handles.dart";
+import "package:super_editor/src/infrastructure/platforms/mobile_documents.dart";
+import "package:super_editor/src/infrastructure/platforms/platform.dart";
+import "package:super_editor/src/infrastructure/render_sliver_ext.dart";
+import "package:super_editor/src/infrastructure/signal_notifier.dart";
+import "package:super_editor/src/infrastructure/sliver_hybrid_stack.dart";
+import "package:super_editor/src/infrastructure/toolbar_position_delegate.dart";
+import "package:super_editor/src/infrastructure/touch_controls.dart";
+import "package:super_editor/src/super_textfield/metrics.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
 /// Read-only document gesture interactor that's designed for Android touch input, e.g.,
 /// drag to scroll, and handles to control selection.
@@ -51,7 +48,7 @@ import '../default_editor/text_tools.dart';
 /// selection, or double/triple tap to select content.
 class ReadOnlyAndroidDocumentTouchInteractor extends StatefulWidget {
   const ReadOnlyAndroidDocumentTouchInteractor({
-    Key? key,
+    super.key,
     required this.focusNode,
     this.tapRegionGroupId,
     required this.readerContext,
@@ -68,14 +65,14 @@ class ReadOnlyAndroidDocumentTouchInteractor extends StatefulWidget {
     this.showDebugPaint = false,
     this.overlayController,
     required this.child,
-  }) : super(key: key);
+  });
 
   final FocusNode focusNode;
 
   /// {@macro super_reader_tap_region_group_id}
   final String? tapRegionGroupId;
 
-  final SuperReaderContext readerContext;
+  final DocumentContext readerContext;
 
   final GlobalKey documentKey;
   final DocumentLayout Function() getDocumentLayout;
@@ -142,11 +139,11 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
   final _magnifierFocalPointLink = LeaderLink();
 
   late DragHandleAutoScroller _handleAutoScrolling;
-  Offset? _globalStartDragOffset;
+  late Offset _globalStartDragOffset;
   Offset? _dragStartInDoc;
   Offset? _startDragPositionOffset;
   double? _dragStartScrollOffset;
-  Offset? _globalDragOffset;
+  late Offset _globalDragOffset;
   Offset? _dragEndInInteractor;
   SelectionHandleType? _handleType;
 
@@ -159,7 +156,7 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
   AndroidDocumentLongPressSelectionStrategy? _longPressStrategy;
   final _longPressMagnifierGlobalOffset = ValueNotifier<Offset?>(null);
 
-  final _interactor = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _interactor = GlobalKey();
 
   @override
   void initState() {
@@ -329,7 +326,7 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
     }
 
     // Determines the offset of the editor in the viewport coordinate
-    final editorBox = widget.documentKey.currentContext!.findRenderObject() as RenderSliver;
+    final editorBox = widget.documentKey.currentContext!.findRenderObject()! as RenderSliver;
     final editorInViewportOffset = viewportBox.localToGlobal(Offset.zero) - editorBox.localToGlobal(Offset.zero);
 
     // Determines the offset of the handle in the viewport coordinate
@@ -431,7 +428,7 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
   RenderBox get viewportBox => context.findViewportBox();
 
   /// Returns the render box for the interactor gesture detector.
-  RenderBox get interactorBox => _interactor.currentContext!.findRenderObject() as RenderBox;
+  RenderBox get interactorBox => _interactor.currentContext!.findRenderObject()! as RenderBox;
 
   Offset _getDocumentOffsetFromGlobalOffset(Offset globalOffset) {
     return _docLayout.getDocumentOffsetFromAncestorOffset(globalOffset);
@@ -460,7 +457,6 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
     );
   }
 
-  bool _wasScrollingOnTapDown = false;
   void _onTapDown(TapDownDetails details) {
     final position = scrollPosition;
     if (position is ScrollPositionWithSingleContext) {
@@ -519,13 +515,6 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
       _editingController.allowHandles();
       _overlayPortalRebuildSignal.notifyListeners();
 
-      return;
-    }
-
-    if (_wasScrollingOnTapDown) {
-      // The scrollable was scrolling when the user touched down. We expect that the
-      // touch down stopped the scrolling momentum. We don't want to take any further
-      // action on this touch event. The user will tap again to change the selection.
       return;
     }
 
@@ -692,7 +681,7 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
     // the ancestor scrollable, despite the fact that the user's
     // finger/mouse position hasn't changed.
     _dragStartScrollOffset = scrollPosition.pixels;
-    _startDragPositionOffset = _dragStartInDoc!;
+    _startDragPositionOffset = _dragStartInDoc;
 
     if (_isLongPressInProgress) {
       _longPressStrategy!.onLongPressDragStart(details);
@@ -712,24 +701,25 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
   }
 
   void _onPanUpdate(DragUpdateDetails details) {
-    if (_isLongPressInProgress) {
-      _globalDragOffset = details.globalPosition;
-
-      final fingerDragDelta = _globalDragOffset! - _globalStartDragOffset!;
-      final scrollDelta = _dragStartScrollOffset! - scrollPosition.pixels;
-      final fingerDocumentOffset = _docLayout.getDocumentOffsetFromAncestorOffset(details.globalPosition);
-      final fingerDocumentPosition = _docLayout.getDocumentPositionNearestToOffset(
-        _startDragPositionOffset! + fingerDragDelta - Offset(0, scrollDelta),
-      );
-      _longPressStrategy!.onLongPressDragUpdate(fingerDocumentOffset, fingerDocumentPosition);
+    if (!_isLongPressInProgress) {
       return;
     }
+
+    _globalDragOffset = details.globalPosition;
+
+    final fingerDragDelta = _globalDragOffset - _globalStartDragOffset;
+    final scrollDelta = _dragStartScrollOffset! - scrollPosition.pixels;
+    final fingerDocumentOffset = _docLayout.getDocumentOffsetFromAncestorOffset(details.globalPosition);
+    final fingerDocumentPosition = _docLayout.getDocumentPositionNearestToOffset(
+      _startDragPositionOffset! + fingerDragDelta - Offset(0, scrollDelta),
+    );
+    _longPressStrategy!.onLongPressDragUpdate(fingerDocumentOffset, fingerDocumentPosition);
   }
 
   void _updateLongPressSelection(DocumentSelection newSelection) {
     if (newSelection != widget.readerContext.composer.selection) {
       _setSelection(newSelection);
-      HapticFeedback.lightImpact();
+      unawaited(HapticFeedback.lightImpact());
     }
 
     // Note: this needs to happen even when the selection doesn't change, in case
@@ -804,12 +794,10 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
         _handleType = selectionAffinity == TextAffinity.downstream
             ? SelectionHandleType.upstream
             : SelectionHandleType.downstream;
-        break;
       case HandleType.downstream:
         _handleType = selectionAffinity == TextAffinity.downstream
             ? SelectionHandleType.downstream
             : SelectionHandleType.upstream;
-        break;
     }
 
     _globalStartDragOffset = globalOffset;
@@ -853,7 +841,7 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
   }
 
   void _updateSelectionForNewDragHandleLocation() {
-    final docDragDelta = _globalDragOffset! - _globalStartDragOffset!;
+    final docDragDelta = _globalDragOffset - _globalStartDragOffset;
     final dragScrollDelta = _dragStartScrollOffset! - scrollPosition.pixels;
     final docDragPosition = _docLayout
         .getDocumentPositionNearestToOffset(_startDragPositionOffset! + docDragDelta - Offset(0, dragScrollDelta));
@@ -919,11 +907,9 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
       case SelectionHandleType.upstream:
         basePosition = dragPosition;
         extentPosition = widget.readerContext.composer.selection!.extent;
-        break;
       case SelectionHandleType.downstream:
         basePosition = widget.readerContext.composer.selection!.base;
         extentPosition = dragPosition;
-        break;
     }
 
     _setSelection(DocumentSelection(
@@ -948,8 +934,8 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
     final baseHandleRect = _docLayout.getRectForPosition(selection.base)!;
     final extentHandleRect = _docLayout.getRectForPosition(selection.extent)!;
     final affinity = widget.readerContext.document.getAffinityBetween(base: selection.base, extent: selection.extent);
-    late Rect upstreamHandleRect = affinity == TextAffinity.downstream ? baseHandleRect : extentHandleRect;
-    late Rect downstreamHandleRect = affinity == TextAffinity.downstream ? extentHandleRect : baseHandleRect;
+    late final upstreamHandleRect = affinity == TextAffinity.downstream ? baseHandleRect : extentHandleRect;
+    late final downstreamHandleRect = affinity == TextAffinity.downstream ? extentHandleRect : baseHandleRect;
 
     _editingController
       ..removeCaret()
@@ -1035,7 +1021,7 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
 
   @override
   Widget build(BuildContext context) {
-    final gestureSettings = MediaQuery.maybeOf(context)?.gestureSettings;
+    final gestureSettings = MediaQuery.maybeGestureSettingsOf(context);
     return SliverHybridStack(
       fillViewport: widget.fillViewport,
       children: [
@@ -1044,7 +1030,7 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
           behavior: HitTestBehavior.translucent,
           gestures: <Type, GestureRecognizerFactory>{
             TapSequenceGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapSequenceGestureRecognizer>(
-              () => TapSequenceGestureRecognizer(),
+              TapSequenceGestureRecognizer.new,
               (TapSequenceGestureRecognizer recognizer) {
                 recognizer
                   ..onTapDown = _onTapDown
@@ -1067,7 +1053,7 @@ class _ReadOnlyAndroidDocumentTouchInteractorState extends State<ReadOnlyAndroid
             behavior: HitTestBehavior.translucent,
             gestures: <Type, GestureRecognizerFactory>{
               EagerPanGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerPanGestureRecognizer>(
-                () => EagerPanGestureRecognizer(),
+                EagerPanGestureRecognizer.new,
                 (EagerPanGestureRecognizer recognizer) {
                   recognizer
                     ..shouldAccept = () {
@@ -1121,7 +1107,7 @@ typedef SelectionChanger = void Function(DocumentSelection? newSelection);
 // TODO: This was moved here from the SuperEditor side. We've removed the need for this from SuperEditor, remove it from SuperReader, too.
 class AndroidDocumentTouchEditingControls extends StatefulWidget {
   const AndroidDocumentTouchEditingControls({
-    Key? key,
+    super.key,
     required this.editingController,
     required this.documentKey,
     required this.documentLayout,
@@ -1133,7 +1119,7 @@ class AndroidDocumentTouchEditingControls extends StatefulWidget {
     this.createOverlayControlsClipper,
     required this.longPressMagnifierGlobalOffset,
     this.showDebugPaint = false,
-  }) : super(key: key);
+  });
 
   final AndroidDocumentGestureEditingController editingController;
 
@@ -1188,12 +1174,12 @@ class _AndroidDocumentTouchEditingControlsState extends State<AndroidDocumentTou
   // somehow getting switched out, or assigned to a different widget, and
   // that was somehow disrupting the callback series. For now, these keys
   // seem to solve the problem.
-  final _collapsedHandleKey = GlobalKey();
-  final _upstreamHandleKey = GlobalKey();
-  final _downstreamHandleKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _collapsedHandleKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _upstreamHandleKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _downstreamHandleKey = GlobalKey();
 
-  bool _isDraggingExpandedHandle = false;
-  bool _isDraggingHandle = false;
+  var _isDraggingExpandedHandle = false;
+  var _isDraggingHandle = false;
   Offset? _localDragOffset;
 
   late BlinkController _caretBlinkController;
@@ -1229,26 +1215,28 @@ class _AndroidDocumentTouchEditingControlsState extends State<AndroidDocumentTou
   }
 
   void _onEditingControllerChange() {
-    if (_prevCaretOffset != widget.editingController.caretTop) {
-      if (widget.editingController.caretTop == null) {
-        _caretBlinkController.stopBlinking();
-      } else {
-        _caretBlinkController.jumpToOpaque();
-      }
-
-      _prevCaretOffset = widget.editingController.caretTop;
+    if (_prevCaretOffset == widget.editingController.caretTop) {
+      return;
     }
+
+    if (widget.editingController.caretTop == null) {
+      _caretBlinkController.stopBlinking();
+    } else {
+      _caretBlinkController.jumpToOpaque();
+    }
+
+    _prevCaretOffset = widget.editingController.caretTop;
   }
 
   void _onCollapsedPanStart(DragStartDetails details) {
-    editorGesturesLog.fine('_onCollapsedPanStart');
+    editorGesturesLog.fine("_onCollapsedPanStart");
 
     setState(() {
       _isDraggingExpandedHandle = false;
       _isDraggingHandle = true;
       // We map global to local instead of using  details.localPosition because
       // this drag event started in a handle, not within this overall widget.
-      _localDragOffset = (context.findRenderObject() as RenderBox).globalToLocal(details.globalPosition);
+      _localDragOffset = (context.findRenderObject()! as RenderBox).globalToLocal(details.globalPosition);
     });
 
     widget.onHandleDragStart?.call(HandleType.collapsed, details.globalPosition);
@@ -1270,12 +1258,12 @@ class _AndroidDocumentTouchEditingControlsState extends State<AndroidDocumentTou
       _isDraggingHandle = true;
       // We map global to local instead of using  details.localPosition because
       // this drag event started in a handle, not within this overall widget.
-      _localDragOffset = (context.findRenderObject() as RenderBox).globalToLocal(details.globalPosition);
+      _localDragOffset = (context.findRenderObject()! as RenderBox).globalToLocal(details.globalPosition);
     });
   }
 
   void _onPanUpdate(DragUpdateDetails details) {
-    editorGesturesLog.fine('_onPanUpdate');
+    editorGesturesLog.fine("_onPanUpdate");
 
     widget.onHandleDragUpdate?.call(details.globalPosition);
 
@@ -1285,17 +1273,17 @@ class _AndroidDocumentTouchEditingControlsState extends State<AndroidDocumentTou
   }
 
   void _onPanEnd(DragEndDetails details) {
-    editorGesturesLog.fine('_onPanEnd');
+    editorGesturesLog.fine("_onPanEnd");
     _onHandleDragEnd();
   }
 
   void _onPanCancel() {
-    editorGesturesLog.fine('_onPanCancel');
+    editorGesturesLog.fine("_onPanCancel");
     _onHandleDragEnd();
   }
 
   void _onHandleDragEnd() {
-    editorGesturesLog.fine('_onHandleDragEnd()');
+    editorGesturesLog.fine("_onHandleDragEnd()");
 
     // TODO: ensure that extent is visible
 
@@ -1317,15 +1305,13 @@ class _AndroidDocumentTouchEditingControlsState extends State<AndroidDocumentTou
           // Remove the keyboard from the space that we occupy so that
           // clipping calculations apply to the expected visual borders,
           // instead of applying underneath the keyboard.
-          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
           child: ClipRect(
             clipper: widget.createOverlayControlsClipper?.call(context),
-            child: SizedBox(
+            child: SizedBox.expand(
               // ^ SizedBox tries to be as large as possible, because
               // a Stack will collapse into nothing unless something
               // expands it.
-              width: double.infinity,
-              height: double.infinity,
               child: Stack(
                 children: [
                   // Build the caret
@@ -1378,8 +1364,8 @@ class _AndroidDocumentTouchEditingControlsState extends State<AndroidDocumentTou
       child: IgnorePointer(
         child: BlinkingCaret(
           controller: _caretBlinkController,
-          caretOffset: const Offset(0, 0),
-          caretHeight: widget.editingController.caretHeight!,
+          caretOffset: Offset.zero,
+          caretHeight: widget.editingController.caretHeight,
           width: 2,
           color: widget.showDebugPaint ? Colors.green : widget.handleColor,
           borderRadius: BorderRadius.zero,
@@ -1393,7 +1379,7 @@ class _AndroidDocumentTouchEditingControlsState extends State<AndroidDocumentTou
   List<Widget> _buildHandles() {
     if (!widget.editingController.shouldDisplayCollapsedHandle &&
         !widget.editingController.shouldDisplayExpandedHandles) {
-      editorGesturesLog.finer('Not building overlay handles because there is no selection');
+      editorGesturesLog.finer("Not building overlay handles because there is no selection");
       // There is no selection. Draw nothing.
       return [];
     }
@@ -1462,12 +1448,17 @@ class _AndroidDocumentTouchEditingControlsState extends State<AndroidDocumentTou
     required Color debugColor,
     required void Function(DragStartDetails) onPanStart,
   }) {
+    // Use the offset to account for the invisible expanded touch region around the handle.
+    final expandedTapRegionOffset = AndroidSelectionHandle.defaultTouchRegionExpansion.topRight *
+        MediaQuery.devicePixelRatioOf(context) *
+        (handleType == HandleType.upstream ? -1 : 1);
+
     return Follower.withOffset(
       key: handleKey,
       link: handleLink,
       leaderAnchor: leaderAnchor,
       followerAnchor: followerAnchor,
-      offset: handleOffset ?? Offset.zero,
+      offset: (handleOffset ?? Offset.zero) + expandedTapRegionOffset,
       showWhenUnlinked: false,
       child: FractionalTranslation(
         translation: handleFractionalTranslation,
@@ -1477,7 +1468,7 @@ class _AndroidDocumentTouchEditingControlsState extends State<AndroidDocumentTou
           onPanUpdate: _onPanUpdate,
           onPanEnd: _onPanEnd,
           onPanCancel: _onPanCancel,
-          child: Container(
+          child: ColoredBox(
             color: widget.showDebugPaint ? Colors.green : Colors.transparent,
             child: AnimatedOpacity(
               opacity: handleType == HandleType.collapsed && widget.editingController.isCollapsedHandleAutoHidden
@@ -1554,8 +1545,8 @@ class _AndroidDocumentTouchEditingControlsState extends State<AndroidDocumentTou
       delegate: ToolbarPositionDelegate(
         // TODO: handle situation where document isn't full screen
         textFieldGlobalOffset: Offset.zero,
-        desiredTopAnchorInTextField: widget.editingController.toolbarTopAnchor!, //toolbarTopAnchor,
-        desiredBottomAnchorInTextField: widget.editingController.toolbarBottomAnchor!, //toolbarBottomAnchor,
+        desiredTopAnchorInTextField: widget.editingController.toolbarTopAnchor!, // toolbarTopAnchor,
+        desiredBottomAnchorInTextField: widget.editingController.toolbarBottomAnchor!, // toolbarBottomAnchor,
         screenPadding: widget.editingController.screenPadding,
       ),
       child: IgnorePointer(

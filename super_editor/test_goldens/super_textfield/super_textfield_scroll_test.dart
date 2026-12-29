@@ -1,28 +1,29 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:golden_toolkit/golden_toolkit.dart';
-import 'package:super_editor/super_editor.dart';
-
-import '../test_tools_goldens.dart';
+import "package:flutter_test/flutter_test.dart";
+import "package:golden_toolkit/golden_toolkit.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_test.dart";
 
 void main() {
-  group('SuperTextField', () {
+  group("SuperTextField", () {
     testGoldensOnAndroid("multi-line accounts for padding when jumping scroll position down", (tester) async {
       final controller = AttributedTextEditingController(
         text: AttributedText("First line\nSecond Line\nThird Line\nFourth Line"),
       );
 
       const description =
-          'A SuperTextField scrolled to the end should have the last line fully visible with space below it';
+          "A SuperTextField scrolled to the end should have the last line fully visible with space below it";
 
-      // Use a Row as a wrapper to fill the available width.
+      // Fill the available width, and place the text field at the start, at its natural height.
       final builder = GoldenBuilder.column(
-        wrap: (child) => Row(
-          children: [child],
+        wrap: (child) => Align(
+          alignment: AlignmentDirectional.centerStart,
+          heightFactor: 1,
+          child: child,
         ),
       )
         ..addScenario(
-          '$description (on Android)',
+          "$description (on Android)",
           _buildTextField(
             textController: controller,
             minLines: 1,
@@ -34,7 +35,7 @@ void main() {
           ),
         )
         ..addScenario(
-          '$description (on iOS)',
+          "$description (on iOS)",
           _buildTextField(
             textController: controller,
             minLines: 1,
@@ -46,7 +47,7 @@ void main() {
           ),
         )
         ..addScenario(
-          '$description  (on Desktop)',
+          "$description  (on Desktop)",
           _buildTextField(
             textController: controller,
             minLines: 1,
@@ -64,7 +65,7 @@ void main() {
       controller.selection = const TextSelection.collapsed(offset: 45);
       await tester.pumpAndSettle();
 
-      await screenMatchesGolden(tester, 'super_textfield_scrolled_down');
+      await screenMatchesGolden(tester, "super_textfield_scrolled_down");
     });
 
     testGoldensOnAndroid("multi-line accounts for padding when jumping scroll position up", (tester) async {
@@ -73,16 +74,18 @@ void main() {
       );
 
       const description =
-          'A SuperTextField scrolled to the beginning should have the first line fully visible with space above it';
+          "A SuperTextField scrolled to the beginning should have the first line fully visible with space above it";
 
-      // Use a Row as a wrapper to fill the available width.
+      // Fill the available width, and place the text field at the start, at its natural height.
       final builder = GoldenBuilder.column(
-        wrap: (child) => Row(
-          children: [child],
+        wrap: (child) => Align(
+          alignment: AlignmentDirectional.centerStart,
+          heightFactor: 1,
+          child: child,
         ),
       )
         ..addScenario(
-          '$description (on Android)',
+          "$description (on Android)",
           _buildTextField(
             textController: controller,
             minLines: 1,
@@ -94,7 +97,7 @@ void main() {
           ),
         )
         ..addScenario(
-          '$description (on iOS)',
+          "$description (on iOS)",
           _buildTextField(
             textController: controller,
             minLines: 1,
@@ -106,7 +109,7 @@ void main() {
           ),
         )
         ..addScenario(
-          '$description (on Desktop)',
+          "$description (on Desktop)",
           _buildTextField(
             textController: controller,
             minLines: 1,
@@ -128,7 +131,7 @@ void main() {
       controller.selection = const TextSelection.collapsed(offset: 0);
       await tester.pumpAndSettle();
 
-      await screenMatchesGolden(tester, 'super_textfield_scrolled_up');
+      await screenMatchesGolden(tester, "super_textfield_scrolled_up");
     });
   });
 }
@@ -155,7 +158,7 @@ Widget _buildTextField({
       child: SuperTextField(
         textController: textController,
         lineHeight: 20,
-        textStyleBuilder: (_) => const TextStyle(fontSize: 20, color: Colors.black, fontFamily: 'Roboto'),
+        textStyleBuilder: (_) => const TextStyle(fontSize: 20, color: Colors.black, fontFamily: "Roboto"),
         minLines: minLines,
         maxLines: maxLines,
         padding: padding,

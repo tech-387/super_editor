@@ -1,35 +1,37 @@
-import 'dart:math';
-import 'dart:ui' as ui;
+import "dart:async";
+import "dart:math";
+import "dart:ui" as ui;
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart' hide SelectableText;
-import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
-import 'package:super_editor/src/core/document_layout.dart';
-import 'package:super_editor/src/default_editor/text_tools.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/actions.dart';
-import 'package:super_editor/src/infrastructure/attributed_text_styles.dart';
-import 'package:super_editor/src/infrastructure/document_gestures_interaction_overrides.dart';
-import 'package:super_editor/src/infrastructure/flutter/build_context.dart';
-import 'package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart';
-import 'package:super_editor/src/infrastructure/flutter/material_scrollbar.dart';
-import 'package:super_editor/src/infrastructure/flutter/text_input_configuration.dart';
-import 'package:super_editor/src/infrastructure/ime_input_owner.dart';
-import 'package:super_editor/src/infrastructure/keyboard.dart';
-import 'package:super_editor/src/infrastructure/multi_listenable_builder.dart';
-import 'package:super_editor/src/infrastructure/multi_tap_gesture.dart';
-import 'package:super_editor/src/infrastructure/platforms/mac/mac_ime.dart';
-import 'package:super_editor/src/infrastructure/platforms/platform.dart';
-import 'package:super_editor/src/infrastructure/text_input.dart';
-import 'package:super_editor/src/super_textfield/infrastructure/text_field_scroller.dart';
-import 'package:super_editor/src/super_textfield/super_textfield.dart';
-import 'package:super_text_layout/super_text_layout.dart';
+import "package:flutter/foundation.dart";
+import "package:flutter/gestures.dart";
+import "package:flutter/scheduler.dart";
+import "package:flutter/services.dart";
+import "package:logging/logging.dart" as logging;
+import "package:material_ui/material_ui.dart" hide SelectableText;
+import "package:super_editor/src/core/document_layout.dart";
+import "package:super_editor/src/default_editor/text_tools.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/actions.dart";
+import "package:super_editor/src/infrastructure/attributed_text_styles.dart";
+import "package:super_editor/src/infrastructure/document_gestures_interaction_overrides.dart";
+import "package:super_editor/src/infrastructure/flutter/build_context.dart";
+import "package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart";
+import "package:super_editor/src/infrastructure/flutter/material_scrollbar.dart";
+import "package:super_editor/src/infrastructure/flutter/text_input_configuration.dart";
+import "package:super_editor/src/infrastructure/ime_input_owner.dart";
+import "package:super_editor/src/infrastructure/keyboard.dart";
+import "package:super_editor/src/infrastructure/multi_listenable_builder.dart";
+import "package:super_editor/src/infrastructure/multi_tap_gesture.dart";
+import "package:super_editor/src/infrastructure/platforms/mac/mac_ime.dart";
+import "package:super_editor/src/infrastructure/platforms/platform.dart";
+import "package:super_editor/src/infrastructure/text_input.dart";
+import "package:super_editor/src/super_textfield/infrastructure/fill_width_if_constrained.dart";
+import "package:super_editor/src/super_textfield/infrastructure/text_field_scroller.dart";
+import "package:super_editor/src/super_textfield/infrastructure/text_field_semantics.dart";
+import "package:super_editor/src/super_textfield/super_textfield.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
-import '../infrastructure/fill_width_if_constrained.dart';
-
-final _log = textFieldLog;
+final logging.Logger _log = textFieldLog;
 
 /// Highly configurable text field intended for web and desktop uses.
 ///
@@ -46,12 +48,13 @@ final _log = textFieldLog;
 /// flavor of a text field.
 class SuperDesktopTextField extends StatefulWidget {
   const SuperDesktopTextField({
-    Key? key,
+    super.key,
     this.focusNode,
     this.tapRegionGroupId,
     this.textController,
     this.textStyleBuilder = defaultTextFieldStyleBuilder,
     this.inlineWidgetBuilders = const [],
+    this.inheritDefaultTextStyle = false,
     this.textAlign = TextAlign.left,
     this.hintBehavior = HintBehavior.displayHintUntilFocus,
     this.hintBuilder,
@@ -68,8 +71,10 @@ class SuperDesktopTextField extends StatefulWidget {
     this.minLines,
     this.maxLines = 1,
     this.decorationBuilder,
+    @Deprecated("Use tapHandlers instead")
     this.onRightClick,
     this.inputSource = TextInputSource.keyboard,
+    @Deprecated("This will be removed in a future release. Use imeConfiguration instead")
     this.textInputAction,
     this.imeConfiguration,
     this.showComposingUnderline,
@@ -79,8 +84,7 @@ class SuperDesktopTextField extends StatefulWidget {
   })  : keyboardHandlers = keyboardHandlers ??
             (inputSource == TextInputSource.keyboard
                 ? defaultTextFieldKeyboardHandlers
-                : defaultTextFieldImeKeyboardHandlers),
-        super(key: key);
+                : defaultTextFieldImeKeyboardHandlers);
 
   final FocusNode? focusNode;
 
@@ -95,6 +99,9 @@ class SuperDesktopTextField extends StatefulWidget {
 
   /// {@macro super_text_field_inline_widget_builders}
   final InlineWidgetBuilderChain inlineWidgetBuilders;
+
+  /// {@macro super_text_field_inherit_default_text_style}
+  final bool inheritDefaultTextStyle;
 
   /// Policy for when the hint should be displayed.
   final HintBehavior hintBehavior;
@@ -128,7 +135,7 @@ class SuperDesktopTextField extends StatefulWidget {
 
   final DecorationBuilder? decorationBuilder;
 
-  @Deprecated('Use tapHandlers instead')
+  @Deprecated("Use tapHandlers instead")
   final RightClickListener? onRightClick;
 
   /// The [SuperDesktopTextField] input source, e.g., keyboard or Input Method Engine.
@@ -154,7 +161,7 @@ class SuperDesktopTextField extends StatefulWidget {
   /// The type of action associated with ENTER key.
   ///
   /// This property is ignored when an [imeConfiguration] is provided.
-  @Deprecated('This will be removed in a future release. Use imeConfiguration instead')
+  @Deprecated("This will be removed in a future release. Use imeConfiguration instead")
   final TextInputAction? textInputAction;
 
   /// Preferences for how the platform IME should look and behave during editing.
@@ -172,7 +179,7 @@ class SuperDesktopTextFieldState extends State<SuperDesktopTextField> implements
   final _textKey = GlobalKey<ProseTextState>();
   final _textScrollKey = GlobalKey<SuperTextFieldScrollviewState>();
   late FocusNode _focusNode;
-  bool _hasFocus = false; // cache whether we have focus so we know when it changes
+  var _hasFocus = false; // cache whether we have focus so we know when it changes
 
   late SuperTextFieldContext _textFieldContext;
   late ImeAttributedTextEditingController _controller;
@@ -207,7 +214,7 @@ class SuperDesktopTextFieldState extends State<SuperDesktopTextField> implements
 
     _controller = widget.textController != null
         ? widget.textController is ImeAttributedTextEditingController
-            ? (widget.textController as ImeAttributedTextEditingController)
+            ? (widget.textController! as ImeAttributedTextEditingController)
             : ImeAttributedTextEditingController(controller: widget.textController, disposeClientController: false)
         : ImeAttributedTextEditingController();
     _controller.addListener(_onSelectionOrContentChange);
@@ -248,7 +255,7 @@ class SuperDesktopTextFieldState extends State<SuperDesktopTextField> implements
       }
       _controller = widget.textController != null
           ? widget.textController is ImeAttributedTextEditingController
-              ? (widget.textController as ImeAttributedTextEditingController)
+              ? (widget.textController! as ImeAttributedTextEditingController)
               : ImeAttributedTextEditingController(controller: widget.textController, disposeClientController: false)
           : ImeAttributedTextEditingController();
 
@@ -301,8 +308,8 @@ class SuperDesktopTextFieldState extends State<SuperDesktopTextField> implements
   /// Calculates and returns the `Offset` from the top-left corner of this text field
   /// to the top-left corner of the [textLayout] within this text field.
   Offset get textLayoutOffsetInField {
-    final fieldBox = context.findRenderObject() as RenderBox;
-    final textLayoutBox = _textKey.currentContext!.findRenderObject() as RenderBox;
+    final fieldBox = context.findRenderObject()! as RenderBox;
+    final textLayoutBox = _textKey.currentContext!.findRenderObject()! as RenderBox;
     return textLayoutBox.localToGlobal(Offset.zero, ancestor: fieldBox);
   }
 
@@ -386,7 +393,7 @@ class SuperDesktopTextFieldState extends State<SuperDesktopTextField> implements
     final offsetAtEndOfText = textLayout.getOffsetAtPosition(TextPosition(offset: _controller.text.length));
     int lineCount = (offsetAtEndOfText.dy / _getEstimatedLineHeight()).ceil();
 
-    if (_controller.text.toPlainText().endsWith('\n')) {
+    if (_controller.text.toPlainText().endsWith("\n")) {
       lineCount += 1;
     }
 
@@ -422,65 +429,72 @@ class SuperDesktopTextFieldState extends State<SuperDesktopTextField> implements
       // The text hasn't been laid out yet, which means our calculations
       // for text height is probably wrong. Schedule a post frame callback
       // to re-calculate the height after initial layout.
-      scheduleBuildAfterBuild(() {
-        _updateViewportHeight();
-      });
+      scheduleBuildAfterBuild(_updateViewportHeight);
     }
 
     final isMultiline = widget.minLines != 1 || widget.maxLines != 1;
 
-    return TapRegion(
-      groupId: widget.tapRegionGroupId,
-      child: _buildTextInputSystem(
-        isMultiline: isMultiline,
-        // As we handle the scrolling gestures ourselves,
-        // we use NeverScrollableScrollPhysics to prevent SingleChildScrollView
-        // from scrolling. This also prevents the user from interacting
-        // with the scrollbar.
-        // We use a modified version of Flutter's Scrollbar that allows
-        // configuring it with a different scroll physics.
-        //
-        // See https://github.com/superlistapp/super_editor/issues/1628 for more details.
-        child: ScrollbarWithCustomPhysics(
-          controller: _scrollController,
-          physics: ScrollConfiguration.of(context).getScrollPhysics(context),
-          child: SuperTextFieldGestureInteractor(
-            focusNode: _focusNode,
-            textController: _controller,
-            textKey: _textKey,
-            textScrollKey: _textScrollKey,
-            isMultiline: isMultiline,
-            onRightClick: widget.onRightClick,
-            tapHandlers: widget.tapHandlers,
-            child: MultiListenableBuilder(
-              listenables: {
-                _focusNode,
-                _controller,
-              },
-              builder: (context) {
-                return _buildDecoration(
-                  child: SuperTextFieldScrollview(
-                    key: _textScrollKey,
-                    textKey: _textKey,
-                    textController: _controller,
-                    textAlign: _textAlign,
-                    scrollController: _scrollController,
-                    viewportHeight: _viewportHeight,
-                    estimatedLineHeight: _getEstimatedLineHeight(),
-                    isMultiline: isMultiline,
-                    child: FillWidthIfConstrained(
-                      child: Padding(
-                        // WARNING: Padding within the text scroll view must be placed here, under
-                        // FillWidthIfConstrained, rather than around it, because FillWidthIfConstrained makes
-                        // decisions about sizing that expects its child to fill all available space in the
-                        // ancestor Scrollable.
-                        padding: widget.padding,
-                        child: _buildSelectableText(),
+    return SuperTextFieldSemantics(
+      textController: _controller,
+      focusNode: _focusNode,
+      isMultiline: (widget.minLines ?? 1) != 1 || widget.maxLines != 1,
+      textLayout: () => textLayout,
+      keyboardType: widget.imeConfiguration?.inputType,
+      child: TapRegion(
+        groupId: widget.tapRegionGroupId,
+        child: _buildTextInputSystem(
+          isMultiline: isMultiline,
+          // As we handle the scrolling gestures ourselves,
+          // we use NeverScrollableScrollPhysics to prevent SingleChildScrollView
+          // from scrolling. This also prevents the user from interacting
+          // with the scrollbar.
+          // We use a modified version of Flutter's Scrollbar that allows
+          // configuring it with a different scroll physics.
+          //
+          // See https://github.com/superlistapp/super_editor/issues/1628 for more details.
+          child: ScrollbarWithCustomPhysics(
+            controller: _scrollController,
+            physics: ScrollConfiguration.of(context).getScrollPhysics(context),
+            child: SuperTextFieldGestureInteractor(
+              focusNode: _focusNode,
+              textController: _controller,
+              textKey: _textKey,
+              textScrollKey: _textScrollKey,
+              isMultiline: isMultiline,
+              // Forward the deprecated onRightClick callback until it's removed.
+              // ignore: deprecated_member_use_from_same_package
+              onRightClick: widget.onRightClick,
+              tapHandlers: widget.tapHandlers,
+              child: MultiListenableBuilder(
+                listenables: {
+                  _focusNode,
+                  _controller,
+                },
+                builder: (context) {
+                  return _buildDecoration(
+                    child: SuperTextFieldScrollview(
+                      key: _textScrollKey,
+                      textKey: _textKey,
+                      textController: _controller,
+                      textAlign: _textAlign,
+                      scrollController: _scrollController,
+                      viewportHeight: _viewportHeight,
+                      estimatedLineHeight: _getEstimatedLineHeight(),
+                      isMultiline: isMultiline,
+                      child: FillWidthIfConstrained(
+                        child: Padding(
+                          // WARNING: Padding within the text scroll view must be placed here, under
+                          // FillWidthIfConstrained, rather than around it, because FillWidthIfConstrained makes
+                          // decisions about sizing that expects its child to fill all available space in the
+                          // ancestor Scrollable.
+                          padding: widget.padding,
+                          child: _buildSelectableText(),
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -512,6 +526,8 @@ class SuperDesktopTextFieldState extends State<SuperDesktopTextField> implements
                 textFieldContext: _textFieldContext,
                 isMultiline: isMultiline,
                 selectorHandlers: widget.selectorHandlers ?? defaultTextFieldSelectorHandlers,
+                // Forward the deprecated textInputAction until it's removed.
+                // ignore: deprecated_member_use_from_same_package
                 textInputAction: widget.textInputAction,
                 imeConfiguration: widget.imeConfiguration,
                 textStyleBuilder: widget.textStyleBuilder,
@@ -529,7 +545,12 @@ class SuperDesktopTextFieldState extends State<SuperDesktopTextField> implements
       textDirection: _textDirection,
       child: SuperText(
         key: _textKey,
-        richText: _controller.text.computeInlineSpan(context, widget.textStyleBuilder, widget.inlineWidgetBuilders),
+        richText: _controller.text.computeInlineSpan(
+          context,
+          widget.textStyleBuilder,
+          widget.inlineWidgetBuilders,
+          defaultTextStyle: widget.inheritDefaultTextStyle ? DefaultTextStyle.of(context).style : null,
+        ),
         textAlign: _textAlign,
         textDirection: _textDirection,
         textScaler: _textScaler,
@@ -604,16 +625,17 @@ typedef DecorationBuilder = Widget Function(BuildContext, Widget child);
 /// be tied to [textScrollKey].
 class SuperTextFieldGestureInteractor extends StatefulWidget {
   const SuperTextFieldGestureInteractor({
-    Key? key,
+    super.key,
     required this.focusNode,
     required this.textController,
     required this.textKey,
     required this.textScrollKey,
     required this.isMultiline,
+    @Deprecated("Use tapHandlers instead")
     this.onRightClick,
     this.tapHandlers = const [],
     required this.child,
-  }) : super(key: key);
+  });
 
   /// [FocusNode] for this text field.
   final FocusNode focusNode;
@@ -634,7 +656,7 @@ class SuperTextFieldGestureInteractor extends StatefulWidget {
   final bool isMultiline;
 
   /// Callback invoked when the user right clicks on this text field.
-  @Deprecated('Use tapHandlers instead')
+  @Deprecated("Use tapHandlers instead")
   final RightClickListener? onRightClick;
 
   /// {@macro super_text_field_tap_handlers}
@@ -649,7 +671,7 @@ class SuperTextFieldGestureInteractor extends StatefulWidget {
 
 class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureInteractor> {
   _SelectionType _selectionType = _SelectionType.position;
-  Offset? _dragStartInViewport;
+  late Offset _dragStartInViewport;
   Offset? _dragStartInText;
   Offset? _dragEndInViewport;
   Offset? _dragEndInText;
@@ -672,7 +694,7 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
   }
 
   void _updateMouseCursor(Offset globalPosition) {
-    final localPosition = (context.findRenderObject() as RenderBox).globalToLocal(globalPosition);
+    final localPosition = (context.findRenderObject()! as RenderBox).globalToLocal(globalPosition);
     final textOffset = _getTextOffset(localPosition);
 
     for (final handler in widget.tapHandlers) {
@@ -695,7 +717,7 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
   }
 
   void _onTapDown(TapDownDetails details) {
-    _log.fine('Tap down on SuperTextField');
+    _log.fine("Tap down on SuperTextField");
 
     final textOffset = _getTextOffset(details.localPosition);
 
@@ -769,7 +791,7 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
   }
 
   void _onDoubleTapDown(TapDownDetails details) {
-    _log.finer('_onDoubleTapDown - EditableDocument: onDoubleTap()');
+    _log.finer("_onDoubleTapDown - EditableDocument: onDoubleTap()");
 
     final textOffset = _getTextOffset(details.localPosition);
 
@@ -838,7 +860,7 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
   }
 
   void _onTripleTapDown(TapDownDetails details) {
-    _log.finer('_onTripleTapDown - EditableDocument: onTripleTapDown()');
+    _log.finer("_onTripleTapDown - EditableDocument: onTripleTapDown()");
 
     final textOffset = _getTextOffset(details.localPosition);
 
@@ -945,6 +967,8 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
         return;
       }
     }
+    // Honor the deprecated onRightClick callback until it's removed.
+    // ignore: deprecated_member_use_from_same_package
     widget.onRightClick?.call(context, widget.textController, details.localPosition);
   }
 
@@ -969,9 +993,9 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
 
     _log.fine("User started pan");
     _dragStartInViewport = details.localPosition;
-    _dragStartInText = _getTextOffset(_dragStartInViewport!);
+    _dragStartInText = _getTextOffset(_dragStartInViewport);
 
-    _dragRectInViewport = Rect.fromLTWH(_dragStartInViewport!.dx, _dragStartInViewport!.dy, 1, 1);
+    _dragRectInViewport = Rect.fromLTWH(_dragStartInViewport.dx, _dragStartInViewport.dy, 1, 1);
 
     widget.focusNode.requestFocus();
   }
@@ -992,8 +1016,8 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
     setState(() {
       _dragEndInViewport = details.localPosition;
       _dragEndInText = _getTextOffset(_dragEndInViewport!);
-      _dragRectInViewport = Rect.fromPoints(_dragStartInViewport!, _dragEndInViewport!);
-      _log.finer('_onPanUpdate - drag rect: $_dragRectInViewport');
+      _dragRectInViewport = Rect.fromPoints(_dragStartInViewport, _dragEndInViewport!);
+      _log.finer("_onPanUpdate - drag rect: $_dragRectInViewport");
       _updateDragSelection();
 
       _scrollIfNearBoundary();
@@ -1016,8 +1040,9 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
       _dragRectInViewport = null;
     });
 
-    _textScroll.stopScrollingToStart();
-    _textScroll.stopScrollingToEnd();
+    _textScroll
+      ..stopScrollingToStart()
+      ..stopScrollingToEnd();
   }
 
   void _onPanCancel() {
@@ -1028,8 +1053,9 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
       _dragRectInViewport = null;
     });
 
-    _textScroll.stopScrollingToStart();
-    _textScroll.stopScrollingToEnd();
+    _textScroll
+      ..stopScrollingToStart()
+      ..stopScrollingToEnd();
   }
 
   void _updateDragSelection() {
@@ -1104,7 +1130,7 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
   void _scrollIfNearBoundary() {
     if (_dragEndInViewport == null) {
       _log.finer("_scrollIfNearBoundary - Can't scroll near boundary because _dragEndInViewport is null");
-      assert(_dragEndInViewport != null);
+      assert(_dragEndInViewport != null, "Can't auto-scroll without knowing where the drag ended");
       return;
     }
 
@@ -1116,7 +1142,7 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
   }
 
   void _scrollIfNearHorizontalBoundary() {
-    final editorBox = context.findRenderObject() as RenderBox;
+    final editorBox = context.findRenderObject()! as RenderBox;
 
     if (_dragEndInViewport!.dx < _dragGutterExtent) {
       _startScrollingToStart();
@@ -1131,7 +1157,7 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
   }
 
   void _scrollIfNearVerticalBoundary() {
-    final editorBox = context.findRenderObject() as RenderBox;
+    final editorBox = context.findRenderObject()! as RenderBox;
 
     if (_dragEndInViewport!.dy < _dragGutterExtent) {
       _startScrollingToStart();
@@ -1151,7 +1177,7 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
   void _startScrollingToStart() {
     if (_dragEndInViewport == null) {
       _log.finer("_scrollUp - Can't scroll up because _dragEndInViewport is null");
-      assert(_dragEndInViewport != null);
+      assert(_dragEndInViewport != null, "Can't auto-scroll without knowing where the drag ended");
       return;
     }
 
@@ -1169,11 +1195,11 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
   void _startScrollingToEnd() {
     if (_dragEndInViewport == null) {
       _log.finer("_scrollDown - Can't scroll down because _dragEndInViewport is null");
-      assert(_dragEndInViewport != null);
+      assert(_dragEndInViewport != null, "Can't auto-scroll without knowing where the drag ended");
       return;
     }
 
-    final editorBox = context.findRenderObject() as RenderBox;
+    final editorBox = context.findRenderObject()! as RenderBox;
     final gutterAmount = (editorBox.size.height - _dragEndInViewport!.dy).clamp(0.0, _dragGutterExtent);
     final speedPercent = 1.0 - (gutterAmount / _dragGutterExtent);
     final scrollAmount = ui.lerpDouble(0, _maxDragSpeed, speedPercent)!;
@@ -1203,7 +1229,7 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
 
   TextPosition? _getPositionAtOffset(Offset textFieldOffset) {
     final textOffset = _getTextOffset(textFieldOffset);
-    final textBox = widget.textKey.currentContext!.findRenderObject() as RenderBox;
+    final textBox = widget.textKey.currentContext!.findRenderObject()! as RenderBox;
 
     return textBox.size.contains(textOffset) ? _textLayout.getPositionAtOffset(textOffset) : null;
   }
@@ -1217,26 +1243,28 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
   }
 
   Offset _getTextOffset(Offset textFieldOffset) {
-    final textFieldBox = context.findRenderObject() as RenderBox;
-    final textBox = widget.textKey.currentContext!.findRenderObject() as RenderBox;
+    final textFieldBox = context.findRenderObject()! as RenderBox;
+    final textBox = widget.textKey.currentContext!.findRenderObject()! as RenderBox;
     return textBox.globalToLocal(textFieldOffset, ancestor: textFieldBox);
   }
 
   @override
   Widget build(BuildContext context) {
-    final gestureSettings = MediaQuery.maybeOf(context)?.gestureSettings;
+    final gestureSettings = MediaQuery.maybeGestureSettingsOf(context);
     return Listener(
       onPointerSignal: _onPointerSignal,
       onPointerHover: (event) => _cancelScrollMomentum(),
       child: GestureDetector(
+        excludeFromSemantics: true,
         onSecondaryTapDown: _onRightClickDown,
         onSecondaryTapUp: _onRightClickUp,
         onSecondaryTapCancel: _onRightClickCancel,
         child: RawGestureDetector(
           behavior: HitTestBehavior.translucent,
+          excludeFromSemantics: true,
           gestures: <Type, GestureRecognizerFactory>{
             TapSequenceGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapSequenceGestureRecognizer>(
-              () => TapSequenceGestureRecognizer(),
+              TapSequenceGestureRecognizer.new,
               (TapSequenceGestureRecognizer recognizer) {
                 recognizer
                   ..onTapDown = _onTapDown
@@ -1254,7 +1282,7 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
               },
             ),
             PanGestureRecognizer: GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
-              () => PanGestureRecognizer(),
+              PanGestureRecognizer.new,
               (PanGestureRecognizer recognizer) {
                 recognizer
                   ..onStart = _onPanStart
@@ -1298,13 +1326,13 @@ class _SuperTextFieldGestureInteractorState extends State<SuperTextFieldGestureI
 /// of a line.
 class SuperTextFieldKeyboardInteractor extends StatefulWidget {
   const SuperTextFieldKeyboardInteractor({
-    Key? key,
+    super.key,
     required this.focusNode,
     required this.textFieldContext,
     required this.textKey,
     required this.keyboardActions,
     required this.child,
-  }) : super(key: key);
+  });
 
   /// [FocusNode] for this text field.
   final FocusNode focusNode;
@@ -1377,14 +1405,14 @@ class _SuperTextFieldKeyboardInteractorState extends State<SuperTextFieldKeyboar
   }
 
   KeyEventResult _onKeyPressed(FocusNode focusNode, KeyEvent keyEvent) {
-    _log.fine('_onKeyPressed - keyEvent: ${keyEvent.logicalKey}, character: ${keyEvent.character}');
+    _log.fine("_onKeyPressed - keyEvent: ${keyEvent.logicalKey}, character: ${keyEvent.character}");
     if (keyEvent is! KeyDownEvent && keyEvent is! KeyRepeatEvent) {
       _log.finer('_onKeyPressed - not a "down" event. Ignoring.');
       return KeyEventResult.ignored;
     }
 
     TextFieldKeyboardHandlerResult result = TextFieldKeyboardHandlerResult.notHandled;
-    int index = 0;
+    var index = 0;
     while (result == TextFieldKeyboardHandlerResult.notHandled && index < widget.keyboardActions.length) {
       result = widget.keyboardActions[index](
         textFieldContext: widget.textFieldContext,
@@ -1409,6 +1437,7 @@ class _SuperTextFieldKeyboardInteractorState extends State<SuperTextFieldKeyboar
   Widget build(BuildContext context) {
     return Focus(
       focusNode: widget.focusNode,
+      includeSemantics: false,
       onKeyEvent: _onKeyPressed,
       child: widget.child,
     );
@@ -1428,7 +1457,7 @@ class _SuperTextFieldKeyboardInteractorState extends State<SuperTextFieldKeyboar
 /// When [focusNode] loses focus, the [textController]'s selection is cleared.
 class SuperTextFieldImeInteractor extends StatefulWidget {
   const SuperTextFieldImeInteractor({
-    Key? key,
+    super.key,
     required this.textKey,
     required this.focusNode,
     required this.textFieldContext,
@@ -1440,7 +1469,7 @@ class SuperTextFieldImeInteractor extends StatefulWidget {
     this.textAlign,
     this.textDirection,
     required this.child,
-  }) : super(key: key);
+  });
 
   /// [FocusNode] for this text field.
   final FocusNode focusNode;
@@ -1568,7 +1597,7 @@ class _SuperTextFieldImeInteractorState extends State<SuperTextFieldImeInteracto
   void _updateSelectionAndImeConnectionOnFocusChange() {
     if (widget.focusNode.hasFocus) {
       if (!_textController.isAttachedToIme) {
-        _log.info('Attaching TextInputClient to TextInput');
+        _log.info("Attaching TextInputClient to TextInput");
         setState(() {
           if (!_textController.selection.isValid) {
             _textController.selection = TextSelection.collapsed(offset: _textController.text.length);
@@ -1587,10 +1616,11 @@ class _SuperTextFieldImeInteractorState extends State<SuperTextFieldImeInteracto
         });
       }
     } else {
-      _log.info('Lost focus. Detaching TextInputClient from TextInput.');
+      _log.info("Lost focus. Detaching TextInputClient from TextInput.");
       setState(() {
-        _textController.detachFromIme();
-        _textController.selection = const TextSelection.collapsed(offset: -1);
+        _textController
+          ..detachFromIme()
+          ..selection = const TextSelection.collapsed(offset: -1);
       });
     }
   }
@@ -1649,9 +1679,17 @@ class _SuperTextFieldImeInteractorState extends State<SuperTextFieldImeInteracto
     }
 
     final caretRect = _computeCaretRectInContentSpace();
-    if (caretRect != null) {
-      _textController.inputConnectionNotifier.value!.setCaretRect(caretRect);
+    if (caretRect == null) {
+      return;
     }
+
+    // Some platforms, such as Windows, position IME popovers, like the candidate
+    // window, based on the composing rect, rather than the caret rect. When
+    // there's no composing region, report the caret rect as the composing rect
+    // so that IME popovers appear near the caret.
+    _textController.inputConnectionNotifier.value!
+      ..setComposingRect(_computeComposingRectInContentSpace() ?? caretRect)
+      ..setCaretRect(caretRect);
   }
 
   /// Report our text style to the IME.
@@ -1674,12 +1712,14 @@ class _SuperTextFieldImeInteractorState extends State<SuperTextFieldImeInteracto
     final attributions = text.getAllAttributionsAt(selection.extentOffset);
     textStyle = widget.textStyleBuilder(attributions);
 
-    _textController.inputConnectionNotifier.value!.setStyle(
-      fontFamily: textStyle.fontFamily,
-      fontSize: textStyle.fontSize,
-      fontWeight: textStyle.fontWeight,
-      textDirection: widget.textDirection ?? TextDirection.ltr,
-      textAlign: widget.textAlign ?? TextAlign.left,
+    _textController.inputConnectionNotifier.value!.updateStyle(
+      TextInputStyle(
+        fontFamily: textStyle.fontFamily,
+        fontSize: textStyle.fontSize,
+        fontWeight: textStyle.fontWeight,
+        textDirection: widget.textDirection ?? TextDirection.ltr,
+        textAlign: widget.textAlign ?? TextAlign.left,
+      ),
     );
   }
 
@@ -1694,8 +1734,6 @@ class _SuperTextFieldImeInteractorState extends State<SuperTextFieldImeInteracto
       return null;
     }
 
-    final renderBox = context.findRenderObject() as RenderBox;
-
     // Compute the caret rect in the text layout space.
     final position = TextPosition(offset: selection.baseOffset);
     final textLayout = text.textLayout;
@@ -1703,12 +1741,43 @@ class _SuperTextFieldImeInteractorState extends State<SuperTextFieldImeInteracto
     final caretHeight = textLayout.getHeightForCaret(position) ?? textLayout.estimatedLineHeight;
     final caretRect = caretOffset & Size(1, caretHeight);
 
-    // Convert the coordinates from the text layout space to the text field space.
-    final textRenderBox = text.context.findRenderObject() as RenderBox;
-    final textOffset = renderBox.globalToLocal(textRenderBox.localToGlobal(Offset.zero));
-    final caretOffsetInTextFieldSpace = caretRect.shift(textOffset);
+    return _mapTextLayoutRectToTextFieldSpace(text, caretRect);
+  }
 
-    return caretOffsetInTextFieldSpace;
+  /// Compute the rect that bounds the composing region in the text field's content space.
+  ///
+  /// Returns `null` if we don't have a composing region.
+  Rect? _computeComposingRectInContentSpace() {
+    final text = widget.textKey.currentState;
+    if (text == null) {
+      return null;
+    }
+
+    final composingRegion = _textController.composingRegion;
+    if (!composingRegion.isValid || composingRegion.isCollapsed) {
+      return null;
+    }
+
+    // Compute the rect that bounds the composing region in the text layout space.
+    final boxes = text.textLayout.getBoxesForSelection(
+      TextSelection(baseOffset: composingRegion.start, extentOffset: composingRegion.end),
+    );
+    if (boxes.isEmpty) {
+      return null;
+    }
+    final composingRect = boxes.map((box) => box.toRect()).reduce((a, b) => a.expandToInclude(b));
+
+    return _mapTextLayoutRectToTextFieldSpace(text, composingRect);
+  }
+
+  /// Maps the given [rectInTextLayoutSpace] from the [text]'s layout coordinates
+  /// to the text field's coordinates.
+  Rect _mapTextLayoutRectToTextFieldSpace(ProseTextState text, Rect rectInTextLayoutSpace) {
+    final renderBox = context.findRenderObject()! as RenderBox;
+    final textRenderBox = text.context.findRenderObject()! as RenderBox;
+    final textOffset = renderBox.globalToLocal(textRenderBox.localToGlobal(Offset.zero));
+
+    return rectInTextLayoutSpace.shift(textOffset);
   }
 
   void _onPerformSelector(String selectorName) {
@@ -1733,14 +1802,19 @@ class _SuperTextFieldImeInteractorState extends State<SuperTextFieldImeInteracto
         break;
       case TextInputAction.done:
         widget.focusNode.unfocus();
-        break;
       case TextInputAction.next:
         widget.focusNode.nextFocus();
-        break;
       case TextInputAction.previous:
         widget.focusNode.previousFocus();
-        break;
-      default:
+      case TextInputAction.none:
+      case TextInputAction.unspecified:
+      case TextInputAction.go:
+      case TextInputAction.search:
+      case TextInputAction.send:
+      case TextInputAction.continueAction:
+      case TextInputAction.join:
+      case TextInputAction.route:
+      case TextInputAction.emergencyCall:
         _log.warning("User pressed unhandled action button: $action");
     }
   }
@@ -1762,7 +1836,7 @@ class _SuperTextFieldImeInteractorState extends State<SuperTextFieldImeInteracto
 /// with a corresponding [SuperSelectableText] widget that is tied to [textKey].
 class SuperTextFieldScrollview extends StatefulWidget {
   const SuperTextFieldScrollview({
-    Key? key,
+    super.key,
     required this.textKey,
     required this.textController,
     required this.scrollController,
@@ -1771,7 +1845,7 @@ class SuperTextFieldScrollview extends StatefulWidget {
     required this.isMultiline,
     this.textAlign = TextAlign.left,
     required this.child,
-  }) : super(key: key);
+  });
 
   /// [TextController] for the text/selection within this text field.
   final AttributedTextEditingController textController;
@@ -1806,8 +1880,8 @@ class SuperTextFieldScrollview extends StatefulWidget {
 }
 
 class SuperTextFieldScrollviewState extends State<SuperTextFieldScrollview> with SingleTickerProviderStateMixin {
-  bool _scrollToStartOnTick = false;
-  bool _scrollToEndOnTick = false;
+  var _scrollToStartOnTick = false;
+  var _scrollToEndOnTick = false;
   double _scrollAmountPerFrame = 0;
   late Ticker _ticker;
 
@@ -1864,8 +1938,8 @@ class SuperTextFieldScrollviewState extends State<SuperTextFieldScrollview> with
       return;
     }
 
-    final viewportBox = context.findRenderObject() as RenderBox;
-    final textBox = widget.textKey.currentContext!.findRenderObject() as RenderBox;
+    final viewportBox = context.findRenderObject()! as RenderBox;
+    final textBox = widget.textKey.currentContext!.findRenderObject()! as RenderBox;
     // Note: the textBoxOffset will be negative.
     final textBoxOffset = textBox.globalToLocal(Offset.zero, ancestor: viewportBox);
 
@@ -1912,7 +1986,7 @@ class SuperTextFieldScrollviewState extends State<SuperTextFieldScrollview> with
     final firstCharY = _textLayout.getCharacterBox(const TextPosition(offset: 0))?.top ?? 0.0;
     final isAtFirstLine = extentOffset.dy == firstCharY;
 
-    final myBox = context.findRenderObject() as RenderBox;
+    final myBox = context.findRenderObject()! as RenderBox;
     final beyondTopExtent = min<double>(
             extentOffset.dy - //
                 widget.scrollController.offset -
@@ -1934,12 +2008,13 @@ class SuperTextFieldScrollviewState extends State<SuperTextFieldScrollview> with
             (widget.estimatedLineHeight / 2), // manual adjustment to avoid line getting half cut off
         0);
 
-    _log.finer('_ensureSelectionExtentIsVisible - Ensuring extent is visible.');
-    _log.finer('_ensureSelectionExtentIsVisible    - interaction size: ${myBox.size}');
-    _log.finer('_ensureSelectionExtentIsVisible    - scroll extent: ${widget.scrollController.offset}');
-    _log.finer('_ensureSelectionExtentIsVisible    - extent rect: $extentOffset');
-    _log.finer('_ensureSelectionExtentIsVisible    - beyond top: $beyondTopExtent');
-    _log.finer('_ensureSelectionExtentIsVisible    - beyond bottom: $beyondBottomExtent');
+    _log
+      ..finer("_ensureSelectionExtentIsVisible - Ensuring extent is visible.")
+      ..finer("_ensureSelectionExtentIsVisible    - interaction size: ${myBox.size}")
+      ..finer("_ensureSelectionExtentIsVisible    - scroll extent: ${widget.scrollController.offset}")
+      ..finer("_ensureSelectionExtentIsVisible    - extent rect: $extentOffset")
+      ..finer("_ensureSelectionExtentIsVisible    - beyond top: $beyondTopExtent")
+      ..finer("_ensureSelectionExtentIsVisible    - beyond bottom: $beyondBottomExtent");
 
     if (beyondTopExtent > 0) {
       final newScrollPosition = (widget.scrollController.offset - beyondTopExtent)
@@ -1963,7 +2038,7 @@ class SuperTextFieldScrollviewState extends State<SuperTextFieldScrollview> with
   }
 
   void startScrollingToStart({required double amountPerFrame}) {
-    assert(amountPerFrame > 0);
+    assert(amountPerFrame > 0, "amountPerFrame must be > 0, but it was $amountPerFrame");
 
     if (_scrollToStartOnTick) {
       _scrollAmountPerFrame = amountPerFrame;
@@ -1995,7 +2070,7 @@ class SuperTextFieldScrollviewState extends State<SuperTextFieldScrollview> with
   }
 
   void startScrollingToEnd({required double amountPerFrame}) {
-    assert(amountPerFrame > 0);
+    assert(amountPerFrame > 0, "amountPerFrame must be > 0, but it was $amountPerFrame");
 
     if (_scrollToEndOnTick) {
       _scrollAmountPerFrame = amountPerFrame;
@@ -2050,7 +2125,7 @@ class SuperTextFieldScrollviewState extends State<SuperTextFieldScrollview> with
     }
   }
 
-  void _onTick(elapsedTime) {
+  void _onTick(Duration elapsedTime) {
     if (_scrollToStartOnTick) {
       scrollToStart();
     }
@@ -2170,7 +2245,7 @@ TextFieldKeyboardHandler ignoreTextFieldKeyCombos(List<ShortcutActivator> keys) 
 /// want to add more actions that take priority. To achieve that,
 /// add the new actions to the front of the list:
 ///
-/// ```
+/// ```dart
 /// SuperTextField(
 ///   keyboardActions: [
 ///     myNewAction1,
@@ -2214,7 +2289,7 @@ const defaultTextFieldKeyboardHandlers = <TextFieldKeyboardHandler>[
 /// want to add more actions that take priority. To achieve that,
 /// add the new actions to the front of the list:
 ///
-/// ```
+/// ```dart
 /// SuperTextField(
 ///   keyboardActions: [
 ///     myNewAction1,
@@ -2248,7 +2323,7 @@ const defaultTextFieldImeKeyboardHandlers = <TextFieldKeyboardHandler>[
   DefaultSuperTextFieldKeyboardHandlers.deleteTextWhenBackspaceOrDeleteIsPressed,
 ];
 
-class DefaultSuperTextFieldKeyboardHandlers {
+abstract final class DefaultSuperTextFieldKeyboardHandlers {
   /// [copyTextWhenCmdCIsPressed] copies text to clipboard when primary shortcut key
   /// (CMD on Mac, CTL on Windows) + C is pressed.
   static TextFieldKeyboardHandlerResult copyTextWhenCmdCIsPressed({
@@ -2290,7 +2365,7 @@ class DefaultSuperTextFieldKeyboardHandlers {
       textFieldContext.controller.deleteSelectedText();
     }
 
-    textFieldContext.controller.pasteClipboard();
+    unawaited(textFieldContext.controller.pasteClipboard());
 
     return TextFieldKeyboardHandlerResult.handled;
   }
@@ -2319,7 +2394,6 @@ class DefaultSuperTextFieldKeyboardHandlers {
     required SuperTextFieldContext textFieldContext,
     required KeyEvent keyEvent,
   }) {
-    bool moveLeft = false;
     if (!HardwareKeyboard.instance.isControlPressed) {
       return TextFieldKeyboardHandlerResult.notHandled;
     }
@@ -2333,11 +2407,8 @@ class DefaultSuperTextFieldKeyboardHandlers {
       return TextFieldKeyboardHandlerResult.notHandled;
     }
 
-    keyEvent.logicalKey == LogicalKeyboardKey.keyA
-        ? moveLeft = true
-        : keyEvent.logicalKey == LogicalKeyboardKey.keyE
-            ? moveLeft = false
-            : null;
+    // Ctrl+A moves to the start of the line. Ctrl+E moves to the end.
+    final moveLeft = keyEvent.logicalKey == LogicalKeyboardKey.keyA;
 
     textFieldContext.controller.moveCaretHorizontally(
       textLayout: textFieldContext.getTextLayout(),
@@ -2392,7 +2463,7 @@ class DefaultSuperTextFieldKeyboardHandlers {
     }
 
     if (keyEvent.logicalKey == LogicalKeyboardKey.arrowLeft) {
-      _log.finer('moveUpDownLeftAndRightWithArrowKeys - handling left arrow key');
+      _log.finer("moveUpDownLeftAndRightWithArrowKeys - handling left arrow key");
 
       MovementModifier? movementModifier;
       if ((defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.linux) &&
@@ -2411,7 +2482,7 @@ class DefaultSuperTextFieldKeyboardHandlers {
         movementModifier: movementModifier,
       );
     } else if (keyEvent.logicalKey == LogicalKeyboardKey.arrowRight) {
-      _log.finer('moveUpDownLeftAndRightWithArrowKeys - handling right arrow key');
+      _log.finer("moveUpDownLeftAndRightWithArrowKeys - handling right arrow key");
 
       MovementModifier? movementModifier;
       if ((defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.linux) &&
@@ -2430,14 +2501,14 @@ class DefaultSuperTextFieldKeyboardHandlers {
         movementModifier: movementModifier,
       );
     } else if (keyEvent.logicalKey == LogicalKeyboardKey.arrowUp) {
-      _log.finer('moveUpDownLeftAndRightWithArrowKeys - handling up arrow key');
+      _log.finer("moveUpDownLeftAndRightWithArrowKeys - handling up arrow key");
       textFieldContext.controller.moveCaretVertically(
         textLayout: textFieldContext.getTextLayout(),
         expandSelection: HardwareKeyboard.instance.isShiftPressed,
         moveUp: true,
       );
     } else if (keyEvent.logicalKey == LogicalKeyboardKey.arrowDown) {
-      _log.finer('moveUpDownLeftAndRightWithArrowKeys - handling down arrow key');
+      _log.finer("moveUpDownLeftAndRightWithArrowKeys - handling down arrow key");
       textFieldContext.controller.moveCaretVertically(
         textLayout: textFieldContext.getTextLayout(),
         expandSelection: HardwareKeyboard.instance.isShiftPressed,
@@ -2501,7 +2572,7 @@ class DefaultSuperTextFieldKeyboardHandlers {
       return TextFieldKeyboardHandlerResult.notHandled;
     }
 
-    if (keyEvent.character == null || keyEvent.character == '') {
+    if (keyEvent.character == null || keyEvent.character == "") {
       return TextFieldKeyboardHandlerResult.notHandled;
     }
     if (LogicalKeyboardKey.isControlCharacter(keyEvent.character!)) {
@@ -2631,13 +2702,14 @@ class DefaultSuperTextFieldKeyboardHandlers {
       return;
     }
 
-    controller.moveCaretHorizontally(
-      textLayout: textLayout,
-      expandSelection: true,
-      moveLeft: true,
-      movementModifier: MovementModifier.word,
-    );
-    controller.deleteSelectedText();
+    controller
+      ..moveCaretHorizontally(
+        textLayout: textLayout,
+        expandSelection: true,
+        moveLeft: true,
+        movementModifier: MovementModifier.word,
+      )
+      ..deleteSelectedText();
   }
 
   /// [insertNewlineWhenEnterIsPressed] inserts a new line character when the enter key is pressed.
@@ -2864,8 +2936,6 @@ class DefaultSuperTextFieldKeyboardHandlers {
 
     return TextFieldKeyboardHandlerResult.notHandled;
   }
-
-  DefaultSuperTextFieldKeyboardHandlers._();
 }
 
 /// Computes the estimated line height of a [TextStyle].
@@ -2896,10 +2966,10 @@ class _EstimatedLineHeight {
 
     final builder = ui.ParagraphBuilder(style.getParagraphStyle())
       ..pushStyle(style.getTextStyle(textScaler: textScaler))
-      ..addText('A');
+      ..addText("A");
 
-    final paragraph = builder.build();
-    paragraph.layout(const ui.ParagraphConstraints(width: double.infinity));
+    final paragraph = builder.build()
+      ..layout(const ui.ParagraphConstraints(width: double.infinity));
 
     _lastLineHeight = paragraph.height;
     _lastComputedStyle = style;

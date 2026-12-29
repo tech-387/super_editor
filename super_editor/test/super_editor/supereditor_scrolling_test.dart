@@ -1,21 +1,19 @@
-import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_robots/flutter_test_robots.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/src/infrastructure/blinking_caret.dart';
-import 'package:super_editor/src/infrastructure/flutter/material_scrollbar.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_editor_test.dart';
+import "package:flutter/gestures.dart";
+import "package:flutter/services.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_robots/flutter_test_robots.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/infrastructure/blinking_caret.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_editor_test.dart";
 
-import '../test_tools.dart';
-import 'supereditor_test_tools.dart';
-import 'test_documents.dart';
+import "../test_tools.dart";
+import "test_documents.dart";
 
 void main() {
   group("SuperEditor scrolling", () {
-    testWidgetsOnArbitraryDesktop('scrolls document when dragging using the trackpad (downstream)', (tester) async {
+    testWidgetsOnArbitraryDesktop("scrolls document when dragging using the trackpad (downstream)", (tester) async {
       final scrollController = ScrollController();
       await tester
           .createDocument() //
@@ -50,7 +48,7 @@ void main() {
       expect(scrollController.offset, greaterThan(0));
     });
 
-    testWidgetsOnArbitraryDesktop('scrolls document when dragging using the trackpad (upstream)', (tester) async {
+    testWidgetsOnArbitraryDesktop("scrolls document when dragging using the trackpad (upstream)", (tester) async {
       final scrollController = ScrollController();
       await tester
           .createDocument() //
@@ -113,7 +111,7 @@ void main() {
       await dragGesture.moveBy(Offset(windowSize.width - 20, windowSize.height - 20));
       // Pump enough times to scroll all the way to the top.
       // TODO: find a way to scroll as much as possible without pumping an arbitrary number of times
-      for (int i = 0; i < 60; i += 1) {
+      for (var i = 0; i < 60; i += 1) {
         await tester.pump();
       }
       await tester.endDocumentDragGesture(dragGesture);
@@ -176,7 +174,7 @@ void main() {
       await dragGesture.moveBy(-Offset(windowSize.width - 20, windowSize.height - 20));
       // Pump enough times to scroll all the way to the top.
       // TODO: find a way to scroll as much as possible without pumping an arbitrary number of times
-      for (int i = 0; i < 60; i += 1) {
+      for (var i = 0; i < 60; i += 1) {
         await tester.pump();
       }
       await tester.endDocumentDragGesture(dragGesture);
@@ -202,7 +200,7 @@ void main() {
       );
     });
 
-    testWidgetsOnMobile('starts auto-scrolling when dragging near the top', (tester) async {
+    testWidgetsOnMobile("starts auto-scrolling when dragging near the top", (tester) async {
       final scrollController = ScrollController();
 
       // Pump an editor with an appbar above the editor so we make sure that
@@ -235,7 +233,7 @@ void main() {
       await tester.pump();
 
       // Pump some frames to let the auto-scroll kick in.
-      for (int i = 0; i < 60; i += 1) {
+      for (var i = 0; i < 60; i += 1) {
         await tester.pump();
       }
 
@@ -304,7 +302,7 @@ void main() {
           .pump();
 
       // Place the caret at the beginning of the document.
-      await tester.placeCaretInParagraph('1', 0);
+      await tester.placeCaretInParagraph("1", 0);
 
       final paragraphImeText = '. ${SuperEditorInspector.findTextInComponent('1').toPlainText()}';
 
@@ -312,7 +310,7 @@ void main() {
       // "In aliquet convallis efficitur|.". This position was chosen arbitrarily, we
       // just need a position that is outside of the viewport.
       const destinationOffset = 226;
-      int currentOffset = 0;
+      var currentOffset = 0;
       while (currentOffset < destinationOffset) {
         await tester.ime.sendDeltas(
           [
@@ -322,7 +320,6 @@ void main() {
               composing: TextRange.empty,
             ),
           ],
-          getter: imeClientGetter,
         );
 
         await tester.pump();
@@ -333,7 +330,7 @@ void main() {
       expect(
         SuperEditorInspector.isPositionVisibleGlobally(
           const DocumentPosition(
-            nodeId: '1',
+            nodeId: "1",
             nodePosition: TextNodePosition(offset: destinationOffset),
           ),
           windowSize,
@@ -374,7 +371,7 @@ void main() {
       expect(scrollController.position.pixels, 0);
 
       // Place caret at the beginning of the document.
-      await tester.placeCaretInParagraph('1', 0);
+      await tester.placeCaretInParagraph("1", 0);
 
       // Simulate the user typing.
       await tester.typeKeyboardText("A");
@@ -424,7 +421,7 @@ void main() {
       // and then change the selection.
       scrollController.position.jumpTo(scrollController.position.maxScrollExtent);
       // Place caret at last line of the editor.
-      await tester.placeCaretInParagraph('1', 444);
+      await tester.placeCaretInParagraph("1", 444);
 
       // Simulate the user typing.
       await tester.typeKeyboardText("A");
@@ -445,7 +442,7 @@ void main() {
           .pump();
 
       // Select the first paragraph.
-      await tester.placeCaretInParagraph('1', 0);
+      await tester.placeCaretInParagraph("1", 0);
 
       // Place the caret at the last paragraph, simulating an event that wasn't initiated by the user.
       // This paragraph is outside the viewport.
@@ -453,7 +450,7 @@ void main() {
         const ChangeSelectionRequest(
           DocumentSelection.collapsed(
             position: DocumentPosition(
-              nodeId: '4',
+              nodeId: "4",
               nodePosition: TextNodePosition(offset: 0),
             ),
           ),
@@ -479,7 +476,7 @@ void main() {
           .pump();
 
       // Select the first paragraph.
-      await tester.placeCaretInParagraph('1', 0);
+      await tester.placeCaretInParagraph("1", 0);
 
       // Place the caret at the last paragraph, simulating an event that was initiated by the user.
       // We pretend it was initiated by the user because that's what causes an auto-scroll.
@@ -489,7 +486,7 @@ void main() {
         const ChangeSelectionRequest(
           DocumentSelection.collapsed(
             position: DocumentPosition(
-              nodeId: '1',
+              nodeId: "1",
               nodePosition: TextNodePosition(offset: 0),
             ),
           ),
@@ -535,7 +532,7 @@ void main() {
                 ),
                 ImageNode(
                   id: "img-node",
-                  imageUrl: 'https://this.is.a.fake.image',
+                  imageUrl: "https://this.is.a.fake.image",
                   metadata: const SingleColumnLayoutComponentStyles(
                     width: double.infinity,
                   ).toMetadata(),
@@ -550,7 +547,7 @@ void main() {
       // Drag from the second paragraph to the image.
       await tester.dragSelectDocumentFromPositionByOffset(
         from: const DocumentPosition(
-          nodeId: '2',
+          nodeId: "2",
           nodePosition: TextNodePosition(offset: 1),
         ),
         delta: const Offset(0, 50),
@@ -560,7 +557,7 @@ void main() {
       expect(
         SuperEditorInspector.isPositionVisibleGlobally(
           const DocumentPosition(
-            nodeId: 'img-node',
+            nodeId: "img-node",
             nodePosition: UpstreamDownstreamNodePosition.downstream(),
           ),
           editorSize,
@@ -585,7 +582,7 @@ void main() {
       await tester.fling(find.byType(SuperEditor), const Offset(0.0, -1000), 1000);
 
       // Pump a few frames of momentum.
-      for (int i = 0; i < 25; i += 1) {
+      for (var i = 0; i < 25; i += 1) {
         await tester.pump(const Duration(milliseconds: 16));
       }
       final scrollOffsetInMiddleOfMomentum = scrollController.offset;
@@ -607,7 +604,8 @@ void main() {
       expect(SuperEditorInspector.findDocumentSelection(), isNull);
     });
 
-    testWidgetsOnDesktop("stops momentum on tap down with trackpad and doesn't place the caret", (tester) async {
+    testWidgetsOnDesktop("stops momentum when a finger rests on the trackpad and doesn't place the caret",
+        (tester) async {
       final scrollController = ScrollController();
 
       await tester //
@@ -619,40 +617,49 @@ void main() {
       // Ensure the editor initially has no selection.
       expect(SuperEditorInspector.findDocumentSelection(), isNull);
 
-      // Fling scroll the editor with the trackpad.
+      // Fling scroll the editor with the trackpad. Give each movement a time stamp,
+      // so that the fling has a velocity, which creates momentum.
       final scrollGesture = await tester.startGesture(
         tester.getCenter(find.byType(SuperEditor)),
         kind: PointerDeviceKind.trackpad,
       );
-      await scrollGesture.moveBy(const Offset(0, -1000));
-      await scrollGesture.up();
-
-      // Pump a few frames of momentum.
-      for (int i = 0; i < 25; i += 1) {
+      for (var i = 1; i <= 5; i += 1) {
+        await scrollGesture.moveBy(const Offset(0, -60), timeStamp: Duration(milliseconds: 16 * i));
         await tester.pump(const Duration(milliseconds: 16));
       }
+
+      // Ensure the editor scrolled by the distance of the drag.
+      expect(scrollController.offset, moreOrLessEquals(300.0, epsilon: 0.5));
+
+      await scrollGesture.up(timeStamp: const Duration(milliseconds: 96));
+
+      // Pump a few frames of momentum.
+      for (var i = 0; i < 9; i += 1) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final scrollOffsetBeforeLastFrame = scrollController.offset;
+      await tester.pump(const Duration(milliseconds: 16));
       final scrollOffsetInMiddleOfMomentum = scrollController.offset;
 
-      // Ensure the editor scrolled.
-      expect(scrollOffsetInMiddleOfMomentum, greaterThan(0.0));
+      // Ensure the editor is still scrolling with momentum, by at least 20 pixels
+      // per frame.
+      expect(scrollOffsetInMiddleOfMomentum - scrollOffsetBeforeLastFrame, greaterThan(20.0));
 
-      // Tap down to stop the momentum.
-      final gesture = await tester.startGesture(
-        tester.getCenter(find.byType(SuperEditor)),
-        kind: PointerDeviceKind.trackpad,
-      );
+      // Rest a finger on the trackpad to stop the momentum, which the platform reports
+      // as a scroll inertia cancel event.
+      final trackpad = TestPointer(2, PointerDeviceKind.trackpad);
+      await tester.sendEventToBinding(trackpad.addPointer(location: tester.getCenter(find.byType(SuperEditor))));
+      await tester.sendEventToBinding(trackpad.scrollInertiaCancel());
 
       // Let any remaining momentum run (there shouldn't be any).
       await tester.pumpAndSettle();
 
-      // Ensure that the momentum stopped exactly where we tapped.
+      // Ensure that the momentum stopped exactly where the finger came to rest.
       expect(scrollController.offset, scrollOffsetInMiddleOfMomentum);
 
-      // Release the pointer.
-      await gesture.up();
-      await tester.pump();
+      await tester.sendEventToBinding(trackpad.removePointer());
 
-      // Ensure that tapping on the editor didn't change the selection.
+      // Ensure that resting a finger on the trackpad didn't change the selection.
       expect(SuperEditorInspector.findDocumentSelection(), isNull);
     });
 
@@ -744,7 +751,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgetsOnIos('overscrolls when dragging down', (tester) async {
+    testWidgetsOnIos("overscrolls when dragging down", (tester) async {
       final scrollController = ScrollController();
 
       await tester //
@@ -776,7 +783,7 @@ void main() {
       expect(scrollController.offset, 0.0);
     });
 
-    testWidgetsOnIos('overscrolls when dragging up', (tester) async {
+    testWidgetsOnIos("overscrolls when dragging up", (tester) async {
       final scrollController = ScrollController();
 
       await tester //
@@ -810,7 +817,7 @@ void main() {
       expect(scrollController.offset, scrollController.position.maxScrollExtent);
     });
 
-    group('scrolls when dragging at empty space', () {
+    group("scrolls when dragging at empty space", () {
       testWidgetsOnMobile("with collapsed selection", (tester) async {
         final scrollController = ScrollController();
 
@@ -828,7 +835,7 @@ void main() {
             .pump();
 
         // Place the caret at the beginning of the document.
-        await tester.placeCaretInParagraph('1', 0);
+        await tester.placeCaretInParagraph("1", 0);
 
         final scrollOffsetBeforeDrag = scrollController.offset;
 
@@ -845,7 +852,7 @@ void main() {
           SuperEditorInspector.findDocumentSelection(),
           selectionEquivalentTo(const DocumentSelection.collapsed(
             position: DocumentPosition(
-              nodeId: '1',
+              nodeId: "1",
               nodePosition: TextNodePosition(offset: 0),
             ),
           )),
@@ -872,7 +879,7 @@ void main() {
             .pump();
 
         // Double tap the word "Lorem".
-        await tester.doubleTapInParagraph('1', 1);
+        await tester.doubleTapInParagraph("1", 1);
 
         final scrollOffsetBeforeDrag = scrollController.offset;
 
@@ -889,11 +896,11 @@ void main() {
           SuperEditorInspector.findDocumentSelection(),
           selectionEquivalentTo(const DocumentSelection(
             base: DocumentPosition(
-              nodeId: '1',
+              nodeId: "1",
               nodePosition: TextNodePosition(offset: 0),
             ),
             extent: DocumentPosition(
-              nodeId: '1',
+              nodeId: "1",
               nodePosition: TextNodePosition(offset: 5),
             ),
           )),
@@ -944,7 +951,7 @@ void main() {
       final shrinkPerFrame =
           (screenSizeWithoutKeyboard.height - screenSizeWithKeyboard.height) / keyboardExpansionFrameCount;
 
-      testWidgetsOnAndroid('on Android, keeps caret visible when keyboard appears', (WidgetTester tester) async {
+      testWidgetsOnAndroid("on Android, keeps caret visible when keyboard appears", (WidgetTester tester) async {
         tester.view
           ..physicalSize = screenSizeWithoutKeyboard
           ..platformDispatcher.textScaleFactorTestValue = 1.0
@@ -985,7 +992,7 @@ void main() {
         expect(caretOffset.dy, greaterThanOrEqualTo(screenSizeWithKeyboard.height - trailingBoundary));
       });
 
-      testWidgetsOnIos('on iOS, keeps caret visible when keyboard appears', (WidgetTester tester) async {
+      testWidgetsOnIos("on iOS, keeps caret visible when keyboard appears", (WidgetTester tester) async {
         tester.view
           ..physicalSize = screenSizeWithoutKeyboard
           ..platformDispatcher.textScaleFactorTestValue = 1.0
@@ -1022,7 +1029,7 @@ void main() {
         expect(caretOffset.dy, greaterThanOrEqualTo(screenSizeWithKeyboard.height - trailingBoundary - 2));
       });
 
-      testWidgetsOnMobile('scrolling and holding the pointer doesn\'t cause the keyboard to open', (tester) async {
+      testWidgetsOnMobile("scrolling and holding the pointer doesn't cause the keyboard to open", (tester) async {
         final scrollController = ScrollController();
 
         // Pump an editor inside a CustomScrollView without enough room to display
@@ -1045,7 +1052,7 @@ void main() {
 
         // Drag from the bottom all the way up to the top of the scrollable.
         final dragGesture = await tester.startGesture(scrollableRect.bottomCenter - const Offset(0, 1));
-        for (int i = 0; i < dragFrameCount; i += 1) {
+        for (var i = 0; i < dragFrameCount; i += 1) {
           await dragGesture.moveBy(Offset(0, -dragAmountPerFrame));
           await tester.pump();
         }
@@ -1064,7 +1071,7 @@ void main() {
         await dragGesture.removePointer();
       });
 
-      testWidgetsOnMobile('scrolling and releasing the pointer doesn\'t cause the keyboard to open', (tester) async {
+      testWidgetsOnMobile("scrolling and releasing the pointer doesn't cause the keyboard to open", (tester) async {
         final scrollController = ScrollController();
 
         // Pump an editor inside a CustomScrollView without enough room to display
@@ -1087,7 +1094,7 @@ void main() {
 
         // Drag from the bottom all the way up to the top of the scrollable.
         final dragGesture = await tester.startGesture(scrollableRect.bottomCenter - const Offset(0, 1));
-        for (int i = 0; i < dragFrameCount; i += 1) {
+        for (var i = 0; i < dragFrameCount; i += 1) {
           await dragGesture.moveBy(Offset(0, -dragAmountPerFrame));
           await tester.pump();
         }
@@ -1168,7 +1175,7 @@ void main() {
         await tester.pumpAndSettle();
       });
 
-      testWidgetsOnIos('overscrolls when dragging down', (tester) async {
+      testWidgetsOnIos("overscrolls when dragging down", (tester) async {
         final scrollController = ScrollController();
 
         // Pump an editor inside a CustomScrollView without enough room to display
@@ -1203,7 +1210,7 @@ void main() {
         expect(scrollController.offset, 0.0);
       });
 
-      testWidgetsOnIos('overscrolls when dragging up', (tester) async {
+      testWidgetsOnIos("overscrolls when dragging up", (tester) async {
         final scrollController = ScrollController();
 
         // Pump an editor inside a CustomScrollView without enough room to display
@@ -1240,8 +1247,8 @@ void main() {
         expect(scrollController.offset, scrollController.position.maxScrollExtent);
       });
 
-      group('respects horizontal scrolling', () {
-        testWidgetsOnAllPlatforms('inside a TabBar', (tester) async {
+      group("respects horizontal scrolling", () {
+        testWidgetsOnAllPlatforms("inside a TabBar", (tester) async {
           final tabController = TabController(length: 2, vsync: tester);
           final scrollController = ScrollController();
 
@@ -1264,8 +1271,8 @@ void main() {
                         bottom: TabBar(
                           controller: tabController,
                           tabs: const [
-                            Tab(text: 'Tab 1'),
-                            Tab(text: 'Tab 2'),
+                            Tab(text: "Tab 1"),
+                            Tab(text: "Tab 2"),
                           ],
                         ),
                       ),
@@ -1283,7 +1290,7 @@ void main() {
               .pump();
 
           // Select the editor.
-          await tester.placeCaretInParagraph('1', 0);
+          await tester.placeCaretInParagraph("1", 0);
 
           // Add new lines so the content will cause editor to scroll
           await _addNewLines(tester, count: 40);
@@ -1296,7 +1303,7 @@ void main() {
           expect(tabController.index, equals(0));
         });
 
-        testWidgetsOnAllPlatforms('inside a horizontal ListView', (tester) async {
+        testWidgetsOnAllPlatforms("inside a horizontal ListView", (tester) async {
           final listScrollController = ScrollController();
           final editorScrollController = ScrollController();
 
@@ -1324,7 +1331,7 @@ void main() {
                             constraints: const BoxConstraints(maxWidth: 100),
                             child: superEditor,
                           ),
-                          ...List.generate(20, (index) => Text('Text $index')),
+                          ...List.generate(20, (index) => Text("Text $index")),
                         ],
                       ),
                     ),
@@ -1334,7 +1341,7 @@ void main() {
               .pump();
 
           // Select the editor.
-          await tester.placeCaretInParagraph('1', 0);
+          await tester.placeCaretInParagraph("1", 0);
 
           // Add new lines so the content will cause editor to scroll
           await _addNewLines(tester, count: 40);
@@ -1361,9 +1368,9 @@ void main() {
                       0,
                       ParagraphNode(
                         id: Editor.createNodeId(),
-                        text: AttributedText('Document #1'),
-                        metadata: {
-                          'blockType': header1Attribution,
+                        text: AttributedText("Document #1"),
+                        metadata: const {
+                          "blockType": header1Attribution,
                         },
                       ),
                     ),
@@ -1402,9 +1409,9 @@ void main() {
                       0,
                       ParagraphNode(
                         id: Editor.createNodeId(),
-                        text: AttributedText('Document #1'),
-                        metadata: {
-                          'blockType': header1Attribution,
+                        text: AttributedText("Document #1"),
+                        metadata: const {
+                          "blockType": header1Attribution,
                         },
                       ),
                     ),
@@ -1414,7 +1421,7 @@ void main() {
             final scrollState = tester.state<ScrollableState>(find.byType(Scrollable));
 
             final Offset scrollEventLocation = tester.getCenter(find.byType(SuperEditor));
-            final TestPointer testPointer = TestPointer(1, PointerDeviceKind.mouse);
+            final testPointer = TestPointer(1, PointerDeviceKind.mouse);
 
             // Send initial pointer event to set the location for subsequent pointer scroll events.
             await tester.sendEventToBinding(testPointer.hover(scrollEventLocation));
@@ -1439,7 +1446,7 @@ void main() {
       });
     });
 
-    testWidgetsOnDesktop('shows scrollbar by default', (tester) async {
+    testWidgetsOnDesktop("shows scrollbar by default", (tester) async {
       final scrollController = ScrollController();
       await tester //
           .createDocument()
@@ -1455,13 +1462,13 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(SuperEditor),
-          matching: find.byType(ScrollbarWithCustomPhysics),
+          matching: find.byType(Scrollbar),
         ),
         findsOneWidget,
       );
     });
 
-    testWidgetsOnDesktop('does not show scrollbar when ancestor ScrollConfiguration does not want one', (tester) async {
+    testWidgetsOnDesktop("does not show scrollbar when ancestor ScrollConfiguration does not want one", (tester) async {
       final scrollController = ScrollController();
       await tester //
           .createDocument()
@@ -1487,13 +1494,13 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(SuperEditor),
-          matching: find.byType(ScrollbarWithCustomPhysics),
+          matching: find.byType(Scrollbar),
         ),
         findsNothing,
       );
     });
 
-    testWidgetsOnMobile('spurious metrics change is ignored', (tester) async {
+    testWidgetsOnMobile("spurious metrics change is ignored", (tester) async {
       final scrollController = ScrollController();
       await tester //
           .createDocument()
@@ -1501,7 +1508,7 @@ void main() {
           .withEditorSize(const Size(300, 300))
           .withScrollController(scrollController)
           .pump();
-      await tester.tapInParagraph('1', 0);
+      await tester.tapInParagraph("1", 0);
       final gesture = await tester.startGesture(const Offset(100, 100), kind: PointerDeviceKind.touch);
       await gesture.moveBy(const Offset(0, -100));
       await tester.pumpAndSettle();
@@ -1511,6 +1518,56 @@ void main() {
       await Future.microtask(() {});
       await tester.pump();
       expect(scrollController.position.pixels, pixels);
+    });
+
+    testWidgetsOnMobile("doesn't throw when metrics change but editor screen is behind the opaque visible screen",
+        (tester) async {
+      // This test reflects what happens when a navigator has 2+ screens. The visible screen
+      // opens the keyboard, but the editor screen is invisible, sitting behind that screen.
+      // Apparently built screens behind the visible one still receive metrics change
+      // notifications, but that 2nd screen doesn't run layout because Flutter knows it's
+      // not visible.
+
+      addTearDown(tester.view.reset);
+
+      final document = MutableDocument(
+        nodes: [
+          ParagraphNode(id: "1", text: AttributedText("Draft text")),
+        ],
+      );
+      final composer = MutableDocumentComposer(
+        initialSelection: const DocumentSelection.collapsed(
+          position: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 5)),
+        ),
+      );
+      final editor = createDefaultDocumentEditor(document: document, composer: composer);
+
+      // Build the editor's route underneath an opaque route in the same frame,
+      // so the Overlay builds the editor but never lays it out.
+      await tester.pumpWidget(
+        MaterialApp(
+          initialRoute: "/covered",
+          onGenerateRoute: (_) => null,
+          onGenerateInitialRoutes: (_) => [
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                body: SuperEditor(editor: editor),
+              ),
+            ),
+            MaterialPageRoute(
+              builder: (_) => const Scaffold(body: Text("Covering route")),
+            ),
+          ],
+        ),
+      );
+
+      // Animate the keyboard open, which changes the view insets each frame.
+      for (var i = 1; i <= 10; i++) {
+        tester.view.viewInsets = FakeViewPadding(bottom: 90.0 * i);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+
+      // Reaching this point without an exception is the test.
     });
   });
 }
@@ -1523,9 +1580,8 @@ void main() {
 /// By including content on top of [Scrollable], it doesn't have the origin at [Offset.zero].
 class _SliverTestEditor extends StatefulWidget {
   const _SliverTestEditor({
-    Key? key,
     required this.gestureMode,
-  }) : super(key: key);
+  });
 
   final DocumentGestureMode gestureMode;
 
@@ -1557,7 +1613,7 @@ class _SliverTestEditorState extends State<_SliverTestEditor> {
             slivers: [
               SliverAppBar(
                 title: const Text(
-                  'Rich Text Editor Sliver Example',
+                  "Rich Text Editor Sliver Example",
                 ),
                 expandedHeight: 200.0,
                 leading: const SizedBox(),
@@ -1567,7 +1623,7 @@ class _SliverTestEditorState extends State<_SliverTestEditor> {
               ),
               const SliverToBoxAdapter(
                 child: Text(
-                  'Lorem Ipsum Dolor',
+                  "Lorem Ipsum Dolor",
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
@@ -1586,7 +1642,7 @@ class _SliverTestEditorState extends State<_SliverTestEditor> {
               SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (BuildContext context, int index) {
-                    return ListTile(title: Text('$index'));
+                    return ListTile(title: Text("$index"));
                   },
                 ),
               ),
@@ -1607,7 +1663,7 @@ Future<void> _simulateKeyboardAppearance({
   required int frameCount,
 }) async {
   // Shrink the height of the screen, one frame at a time.
-  double keyboardHeight = 0.0;
+  var keyboardHeight = 0.0;
   for (var i = 0; i < frameCount; i++) {
     // Shrink the height of the screen by a small amount.
     keyboardHeight += shrinkPerFrame;
@@ -1624,7 +1680,7 @@ Future<void> _addNewLines(
   WidgetTester tester, {
   required int count,
 }) async {
-  for (int i = 0; i < count; i++) {
+  for (var i = 0; i < count; i++) {
     await tester.testTextInput.receiveAction(TextInputAction.newline);
     await tester.pump();
   }
@@ -1636,35 +1692,35 @@ MutableDocument _createExampleDocumentForScrolling() {
       ParagraphNode(
         id: Editor.createNodeId(),
         text: AttributedText(
-          'Example Document',
+          "Example Document",
         ),
-        metadata: {
-          'blockType': header1Attribution,
+        metadata: const {
+          "blockType": header1Attribution,
         },
       ),
       HorizontalRuleNode(id: Editor.createNodeId()),
       ParagraphNode(
         id: Editor.createNodeId(),
         text: AttributedText(
-          'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus sed sagittis urna. Aenean mattis ante justo, quis sollicitudin metus interdum id. Aenean ornare urna ac enim consequat mollis. In aliquet convallis efficitur. Phasellus convallis purus in fringilla scelerisque. Ut ac orci a turpis egestas lobortis. Morbi aliquam dapibus sem, vitae sodales arcu ultrices eu. Duis vulputate mauris quam, eleifend pulvinar quam blandit eget.',
+          "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus sed sagittis urna. Aenean mattis ante justo, quis sollicitudin metus interdum id. Aenean ornare urna ac enim consequat mollis. In aliquet convallis efficitur. Phasellus convallis purus in fringilla scelerisque. Ut ac orci a turpis egestas lobortis. Morbi aliquam dapibus sem, vitae sodales arcu ultrices eu. Duis vulputate mauris quam, eleifend pulvinar quam blandit eget.",
         ),
       ),
       ParagraphNode(
         id: Editor.createNodeId(),
         text: AttributedText(
-          'Cras vitae sodales nisi. Vivamus dignissim vel purus vel aliquet. Sed viverra diam vel nisi rhoncus pharetra. Donec gravida ut ligula euismod pharetra. Etiam sed urna scelerisque, efficitur mauris vel, semper arcu. Nullam sed vehicula sapien. Donec id tellus volutpat, eleifend nulla eget, rutrum mauris.',
+          "Cras vitae sodales nisi. Vivamus dignissim vel purus vel aliquet. Sed viverra diam vel nisi rhoncus pharetra. Donec gravida ut ligula euismod pharetra. Etiam sed urna scelerisque, efficitur mauris vel, semper arcu. Nullam sed vehicula sapien. Donec id tellus volutpat, eleifend nulla eget, rutrum mauris.",
         ),
       ),
       ParagraphNode(
         id: Editor.createNodeId(),
         text: AttributedText(
-          'Nam hendrerit vitae elit ut placerat. Maecenas nec congue neque. Fusce eget tortor pulvinar, cursus neque vitae, sagittis lectus. Duis mollis libero eu scelerisque ullamcorper. Pellentesque eleifend arcu nec augue molestie, at iaculis dui rutrum. Etiam lobortis magna at magna pellentesque ornare. Sed accumsan, libero vel porta molestie, tortor lorem eleifend ante, at egestas leo felis sed nunc. Quisque mi neque, molestie vel dolor a, eleifend tempor odio.',
+          "Nam hendrerit vitae elit ut placerat. Maecenas nec congue neque. Fusce eget tortor pulvinar, cursus neque vitae, sagittis lectus. Duis mollis libero eu scelerisque ullamcorper. Pellentesque eleifend arcu nec augue molestie, at iaculis dui rutrum. Etiam lobortis magna at magna pellentesque ornare. Sed accumsan, libero vel porta molestie, tortor lorem eleifend ante, at egestas leo felis sed nunc. Quisque mi neque, molestie vel dolor a, eleifend tempor odio.",
         ),
       ),
       ParagraphNode(
         id: Editor.createNodeId(),
         text: AttributedText(
-          'Etiam id lacus interdum, efficitur ex convallis, accumsan ipsum. Integer faucibus mollis mauris, a suscipit ante mollis vitae. Fusce justo metus, congue non lectus ac, luctus rhoncus tellus. Phasellus vitae fermentum orci, sit amet sodales orci. Fusce at ante iaculis nunc aliquet pharetra. Nam placerat, nisl in gravida lacinia, nisl nibh feugiat nunc, in sagittis nisl sapien nec arcu. Nunc gravida faucibus massa, sit amet accumsan dolor feugiat in. Mauris ut elementum leo.',
+          "Etiam id lacus interdum, efficitur ex convallis, accumsan ipsum. Integer faucibus mollis mauris, a suscipit ante mollis vitae. Fusce justo metus, congue non lectus ac, luctus rhoncus tellus. Phasellus vitae fermentum orci, sit amet sodales orci. Fusce at ante iaculis nunc aliquet pharetra. Nam placerat, nisl in gravida lacinia, nisl nibh feugiat nunc, in sagittis nisl sapien nec arcu. Nunc gravida faucibus massa, sit amet accumsan dolor feugiat in. Mauris ut elementum leo.",
         ),
       ),
     ],

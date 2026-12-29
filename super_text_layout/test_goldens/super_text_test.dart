@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:golden_toolkit/golden_toolkit.dart';
-import 'package:super_text_layout/super_text_layout.dart';
+import "package:flutter_test/flutter_test.dart";
+import "package:golden_toolkit/golden_toolkit.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
-import 'test_tools_goldens.dart';
+import "test_tools_goldens.dart";
 
 void main() {
   group("SuperText", () {
@@ -39,6 +39,37 @@ void main() {
 
         await screenMatchesGolden(tester, "SuperText-text-scale-factor");
       });
+
+      testGoldensOnAndroid("respects max lines and overflow", (tester) async {
+        await tester.pumpWidget(
+          _buildScaffold(
+            child: const Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 24,
+                children: [
+                  SuperText(
+                    richText: _threeLineSpan,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  SuperText(
+                    richText: _threeLineSpan,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  SuperText(
+                    richText: _threeLineSpan,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        await screenMatchesGolden(tester, "SuperText-max-lines");
+      });
     });
   });
 }
@@ -54,7 +85,7 @@ Future<void> _pumpThreeLinePlainText(WidgetTester tester) async {
   );
 }
 
-final _textKey = GlobalKey(debugLabel: "super_text");
+final GlobalKey<State<StatefulWidget>> _textKey = GlobalKey(debugLabel: "super_text");
 
 const _threeLineSpan = TextSpan(
   text: "This is some text. It is explicitly laid out in\n" // Line indices: 0 -> 47/48 (upstream/downstream)
@@ -65,7 +96,7 @@ const _threeLineSpan = TextSpan(
 
 const _testTextStyle = TextStyle(
   color: Color(0xFF000000),
-  fontFamily: 'Roboto',
+  fontFamily: "Roboto",
   fontSize: 20,
 );
 

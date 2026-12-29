@@ -1,8 +1,8 @@
-import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
-import 'package:super_editor/src/core/edit_context.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/keyboard.dart';
+import "package:flutter/services.dart";
+import "package:flutter/widgets.dart";
+import "package:super_editor/src/core/edit_context.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/keyboard.dart";
 
 /// Applies appropriate edits to a document and selection when the user presses
 /// hardware keys.
@@ -17,13 +17,13 @@ import 'package:super_editor/src/infrastructure/keyboard.dart';
 /// Chain of Responsibility.
 class SuperEditorHardwareKeyHandler extends StatefulWidget {
   const SuperEditorHardwareKeyHandler({
-    Key? key,
+    super.key,
     this.focusNode,
     required this.editContext,
     this.keyboardActions = const [],
     this.autofocus = false,
     required this.child,
-  }) : super(key: key);
+  });
 
   /// The source of all key events.
   final FocusNode? focusNode;
@@ -34,11 +34,11 @@ class SuperEditorHardwareKeyHandler extends StatefulWidget {
   /// All the actions that the user can execute with keyboard keys.
   ///
   /// [keyboardActions] operates as a Chain of Responsibility. Starting
-  /// from the beginning of the list, a [DocumentKeyboardAction] is
+  /// from the beginning of the list, a [SuperEditorKeyboardAction] is
   /// given the opportunity to handle the currently pressed keys. If that
-  /// [DocumentKeyboardAction] reports the keys as handled, then execution
-  /// stops. Otherwise, execution continues to the next [DocumentKeyboardAction].
-  final List<DocumentKeyboardAction> keyboardActions;
+  /// [SuperEditorKeyboardAction] reports the keys as handled, then execution
+  /// stops. Otherwise, execution continues to the next [SuperEditorKeyboardAction].
+  final List<SuperEditorKeyboardAction> keyboardActions;
 
   /// Whether or not the [SuperEditorHardwareKeyHandler] should autofocus
   final bool autofocus;
@@ -57,7 +57,7 @@ class _SuperEditorHardwareKeyHandlerState extends State<SuperEditorHardwareKeyHa
   @override
   void initState() {
     super.initState();
-    _focusNode = (widget.focusNode ?? FocusNode());
+    _focusNode = widget.focusNode ?? FocusNode();
   }
 
   @override
@@ -79,7 +79,7 @@ class _SuperEditorHardwareKeyHandlerState extends State<SuperEditorHardwareKeyHa
     }
     editorKeyLog.info("Handling key press: $keyEvent");
     ExecutionInstruction instruction = ExecutionInstruction.continueExecution;
-    int index = 0;
+    var index = 0;
     while (instruction == ExecutionInstruction.continueExecution && index < widget.keyboardActions.length) {
       instruction = widget.keyboardActions[index](
         editContext: widget.editContext,
@@ -120,14 +120,14 @@ class _SuperEditorHardwareKeyHandlerState extends State<SuperEditorHardwareKeyHa
 ///
 /// It is possible that an action does nothing and then returns
 /// `ExecutionInstruction.haltExecution` to prevent further execution.
-typedef DocumentKeyboardAction = ExecutionInstruction Function({
+typedef SuperEditorKeyboardAction = ExecutionInstruction Function({
   required SuperEditorContext editContext,
   required KeyEvent keyEvent,
 });
 
-/// A [DocumentKeyboardAction] that reports [ExecutionInstruction.blocked]
+/// A [SuperEditorKeyboardAction] that reports [ExecutionInstruction.blocked]
 /// for any key combination that matches one of the given [keys].
-DocumentKeyboardAction ignoreKeyCombos(List<ShortcutActivator> keys) {
+SuperEditorKeyboardAction ignoreKeyCombos(List<ShortcutActivator> keys) {
   return ({
     required SuperEditorContext editContext,
     required KeyEvent keyEvent,

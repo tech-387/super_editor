@@ -1,6 +1,9 @@
 package com.flutterbountyhunters.superkeyboard.super_keyboard
 
 import android.app.Activity
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
@@ -32,6 +35,10 @@ class SuperKeyboardPlugin: FlutterPlugin, ActivityAware, DefaultLifecycleObserve
 
   private var binding: ActivityPluginBinding? = null
 
+  // The application Context, which is available while this plugin is attached to
+  // the Flutter engine.
+  private var applicationContext: Context? = null
+
   // The Activity's lifecycle, which reports things like when the Android
   // app comes into the foreground from the background.
   private var lifecycle: Lifecycle? = null
@@ -57,6 +64,7 @@ class SuperKeyboardPlugin: FlutterPlugin, ActivityAware, DefaultLifecycleObserve
   override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
     SuperKeyboardLog.d("super_keyboard", "Attached to Flutter engine")
     channel = MethodChannel(flutterPluginBinding.binaryMessenger, "super_keyboard_android")
+    applicationContext = flutterPluginBinding.applicationContext
 
     channel.setMethodCallHandler { call, result ->
       when (call.method) {
@@ -68,6 +76,14 @@ class SuperKeyboardPlugin: FlutterPlugin, ActivityAware, DefaultLifecycleObserve
         "stopLogging" -> {
           SuperKeyboardLog.disable()
           result.success(null)
+        }
+        "getKeyboardSnapshot" -> {
+          val context = applicationContext
+          if (context == null) {
+            result.error("detached", "Can't get a keyboard snapshot while detached from the Flutter engine.", null)
+          } else {
+            result.success(KeyboardSnapshotCollector.fromContext(context).collect())
+          }
         }
         else -> result.notImplemented()
       }
@@ -119,8 +135,8 @@ class SuperKeyboardPlugin: FlutterPlugin, ActivityAware, DefaultLifecycleObserve
 
   override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
     SuperKeyboardLog.v("super_keyboard", "Re-attaching to Activity for config changes")
-    startListeningToActivityLifecycle()
     this.binding = binding
+    startListeningToActivityLifecycle()
   }
 
   override fun onDetachedFromActivity() {
@@ -133,6 +149,7 @@ class SuperKeyboardPlugin: FlutterPlugin, ActivityAware, DefaultLifecycleObserve
     SuperKeyboardLog.d("super_keyboard", "Detached from Flutter engine")
     SuperKeyboardLog.disable()
     this.binding = null
+    this.applicationContext = null
   }
 
   private fun startListeningToActivityLifecycle() {
@@ -143,7 +160,8 @@ class SuperKeyboardPlugin: FlutterPlugin, ActivityAware, DefaultLifecycleObserve
 
   private fun stopListeningToActivityLifecycle() {
     SuperKeyboardLog.v("super_keyboard", "Stopping listening to Activity lifecycle")
-    lifecycle!!.removeObserver(this);
+    lifecycle?.removeObserver(this)
+    lifecycle = null
   }
 
   private fun startListeningForKeyboardChanges(binding: ActivityPluginBinding) {
@@ -163,7 +181,7 @@ class SuperKeyboardPlugin: FlutterPlugin, ActivityAware, DefaultLifecycleObserve
     // Track keyboard fully open, fully closed, and height.
     ViewCompat.setWindowInsetsAnimationCallback(
       mainView!!,
-      object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_STOP) {
+      object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
         override fun onPrepare(
           animation: WindowInsetsAnimationCompat
         ) {
@@ -203,9 +221,23 @@ class SuperKeyboardPlugin: FlutterPlugin, ActivityAware, DefaultLifecycleObserve
           // Report whether the keyboard has fully opened or fully closed.
           SuperKeyboardLog.i("super_keyboard", "Insets animation callback - onEnd - current keyboard state: $keyboardState")
           if (keyboardState == KeyboardState.Opening) {
-            SuperKeyboardLog.i("super_keyboard", "Sending new keyboard state: open")
-            keyboardState = KeyboardState.Open
-            sendMessageKeyboardOpened()
+            // It was discovered that on at least some Samsung devices, such as Galaxy S24 on API 14
+            // and API 16, `onEnd()` runs a frame before the final keyboard inset height is applied.
+            // Therefore, we always wait a frame to report the completion of the keyboard opening.
+            Handler(Looper.getMainLooper()).post {
+              SuperKeyboardLog.i("super_keyboard", "Sending new keyboard state: open")
+
+              // Update our cached measurements.
+              val insets = ViewCompat.getRootWindowInsets(binding.activity.window.decorView)
+              if (insets != null) {
+                // Note: I don't ever expect insets to be null here, but technically it's possible.
+                imeHeightInDpi = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom / dpi
+                bottomPaddingInDpi = insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom / dpi
+              }
+
+              keyboardState = KeyboardState.Open
+              sendMessageKeyboardOpened()
+            }
           } else if (keyboardState == KeyboardState.Closing) {
             SuperKeyboardLog.i("super_keyboard", "Sending new keyboard state: closing")
             keyboardState = KeyboardState.Closed
@@ -247,6 +279,19 @@ class SuperKeyboardPlugin: FlutterPlugin, ActivityAware, DefaultLifecycleObserve
       SuperKeyboardLog.d("super_keyboard", "Setting keyboard state to Opening")
       sendMessageKeyboardOpening()
       keyboardState = KeyboardState.Opening
+    } else if (imeVisible && keyboardState == KeyboardState.Open) {
+      // The keyboard can change height while it's open, without running an insets
+      // animation. For example, SwiftKey on a Pixel 9 Pro grows after it finishes
+      // opening, as its suggestion strip arrives. Such a change doesn't pass through
+      // the insets animation callback, so we report the new height from here.
+      // Otherwise, the app continues to believe the keyboard has its old, shorter height.
+      val newImeHeightInDpi = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom / dpi
+      if (newImeHeightInDpi != imeHeightInDpi) {
+        SuperKeyboardLog.d("super_keyboard", "Keyboard height changed while open, from $imeHeightInDpi to $newImeHeightInDpi")
+        imeHeightInDpi = newImeHeightInDpi
+        bottomPaddingInDpi = insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom / dpi
+        sendMessageMetricsUpdate()
+      }
     } else if (!imeVisible && keyboardState != KeyboardState.Closing && keyboardState != KeyboardState.Closed) {
       if (insets.getInsets(WindowInsetsCompat.Type.ime()).bottom == 0) {
         SuperKeyboardLog.d("super_keyboard", "Setting keyboard state to Closed")

@@ -1,9 +1,9 @@
-import 'dart:collection';
+import "dart:collection";
 
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
+import "package:flutter/rendering.dart";
+import "package:flutter/scheduler.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
 
 /// Widget that displays [content] above a number of [underlays], and beneath a number of
 /// [overlays].
@@ -91,6 +91,8 @@ class ContentLayersElement extends RenderObjectElement {
   /// manage their layers to avoid invalid build timing.
   static final _onBuildListeners = <VoidCallback>{};
 
+  static var _isDirty = false;
+
   /// The Flutter framework has scheduled a build by calling `onBuildScheduled`
   /// on a [BuildOwner].
   ///
@@ -105,11 +107,36 @@ class ContentLayersElement extends RenderObjectElement {
     }
   }
 
-  ContentLayersElement(ContentLayers widget) : super(widget);
+// This is intentionally static to prevent closure allocation during
+  // the traversal of the element tree.
+  static void _isSubtreeDirtyVisitor(Element element) {
+    // Can't use the () => message syntax because it allocates a closure.
+    // ignore: prefer_asserts_with_message
+    assert(() {
+      if (contentLayersLog.isLoggable(Level.FINEST)) {
+        contentLayersLog.finest("Finding dirty children for: $element");
+      }
+      return true;
+    }());
+    if (element.dirty) {
+      // ignore: prefer_asserts_with_message
+      assert(() {
+        if (contentLayersLog.isLoggable(Level.FINEST)) {
+          contentLayersLog.finest("Found a dirty child: $element");
+        }
+        return true;
+      }());
+      _isDirty = true;
+      return;
+    }
+    element.visitChildren(_isSubtreeDirtyVisitor);
+  }
 
-  List<Element> _underlays = <Element>[];
+  ContentLayersElement(ContentLayers super.widget);
+
+  var _underlays = <Element>[];
   Element? _content;
-  List<Element> _overlays = <Element>[];
+  var _overlays = <Element>[];
 
   // We need to track the children for which framework has called `forgetChild`,
   // these need to be excluded from the `visitChildren` method until next `update()`.
@@ -131,7 +158,7 @@ class ContentLayersElement extends RenderObjectElement {
     // Intercept calls to the BuildOwner's onBuildScheduled so that we can hijack an
     // opportunity to check our subtrees for dirty elements before they rebuild.
     if (_realOnBuildScheduled == null) {
-      _realOnBuildScheduled = owner!.onBuildScheduled!;
+      _realOnBuildScheduled = owner!.onBuildScheduled;
       owner!.onBuildScheduled = _globalOnBuildScheduled;
       _onBuildListeners.add(_onBuildScheduled);
     }
@@ -150,14 +177,10 @@ class ContentLayersElement extends RenderObjectElement {
     contentLayersLog.fine("ContentLayersElement - deactivating");
     // We have to deactivate the underlays and overlays ourselves, because we
     // intentionally don't visit them in visitChildren().
-    for (final underlay in _underlays) {
-      deactivateChild(underlay);
-    }
+    _underlays.forEach(deactivateChild);
     _underlays = const [];
 
-    for (final overlay in _overlays) {
-      deactivateChild(overlay);
-    }
+    _overlays.forEach(deactivateChild);
     _overlays = const [];
 
     super.deactivate();
@@ -213,7 +236,7 @@ class ContentLayersElement extends RenderObjectElement {
 
   bool _isAnyLayerDirty() {
     contentLayersLog.finer("Checking if any layer is dirty");
-    bool hasDirtyElements = false;
+    var hasDirtyElements = false;
 
     contentLayersLog.finer("Checking underlays");
     for (final underlay in _underlays) {
@@ -230,35 +253,10 @@ class ContentLayersElement extends RenderObjectElement {
     return hasDirtyElements;
   }
 
-  static bool _isDirty = false;
-
   bool _isSubtreeDirty(Element element) {
     _isDirty = false;
     element.visitChildren(_isSubtreeDirtyVisitor);
     return _isDirty;
-  }
-
-// This is intentionally static to prevent closure allocation during
-  // the traversal of the element tree.
-  static void _isSubtreeDirtyVisitor(Element element) {
-    // Can't use the () => message syntax because it allocates a closure.
-    assert(() {
-      if (contentLayersLog.isLoggable(Level.FINEST)) {
-        contentLayersLog.finest("Finding dirty children for: $element");
-      }
-      return true;
-    }());
-    if (element.dirty) {
-      assert(() {
-        if (contentLayersLog.isLoggable(Level.FINEST)) {
-          contentLayersLog.finest("Found a dirty child: $element");
-        }
-        return true;
-      }());
-      _isDirty = true;
-      return;
-    }
-    element.visitChildren(_isSubtreeDirtyVisitor);
   }
 
   void _onContentBuildScheduled() {
@@ -274,8 +272,8 @@ class ContentLayersElement extends RenderObjectElement {
   /// Builds the underlays and overlays.
   void buildLayers() {
     contentLayersLog.finer("ContentLayersElement - (re)building layers");
-    final List<Element> underlays = List<Element>.filled(widget.underlays.length, _NullElement.instance);
-    for (int i = 0; i < underlays.length; i += 1) {
+    final underlays = List<Element>.filled(widget.underlays.length, _NullElement.instance);
+    for (var i = 0; i < underlays.length; i += 1) {
       late final Element child;
       if (i > _underlays.length - 1) {
         child = inflateWidget(widget.underlays[i](this), UnderlaySlot(i));
@@ -284,10 +282,15 @@ class ContentLayersElement extends RenderObjectElement {
       }
       underlays[i] = child;
     }
+    // Deactivate any underlays that were removed, so they unmount and let go of
+    // their dependencies, e.g., inherited widgets.
+    for (int i = underlays.length; i < _underlays.length; i += 1) {
+      deactivateChild(_underlays[i]);
+    }
     _underlays = underlays;
 
-    final List<Element> overlays = List<Element>.filled(widget.overlays.length, _NullElement.instance);
-    for (int i = 0; i < overlays.length; i += 1) {
+    final overlays = List<Element>.filled(widget.overlays.length, _NullElement.instance);
+    for (var i = 0; i < overlays.length; i += 1) {
       late final Element child;
       if (i > _overlays.length - 1) {
         child = inflateWidget(widget.overlays[i](this), OverlaySlot(i));
@@ -296,6 +299,11 @@ class ContentLayersElement extends RenderObjectElement {
       }
       overlays[i] = child;
     }
+    // Deactivate any overlays that were removed, so they unmount and let go of
+    // their dependencies, e.g., inherited widgets.
+    for (int i = overlays.length; i < _overlays.length; i += 1) {
+      deactivateChild(_overlays[i]);
+    }
     _overlays = overlays;
   }
 
@@ -303,6 +311,7 @@ class ContentLayersElement extends RenderObjectElement {
   Element inflateWidget(Widget newWidget, Object? newSlot) {
     final Element newChild = super.inflateWidget(newWidget, newSlot);
 
+    // ignore: prefer_asserts_with_message
     assert(_debugCheckHasAssociatedRenderObject(newChild));
 
     return newChild;
@@ -318,19 +327,15 @@ class ContentLayersElement extends RenderObjectElement {
   /// a `StatefulWidget`.
   void _temporarilyForgetLayers() {
     contentLayersLog.finer("ContentLayersElement - temporarily forgetting layers");
-    for (final underlay in _underlays) {
-      // Calling super.forgetChild directly to avoid adding it to _forgottenChildren.
-      // We're doing this to prevent the children from building, but not from
-      // being enumerated in visitChildren, which would happen with this.forgetChild.
-      super.forgetChild(underlay);
-    }
+    // Calling super.forgetChild directly to avoid adding it to _forgottenChildren.
+    // We're doing this to prevent the children from building, but not from
+    // being enumerated in visitChildren, which would happen with this.forgetChild.
+    _underlays.forEach(super.forgetChild);
 
-    for (final overlay in _overlays) {
-      // Calling super.forgetChild directly to avoid adding it to _forgottenChildren.
-      // We're doing this to prevent the children from building, but not from
-      // being enumerated in visitChildren, which would happen with this.forgetChild.
-      super.forgetChild(overlay);
-    }
+    // Calling super.forgetChild directly to avoid adding it to _forgottenChildren.
+    // We're doing this to prevent the children from building, but not from
+    // being enumerated in visitChildren, which would happen with this.forgetChild.
+    _overlays.forEach(super.forgetChild);
   }
 
   @override
@@ -339,8 +344,8 @@ class ContentLayersElement extends RenderObjectElement {
 
     final newContent = widget.content(_onContentBuildScheduled);
 
-    assert(widget == newWidget);
-    assert(!debugChildrenHaveDuplicateKeys(widget, [newContent]));
+    assert(widget == newWidget, "ContentLayersElement was updated with a widget other than its own");
+    assert(!debugChildrenHaveDuplicateKeys(widget, [newContent]), "ContentLayers children must not have duplicate keys");
 
     _content = updateChild(_content, newContent, contentSlot);
 
@@ -373,7 +378,7 @@ class ContentLayersElement extends RenderObjectElement {
 
   @override
   void insertRenderObjectChild(RenderObject child, Object? slot) {
-    assert(slot != null);
+    assert(slot != null, "Can't insert a ContentLayers child into a null slot");
     assert(isContentLayersSlot(slot!), "Invalid ContentLayers slot: $slot");
 
     renderObject.insertChild(child, slot!);
@@ -381,15 +386,15 @@ class ContentLayersElement extends RenderObjectElement {
 
   @override
   void moveRenderObjectChild(RenderObject child, Object? oldSlot, Object? newSlot) {
-    assert(child.parent == renderObject);
-    assert(oldSlot != null);
-    assert(newSlot != null);
+    assert(child.parent == renderObject, "Can't move a render object that isn't a child of this ContentLayers");
+    assert(oldSlot != null, "Can't move a ContentLayers child from a null slot");
+    assert(newSlot != null, "Can't move a ContentLayers child to a null slot");
     assert(isContentLayersSlot(oldSlot!), "Invalid ContentLayers slot: $oldSlot");
     assert(isContentLayersSlot(newSlot!), "Invalid ContentLayers slot: $newSlot");
 
     // Can't move renderBox children to and from content slot (which is a sliver)
     if (oldSlot == contentSlot || newSlot == contentSlot) {
-      assert(false);
+      assert(false, "Can't move the content child to or from the content slot (from $oldSlot to $newSlot)");
     } else {
       renderObject.moveChildLayer(child as RenderBox, oldSlot!, newSlot!);
     }
@@ -397,8 +402,8 @@ class ContentLayersElement extends RenderObjectElement {
 
   @override
   void removeRenderObjectChild(RenderObject child, Object? slot) {
-    assert(child.parent == renderObject);
-    assert(slot != null);
+    assert(child.parent == renderObject, "Can't remove a render object that isn't a child of this ContentLayers");
+    assert(slot != null, "Can't remove a ContentLayers child from a null slot");
     assert(isContentLayersSlot(slot!), "Invalid ContentLayers slot: $slot");
 
     renderObject.removeChild(child, slot!);
@@ -442,17 +447,18 @@ class ContentLayersElement extends RenderObjectElement {
   }
 
   bool _debugCheckHasAssociatedRenderObject(Element newChild) {
+    // ignore: prefer_asserts_with_message
     assert(() {
       if (newChild.renderObject == null) {
         FlutterError.reportError(
           FlutterErrorDetails(
             exception: FlutterError.fromParts(<DiagnosticsNode>[
-              ErrorSummary('The children of `ContentLayersElement` must each have an associated render object.'),
+              ErrorSummary("The children of `ContentLayersElement` must each have an associated render object."),
               ErrorHint(
-                'This typically means that the `${newChild.widget}` or its children\n'
-                'are not a subtype of `RenderObjectWidget`.',
+                "This typically means that the `${newChild.widget}` or its children\n"
+                "are not a subtype of `RenderObjectWidget`.",
               ),
-              newChild.describeElement('The following element does not have an associated render object'),
+              newChild.describeElement("The following element does not have an associated render object"),
               DiagnosticsDebugCreator(DebugCreator(newChild)),
             ]),
           ),
@@ -484,14 +490,14 @@ bool isContentLayersSlot(Object slot) => slot == contentSlot || slot is Underlay
 const contentSlot = "content";
 
 class UnderlaySlot extends _IndexedSlot {
-  const UnderlaySlot(int index) : super(index);
+  const UnderlaySlot(super.index);
 
   @override
   String toString() => "[$UnderlaySlot] - underlay index: $index";
 }
 
 class OverlaySlot extends _IndexedSlot {
-  const OverlaySlot(int index) : super(index);
+  const OverlaySlot(super.index);
 
   @override
   String toString() => "[$OverlaySlot] - overlay index: $index";
@@ -508,9 +514,9 @@ class _IndexedSlot {
 ///
 /// Copied from the framework.
 class _NullElement extends Element {
-  _NullElement() : super(const _NullWidget());
+  static var instance = _NullElement();
 
-  static _NullElement instance = _NullElement();
+  _NullElement() : super(const _NullWidget());
 
   @override
   bool get debugDoingBuild => throw UnimplementedError();
@@ -545,6 +551,9 @@ typedef ContentLayerWidgetBuilder = ContentLayerWidget Function(BuildContext con
 /// [ContentLayerProxyWidget] with the desired subtree. This approach is a
 /// quicker and more convenient alternative to [ContentLayerStatelessWidget]
 /// for the simplest of layer trees.
+// A marker type. Concrete layers extend StatelessWidget or StatefulWidget, so they inherit
+// Widget's equality.
+// ignore: avoid_implementing_value_types
 abstract class ContentLayerWidget implements Widget {
   // Marker interface.
 }
@@ -613,7 +622,7 @@ abstract class ContentLayerStatefulWidget<LayoutDataType> extends StatefulWidget
   StatefulElement createElement() => ContentLayerStatefulElement(this);
 
   @override
-  ContentLayerState<ContentLayerStatefulWidget, LayoutDataType> createState();
+  ContentLayerState<ContentLayerStatefulWidget<LayoutDataType>, LayoutDataType> createState();
 }
 
 /// A [StatefulElement] that looks for an ancestor [ContentLayersElement] and marks
@@ -624,7 +633,7 @@ abstract class ContentLayerStatefulWidget<LayoutDataType> extends StatefulWidget
 class ContentLayerStatefulElement extends StatefulElement {
   ContentLayerStatefulElement(super.widget);
 
-  bool _isActive = false;
+  var _isActive = false;
 
   @override
   void activate() {
@@ -690,7 +699,7 @@ extension on Element {
 /// A [ContentLayerState] should NOT implement [build] - that implementation is
 /// handled on your behalf, and it coordinates between [computeLayoutData] and
 /// [doBuild].
-abstract class ContentLayerState<WidgetType extends ContentLayerStatefulWidget, LayoutDataType>
+abstract class ContentLayerState<WidgetType extends ContentLayerStatefulWidget<Object?>, LayoutDataType>
     extends State<WidgetType> {
   @protected
   LayoutDataType? get layoutData => _layoutData;

@@ -1,17 +1,17 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
-import 'package:super_editor/src/core/document_composer.dart';
-import 'package:super_editor/src/core/document_layout.dart';
-import 'package:super_editor/src/infrastructure/documents/document_layers.dart';
-import 'package:super_editor/src/infrastructure/flutter/empty_box.dart';
-import 'package:super_editor/src/infrastructure/platforms/mobile_documents.dart';
-import 'package:super_text_layout/super_text_layout.dart';
+import "package:flutter/foundation.dart";
+import "package:flutter/scheduler.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/core/document_composer.dart";
+import "package:super_editor/src/core/document_layout.dart";
+import "package:super_editor/src/infrastructure/documents/document_layers.dart";
+import "package:super_editor/src/infrastructure/flutter/empty_box.dart";
+import "package:super_editor/src/infrastructure/platforms/mobile_documents.dart";
+import "package:super_text_layout/super_text_layout.dart";
 
 /// Document overlay that paints a caret with the given [caretStyle].
 class CaretDocumentOverlay extends DocumentLayoutLayerStatefulWidget {
   const CaretDocumentOverlay({
-    Key? key,
+    super.key,
     required this.composer,
     required this.documentLayoutResolver,
     this.caretStyle = const CaretStyle(
@@ -21,8 +21,8 @@ class CaretDocumentOverlay extends DocumentLayoutLayerStatefulWidget {
     this.platformOverride,
     this.displayOnAllPlatforms = false,
     this.displayCaretWithExpandedSelection = true,
-    this.blinkTimingMode = BlinkTimingMode.ticker,
-  }) : super(key: key);
+    this.blinkTimingMode = BlinkTimingMode.timer,
+  });
 
   /// The editor's [DocumentComposer], which reports the current selection.
   final DocumentComposer composer;
@@ -81,6 +81,17 @@ class CaretDocumentOverlayState extends DocumentLayoutLayerState<CaretDocumentOv
   void didUpdateWidget(CaretDocumentOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
 
+    if (widget.blinkTimingMode != oldWidget.blinkTimingMode) {
+      _blinkController.dispose();
+
+      switch (widget.blinkTimingMode) {
+        case BlinkTimingMode.ticker:
+          _blinkController = BlinkController(tickerProvider: this);
+        case BlinkTimingMode.timer:
+          _blinkController = BlinkController.withTimer();
+      }
+    }
+
     if (widget.composer != oldWidget.composer) {
       oldWidget.composer.selectionNotifier.removeListener(_onSelectionChange);
       widget.composer.selectionNotifier.addListener(_onSelectionChange);
@@ -99,7 +110,13 @@ class CaretDocumentOverlayState extends DocumentLayoutLayerState<CaretDocumentOv
   }
 
   @visibleForTesting
+  bool get isCaretTicking => _blinkController.isBlinking;
+
+  @visibleForTesting
   bool get isCaretVisible => _blinkController.opacity == 1.0 && !_shouldHideCaretForExpandedSelection;
+
+  @visibleForTesting
+  double get caretOpacity => !_shouldHideCaretForExpandedSelection ? _blinkController.opacity : 0.0;
 
   /// Returns `true` if the selection is currently expanded, and we want to hide the caret when
   /// the selection is expanded.
@@ -124,8 +141,17 @@ class CaretDocumentOverlayState extends DocumentLayoutLayerState<CaretDocumentOv
   }
 
   void _startOrStopBlinking() {
+    final isDesktop = switch (defaultTargetPlatform) {
+      TargetPlatform.iOS => false,
+      TargetPlatform.android => false,
+      TargetPlatform.linux => true,
+      TargetPlatform.macOS => true,
+      TargetPlatform.windows => true,
+      TargetPlatform.fuchsia => true,
+    };
+
     // TODO: allow a configurable policy as to whether to show the caret at all when the selection is expanded: https://github.com/superlistapp/super_editor/issues/234
-    final wantsToBlink = widget.composer.selection != null;
+    final wantsToBlink = widget.composer.selection != null && (widget.displayOnAllPlatforms || isDesktop);
     if (wantsToBlink && _blinkController.isBlinking) {
       return;
     }
@@ -199,18 +225,18 @@ class CaretDocumentOverlayState extends DocumentLayoutLayerState<CaretDocumentOv
       return const EmptyBox();
     }
 
-    // Use a RepaintBoundary so that caret flashing doesn't invalidate our
-    // ancestor painting.
     return IgnorePointer(
-      child: RepaintBoundary(
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            if (caret != null)
-              Positioned(
-                top: caret.top,
-                left: caret.left,
-                height: caret.height,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (caret != null)
+            Positioned(
+              top: caret.top,
+              left: caret.left,
+              height: caret.height,
+              child: RepaintBoundary(
+                // Use a RepaintBoundary so that caret flashing doesn't invalidate our
+                // ancestor painting.
                 child: AnimatedBuilder(
                   animation: _blinkController,
                   builder: (context, child) {
@@ -225,8 +251,8 @@ class CaretDocumentOverlayState extends DocumentLayoutLayerState<CaretDocumentOv
                   },
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

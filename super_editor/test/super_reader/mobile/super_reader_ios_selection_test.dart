@@ -1,13 +1,13 @@
-import 'package:flutter/widgets.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_runners/flutter_test_runners.dart';
-import 'package:super_editor/src/infrastructure/platforms/ios/selection_handles.dart';
-import 'package:super_editor/src/test/super_editor_test/supereditor_robot.dart';
-import 'package:super_editor/super_editor.dart';
-import 'package:super_editor/super_reader_test.dart';
+import "package:flutter/gestures.dart";
+import "package:flutter/widgets.dart";
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_runners/flutter_test_runners.dart";
+import "package:super_editor/src/infrastructure/platforms/ios/selection_handles.dart";
+import "package:super_editor/src/test/super_editor_test/supereditor_robot.dart";
+import "package:super_editor/super_editor.dart";
+import "package:super_editor/super_reader_test.dart";
 
-import '../../test_tools.dart';
-import '../reader_test_tools.dart';
+import "../../test_tools.dart";
 
 void main() {
   group("SuperReader mobile selection >", () {
@@ -135,7 +135,7 @@ void main() {
           // offsets was producing unpredictable results.
           const dragIncrementCount = 10;
           const upstreamDragDistance = -130 / dragIncrementCount;
-          for (int i = 0; i < dragIncrementCount; i += 1) {
+          for (var i = 0; i < dragIncrementCount; i += 1) {
             await gesture.moveBy(const Offset(upstreamDragDistance, 0));
             await tester.pump();
           }
@@ -160,7 +160,7 @@ void main() {
           // We do this with manual distances because the attempt to look up character
           // offsets was producing unpredictable results.
           const downstreamDragDistance = 100 / dragIncrementCount;
-          for (int i = 0; i < dragIncrementCount; i += 1) {
+          for (var i = 0; i < dragIncrementCount; i += 1) {
             await gesture.moveBy(const Offset(downstreamDragDistance, 0));
             await tester.pump();
           }
@@ -169,7 +169,7 @@ void main() {
           expect(SuperReaderInspector.findDocumentSelection(), wordSelection);
 
           // Release the gesture so the test system doesn't complain.
-          gesture.up();
+          await gesture.up();
         });
 
         testWidgetsOnIos("selects by word when dragging downstream and then back upstream", (tester) async {
@@ -211,7 +211,7 @@ void main() {
           // offsets was producing unpredictable results.
           const dragIncrementCount = 10;
           const downstreamDragDistance = 80 / dragIncrementCount;
-          for (int i = 0; i < dragIncrementCount; i += 1) {
+          for (var i = 0; i < dragIncrementCount; i += 1) {
             await gesture.moveBy(const Offset(downstreamDragDistance, 0));
             await tester.pump();
           }
@@ -236,7 +236,7 @@ void main() {
           // We do this with manual distances because the attempt to look up character
           // offsets was producing unpredictable results.
           const upstreamDragDistance = -40 / dragIncrementCount;
-          for (int i = 0; i < dragIncrementCount; i += 1) {
+          for (var i = 0; i < dragIncrementCount; i += 1) {
             await gesture.moveBy(const Offset(upstreamDragDistance, 0));
             await tester.pump();
           }
@@ -245,7 +245,140 @@ void main() {
           expect(SuperReaderInspector.findDocumentSelection(), wordSelection);
 
           // Release the gesture so the test system doesn't complain.
-          gesture.up();
+          await gesture.up();
+        });
+
+        testWidgetsOnIos("shows the toolbar and hides the magnifier when a drag ends", (tester) async {
+          await tester
+              .createDocument()
+              // "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod...",
+              .withSingleParagraph()
+              .withiOSToolbarBuilder((context, mobileToolbarKey, focalPoint) =>
+                  IOSTextEditingFloatingToolbar(key: mobileToolbarKey, focalPoint: focalPoint))
+              .pump();
+
+          // Long press on the middle of "do|lor".
+          final gesture = await tester.longPressDownInParagraph("1", 14);
+          await tester.pumpAndSettle();
+
+          // Drag downstream to select more words.
+          for (var i = 0; i < 10; i += 1) {
+            await gesture.moveBy(const Offset(8, 0));
+            await tester.pump();
+          }
+
+          // Ensure the magnifier is visible, but the toolbar isn't.
+          expect(find.byType(IOSRoundedRectangleMagnifyingGlass), findsOne);
+          expect(find.byType(IOSTextEditingFloatingToolbar), findsNothing);
+
+          // Release the long-press drag.
+          await gesture.up();
+          await tester.pumpAndSettle();
+
+          // Ensure the magnifier is gone, and the toolbar is visible.
+          expect(find.byType(IOSRoundedRectangleMagnifyingGlass), findsNothing);
+          expect(find.byType(IOSTextEditingFloatingToolbar), findsOne);
+        });
+
+        testWidgetsOnIos("lets the user scroll after a drag ends", (tester) async {
+          final scrollController = ScrollController();
+
+          await tester //
+              .createDocument()
+              .withLongTextContent()
+              .withScrollController(scrollController)
+              .pump();
+
+          // Long press on the middle of "do|lor".
+          final longPressGesture = await tester.longPressDownInParagraph("1", 14);
+          await tester.pumpAndSettle();
+
+          // Drag downstream to select more words, and then release.
+          for (var i = 0; i < 10; i += 1) {
+            await longPressGesture.moveBy(const Offset(8, 0));
+            await tester.pump();
+          }
+          await longPressGesture.up();
+          await tester.pumpAndSettle();
+
+          // Drag up, away from the selection.
+          final scrollGesture = await tester.startGesture(tester.getCenter(find.byType(SuperReader)));
+          for (var i = 0; i < 10; i += 1) {
+            await scrollGesture.moveBy(const Offset(0, -10));
+            await tester.pump();
+          }
+          await scrollGesture.up();
+          await tester.pumpAndSettle();
+
+          // Ensure the drag scrolled the reader, rather than being treated as
+          // a continuation of the finished long-press drag.
+          expect(scrollController.offset, greaterThan(0.0));
+        });
+
+        testWidgetsOnIos("shows the toolbar and lets the user scroll when released without dragging", (tester) async {
+          final scrollController = ScrollController();
+
+          await tester //
+              .createDocument()
+              .withLongTextContent()
+              .withScrollController(scrollController)
+              .withiOSToolbarBuilder((context, mobileToolbarKey, focalPoint) =>
+                  IOSTextEditingFloatingToolbar(key: mobileToolbarKey, focalPoint: focalPoint))
+              .pump();
+
+          // Long press on the middle of "do|lor", and release without dragging.
+          final longPressGesture = await tester.longPressDownInParagraph("1", 14);
+          await tester.pumpAndSettle();
+          await longPressGesture.up();
+          await tester.pumpAndSettle();
+
+          // Ensure the word is still selected, the magnifier is gone, and the toolbar is visible.
+          expect(
+            SuperReaderInspector.findDocumentSelection(),
+            const DocumentSelection(
+              base: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 12)),
+              extent: DocumentPosition(nodeId: "1", nodePosition: TextNodePosition(offset: 17)),
+            ),
+          );
+          expect(find.byType(IOSRoundedRectangleMagnifyingGlass), findsNothing);
+          expect(find.byType(IOSTextEditingFloatingToolbar), findsOne);
+
+          // Drag up, away from the selection.
+          await _dragUpFromCenter(tester);
+
+          // Ensure the drag scrolled the reader, rather than being treated as
+          // a continuation of the finished long-press.
+          expect(scrollController.offset, greaterThan(0.0));
+        });
+
+        testWidgetsOnIos("ends when the press is cancelled", (tester) async {
+          final scrollController = ScrollController();
+
+          await tester //
+              .createDocument()
+              .withLongTextContent()
+              .withScrollController(scrollController)
+              .pump();
+
+          // Long press on the middle of "do|lor".
+          final longPressGesture = await tester.longPressDownInParagraph("1", 14);
+          await tester.pumpAndSettle();
+          expect(find.byType(IOSRoundedRectangleMagnifyingGlass), findsOne);
+
+          // Cancel the press, instead of releasing it, which is what happens when
+          // another gesture takes the pointer away from the reader.
+          await longPressGesture.cancel();
+          await tester.pumpAndSettle();
+
+          // Ensure the magnifier went away.
+          expect(find.byType(IOSRoundedRectangleMagnifyingGlass), findsNothing);
+
+          // Drag up, away from the selection.
+          await _dragUpFromCenter(tester);
+
+          // Ensure the drag scrolled the reader, rather than being treated as
+          // a continuation of the cancelled long-press.
+          expect(scrollController.offset, greaterThan(0.0));
         });
       });
 
@@ -265,7 +398,7 @@ void main() {
           );
 
           // Drag horizontally.
-          for (int i = 1; i < 10; i += 1) {
+          for (var i = 1; i < 10; i += 1) {
             await gesture.moveBy(const Offset(20, 0));
             await tester.pump();
           }
@@ -295,13 +428,13 @@ void main() {
           );
 
           // Drag horizontally.
-          for (int i = 1; i < 10; i += 1) {
+          for (var i = 1; i < 10; i += 1) {
             await gesture.moveBy(const Offset(20, 0));
             await tester.pump();
           }
 
           // Drag vertically.
-          for (int i = 1; i < 10; i += 1) {
+          for (var i = 1; i < 10; i += 1) {
             await gesture.moveBy(const Offset(0, -10));
             await tester.pump();
           }
@@ -316,15 +449,15 @@ void main() {
       });
     });
 
-    group('within ancestor scrollable', () {
+    group("within ancestor scrollable", () {
       testWidgetsOnIos("expands selection when dragging horizontally", (tester) async {
         final testContext = await tester
             .createDocument()
             .fromMarkdown(
-              '''
+              """
 SuperEditor containing a
 paragraph that spans 
-multiple lines.''',
+multiple lines.""",
             )
             .insideCustomScrollView()
             .pump();
@@ -365,10 +498,10 @@ multiple lines.''',
         final testContext = await tester
             .createDocument()
             .fromMarkdown(
-              '''
+              """
 SuperEditor containing a
 paragraph that spans 
-multiple lines.''',
+multiple lines.""",
             )
             .insideCustomScrollView()
             .pump();
@@ -406,4 +539,19 @@ multiple lines.''',
       });
     });
   });
+}
+
+/// Drags up from the center of the reader, and releases.
+Future<void> _dragUpFromCenter(WidgetTester tester) async {
+  // Wait out any earlier tap sequence, so that this drag doesn't start as the
+  // next tap in a double or triple tap.
+  await tester.pump(kDoubleTapTimeout);
+
+  final gesture = await tester.startGesture(tester.getCenter(find.byType(SuperReader)));
+  for (var i = 0; i < 10; i += 1) {
+    await gesture.moveBy(const Offset(0, -10));
+    await tester.pump();
+  }
+  await gesture.up();
+  await tester.pumpAndSettle();
 }

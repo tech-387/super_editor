@@ -1,6 +1,6 @@
-import 'package:example/demos/in_the_lab/in_the_lab_scaffold.dart';
-import 'package:flutter/material.dart';
-import 'package:super_editor/super_editor.dart';
+import "package:example/demos/in_the_lab/in_the_lab_scaffold.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/super_editor.dart";
 
 class HashTagsFeatureDemo extends StatefulWidget {
   const HashTagsFeatureDemo({super.key});
@@ -83,7 +83,7 @@ class _HashTagsFeatureDemoState extends State<HashTagsFeatureDemo> {
       ),
       documentOverlayBuilders: [
         DefaultCaretOverlayBuilder(
-          caretStyle: CaretStyle().copyWith(color: Colors.redAccent),
+          caretStyle: const CaretStyle().copyWith(color: Colors.redAccent),
         ),
       ],
       plugins: {

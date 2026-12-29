@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test_goldens/flutter_test_goldens.dart';
-import 'package:super_keyboard/super_keyboard_test.dart';
+import "package:flutter_test/flutter_test.dart";
+import "package:flutter_test_goldens/flutter_test_goldens.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_keyboard/super_keyboard_test.dart";
 
 void main() {
   group("Super Keyboard > software keyboard > tools >", () {
@@ -43,7 +43,6 @@ void main() {
 Widget _buildKeyboardSimulatorScaffold(WidgetTester tester) {
   return MaterialApp(
     home: SoftwareKeyboardHeightSimulator(
-      tester: tester,
       animateKeyboard: true,
       renderSimulatedKeyboard: true,
       child: Scaffold(

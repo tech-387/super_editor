@@ -1,16 +1,14 @@
-import 'dart:math';
-import 'dart:ui';
+import "dart:math";
+import "dart:ui";
 
-import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
-import 'package:super_editor/src/infrastructure/_logging.dart';
-import 'package:super_editor/src/infrastructure/documents/document_scroller.dart';
-import 'package:super_editor/src/infrastructure/flutter/build_context.dart';
-import 'package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart';
-import 'package:super_editor/src/infrastructure/flutter/material_scrollbar.dart';
-import 'package:super_editor/src/infrastructure/scrolling_diagnostics/_scrolling_minimap.dart';
-
-import '../infrastructure/document_gestures.dart';
+import "package:flutter/scheduler.dart";
+import "package:material_ui/material_ui.dart";
+import "package:super_editor/src/infrastructure/_logging.dart";
+import "package:super_editor/src/infrastructure/document_gestures.dart";
+import "package:super_editor/src/infrastructure/documents/document_scroller.dart";
+import "package:super_editor/src/infrastructure/flutter/build_context.dart";
+import "package:super_editor/src/infrastructure/flutter/flutter_scheduler.dart";
+import "package:super_editor/src/infrastructure/scrolling_diagnostics/_scrolling_minimap.dart";
 
 /// Scroller for a document.
 ///
@@ -27,7 +25,7 @@ import '../infrastructure/document_gestures.dart';
 /// scroll.
 class DocumentScrollable extends StatefulWidget {
   const DocumentScrollable({
-    Key? key,
+    super.key,
     required this.autoScroller,
     this.scrollController,
     this.scroller,
@@ -35,7 +33,7 @@ class DocumentScrollable extends StatefulWidget {
     this.showDebugPaint = false,
     required this.shrinkWrap,
     required this.child,
-  }) : super(key: key);
+  });
 
   /// Controller that adjusts the scroll offset of this [DocumentScrollable].
   final AutoScrollController autoScroller;
@@ -166,7 +164,7 @@ class _DocumentScrollableState extends State<DocumentScrollable> with SingleTick
   /// widget includes a `ScrollView` and this `State`'s render object
   /// is the viewport `RenderBox`.
   RenderBox get _viewport =>
-      (context.findAncestorScrollableWithVerticalScroll?.context.findRenderObject() ?? context.findRenderObject())
+      (context.findAncestorScrollableWithVerticalScroll?.context.findRenderObject() ?? context.findRenderObject())!
           as RenderBox;
 
   /// Returns the `ScrollPosition` that controls the scroll offset of
@@ -240,17 +238,8 @@ class _DocumentScrollableState extends State<DocumentScrollable> with SingleTick
       return child;
     }
 
-    // As we handle the scrolling gestures ourselves,
-    // we use NeverScrollableScrollPhysics to prevent SingleChildScrollView
-    // from scrolling. This also prevents the user from interacting
-    // with the scrollbar.
-    // We use a modified version of Flutter's Scrollbar that allows
-    // configuring it with a different scroll physics.
-    //
-    // See https://github.com/superlistapp/super_editor/issues/1628 for more details.
-    return ScrollbarWithCustomPhysics(
+    return Scrollbar(
       controller: _scrollController,
-      physics: behavior.getScrollPhysics(context),
       child: child,
     );
   }
@@ -291,11 +280,10 @@ class _DocumentScrollableState extends State<DocumentScrollable> with SingleTick
 /// based on client requests.
 class AutoScrollController with ChangeNotifier {
   AutoScrollController({
-    double maxScrollSpeed = 20.0,
+    this._maxScrollSpeed = 20.0,
     this.selectionExtentAutoScrollBoundary = AxisOffset.zero,
-    AxisOffset gutter = const AxisOffset(leading: 100, trailing: 100),
-  })  : _maxScrollSpeed = maxScrollSpeed,
-        _gutter = gutter;
+    this._gutter = const AxisOffset(leading: 100, trailing: 100),
+  });
 
   @override
   void dispose() {
@@ -347,8 +335,8 @@ class AutoScrollController with ChangeNotifier {
   ViewportResolver? _getViewport;
   ScrollPositionResolver? _getScrollPosition;
 
-  bool _isAutoScrollingEnabled = false;
-  double? _autoScrollingStartOffset;
+  var _isAutoScrollingEnabled = false;
+  late double _autoScrollingStartOffset;
   Rect? _autoScrollGlobalRegion;
 
   /// Returns `true` if this controller is attached a [Scrollable].
@@ -484,12 +472,13 @@ class AutoScrollController with ChangeNotifier {
 
     final beyondBottomExtent = max(selectionExtentRectInViewport.bottom - viewportBox.size.height, 0);
 
-    editorScrollingLog.finest('Ensuring extent is visible.');
-    editorScrollingLog.finest(' - viewport size: ${viewportBox.size}');
-    editorScrollingLog.finest(' - scroll controller offset: ${scrollPosition.pixels}');
-    editorScrollingLog.finest(' - selection extent rect in viewport: $selectionExtentRectInViewport');
-    editorScrollingLog.finest(' - beyond top: $beyondTopExtent');
-    editorScrollingLog.finest(' - beyond bottom: $beyondBottomExtent');
+    editorScrollingLog
+      ..finest("Ensuring extent is visible.")
+      ..finest(" - viewport size: ${viewportBox.size}")
+      ..finest(" - scroll controller offset: ${scrollPosition.pixels}")
+      ..finest(" - selection extent rect in viewport: $selectionExtentRectInViewport")
+      ..finest(" - beyond top: $beyondTopExtent")
+      ..finest(" - beyond bottom: $beyondBottomExtent");
 
     late double newScrollPosition;
     if (beyondTopExtent > 0) {
@@ -500,7 +489,7 @@ class AutoScrollController with ChangeNotifier {
       return;
     }
 
-    editorScrollingLog.finest('Animating scroll offset to: $newScrollPosition');
+    editorScrollingLog.finest("Animating scroll offset to: $newScrollPosition");
     scrollPosition.animateTo(
       newScrollPosition,
       duration: const Duration(milliseconds: 100),
@@ -567,7 +556,7 @@ class AutoScrollController with ChangeNotifier {
       return;
     }
 
-    assert(hasScrollable);
+    assert(hasScrollable, "Tried to auto-scroll, but there's no Scrollable to scroll");
     if (!hasScrollable) {
       // This shouldn't happen. The Ticker should have been stopped whenever
       // the scrollable was detached.
@@ -595,7 +584,7 @@ class AutoScrollController with ChangeNotifier {
     // We have to re-calculate the drag end in the doc (instead of
     // caching the value during the pan update) because the position
     // in the document is impacted by auto-scrolling behavior.
-    _deltaWhileAutoScrolling = _autoScrollingStartOffset! - _getScrollPosition!().pixels;
+    _deltaWhileAutoScrolling = _autoScrollingStartOffset - _getScrollPosition!().pixels;
   }
 
   void _scrollUp(double distanceInGutter) {
@@ -610,8 +599,9 @@ class AutoScrollController with ChangeNotifier {
     final speedPercent = distanceInGutter / _gutter.leading;
     final scrollAmount = lerpDouble(0, _maxScrollSpeed, speedPercent)!;
 
-    editorScrollingLog.finest("Speed percent: $speedPercent");
-    editorScrollingLog.finest("Jumping from ${scrollPosition.pixels} to ${scrollPosition.pixels + scrollAmount}");
+    editorScrollingLog
+      ..finest("Speed percent: $speedPercent")
+      ..finest("Jumping from ${scrollPosition.pixels} to ${scrollPosition.pixels + scrollAmount}");
 
     scrollPosition.jumpTo(scrollPosition.pixels - scrollAmount);
   }
@@ -628,8 +618,9 @@ class AutoScrollController with ChangeNotifier {
     final speedPercent = distanceInGutter / _gutter.trailing;
     final scrollAmount = lerpDouble(0, _maxScrollSpeed, speedPercent)!;
 
-    editorScrollingLog.finest("Speed percent: $speedPercent");
-    editorScrollingLog.finest("Jumping from ${scrollPosition.pixels} to ${scrollPosition.pixels + scrollAmount}");
+    editorScrollingLog
+      ..finest("Speed percent: $speedPercent")
+      ..finest("Jumping from ${scrollPosition.pixels} to ${scrollPosition.pixels + scrollAmount}");
 
     scrollPosition.jumpTo(scrollPosition.pixels + scrollAmount);
   }

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
+import "package:flutter/rendering.dart";
+import "package:material_ui/material_ui.dart";
 
 /// Widget that constrains its [child]s width in different ways depending on the
 /// incoming width constraint.
@@ -19,6 +19,7 @@ import 'package:flutter/rendering.dart';
 /// a horizontal scrollable.
 class FillWidthIfConstrained extends SingleChildRenderObjectWidget {
   const FillWidthIfConstrained({
+    super.key,
     required Widget child,
   }) : super(child: child);
 
@@ -58,8 +59,8 @@ class FillWidthIfConstrained extends SingleChildRenderObjectWidget {
 
 class RenderFillWidthIfConstrained extends RenderProxyBox {
   RenderFillWidthIfConstrained({
-    required double? Function() findAncestorScrollableWidth,
-  }) : _findAncestorScrollableWidth = findAncestorScrollableWidth;
+    required this._findAncestorScrollableWidth,
+  });
 
   /// Informs this [RenderFillWidthIfConstrained] about the width of an ancestor [Scrollable],
   /// which may be used to set the width of the [child] `RenderObject`.
